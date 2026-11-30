@@ -27,7 +27,7 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T122 | Modelo e migration da confirmação e dos pedidos do participante | I7 | 3h | Ter 24/11 | T164, Sprint 3 (T73, T109) | ⬜ | [Design da T122](T122-modelo-e-migration-da-confirmacao-e-dos-pedidos-do-participante.md) · 12 requisitos |
+| T122 | Modelo e migration da confirmação e dos pedidos do participante | I7 | 3h | Ter 24/11 | T164, Sprint 3 (T73, T109) | 🟡 | [Design da T122](T122-modelo-e-migration-da-confirmacao-e-dos-pedidos-do-participante.md) · 12 requisitos |
 | T123 | Contrato OpenAPI do RF19 no app | I7 | 2h | Ter 24/11 | T122 | ⬜ | [Design da T123](T123-contrato-openapi-do-rf19-no-app.md) · 10 requisitos |
 | T124 | Regras de confirmação e de pedido de reagendamento | I7 | 4h | Ter 24/11 | T122 | ⬜ | [Design da T124](T124-regras-de-confirmacao-e-de-pedido-de-reagendamento.md) · 10 requisitos |
 | T125 | Endpoints /me do RF19 e Swagger | I7 | 3h | Qua 25/11 | T123, T124 | ⬜ | [Design da T125](T125-endpoints-me-do-rf19-e-swagger.md) · 12 requisitos |
