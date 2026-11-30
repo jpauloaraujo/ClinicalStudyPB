@@ -104,9 +104,11 @@ class ContratoOpenApiSprint3Test {
             "POST /api/participacoes/{participacaoId}/retirada",
             "GET /api/participacoes/{participacaoId}/retirada");
 
-    // Caminhos da Sprint 3 (nenhum colide com o regex do ContratoOpenApiTest da Sprint 2)
-    private static final Pattern SPRINT3 = Pattern.compile(
-            "^/api/(participacoes/.*|visitas-agendadas/.*|estudos/\\{estudoId}/agenda(/.*)?|me/.*|contas-participante/.*)$");
+    // Caminhos da Sprint 3 (nenhum colide com o regex do ContratoOpenApiTest da Sprint 2). T123 RQ-08: em /api/me só os
+    // caminhos desta sprint; os da Sprint 4 são conferidos no ContratoOpenApiSprint4Test.
+    static final Pattern SPRINT3 = Pattern.compile(
+            "^/api/(participacoes/.*|visitas-agendadas/.*|estudos/\\{estudoId}/agenda(/.*)?"
+                    + "|me/(estudos(/\\{estudoId})?|visitas/(proximas|historico))|contas-participante/.*)$");
 
     @Autowired
     private MockMvc mockMvc;
