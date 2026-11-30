@@ -20,6 +20,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -77,6 +78,11 @@ public class VisitaAgendada {
     @Column(length = 500)
     private String observacao;
 
+    /** Quando o participante confirmou a presença pelo app; nula enquanto não confirmar (T122). */
+    @Column(name = "presenca_confirmada_em")
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime presencaConfirmadaEm;
+
     @Version
     @Column(nullable = false)
     private Long versao;
@@ -117,6 +123,20 @@ public class VisitaAgendada {
 
     public LocalDate dataAgendada() {
         return dataHoraAgendada.toLocalDate();
+    }
+
+    /** Guarda quando o participante confirmou a presença (T122, regra 1). Não muda a situação da visita. */
+    public void confirmarPresenca(LocalDateTime quando) {
+        this.presencaConfirmadaEm = quando;
+    }
+
+    /** Descarta a confirmação, que vale para uma data específica (ligado ao reagendamento na T130). */
+    public void limparConfirmacao() {
+        this.presencaConfirmadaEm = null;
+    }
+
+    public boolean presencaConfirmada() {
+        return presencaConfirmadaEm != null;
     }
 
 }

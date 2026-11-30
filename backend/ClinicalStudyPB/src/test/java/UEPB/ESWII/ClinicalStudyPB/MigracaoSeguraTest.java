@@ -7,12 +7,19 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+
+import UEPB.ESWII.ClinicalStudyPB.support.CenarioVisitaAgendada;
 
 /**
  * T38: a migração é segura em um banco já populado. Aplica só as migrations da Sprint 1 (V1 a V3, que
@@ -72,11 +79,69 @@ class MigracaoSeguraTest {
     @DisplayName("Em um banco vazio todas as migrations são aplicadas em sequência")
     void migracaoEmBancoVazio() throws Exception {
         String urlVazia = URL.replace("migracao_segura", "migracao_vazia");
-        var resultado = Flyway.configure().dataSource(urlVazia, "sa", "").locations("classpath:db/migration")
-                .load().migrate();
+        // A conexão é aberta antes do Flyway para o banco em memória não ser descartado antes da conferência
+        try (Connection conexao = DriverManager.getConnection(urlVazia, "sa", "")) {
+            var resultado = Flyway.configure().dataSource(urlVazia, "sa", "").locations("classpath:db/migration")
+                    .load().migrate();
 
-        assertThat(resultado.success).isTrue();
-        assertThat(resultado.migrationsExecuted).isGreaterThanOrEqualTo(5);
+            assertThat(resultado.success).isTrue();
+            assertThat(resultado.migrationsExecuted).isGreaterThanOrEqualTo(5);
+            assertThat(tabelaExiste(conexao, "solicitacoes_participante")).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("T122 RQ-01/02/07 (CT-15): sobre o banco da Sprint 3, a V7_26_1 preserva os dados e cria o que falta")
+    void migracaoT122PreservaBancoDaSprint3() throws Exception {
+        String urlPopulada = URL.replace("migracao_segura", "migracao_t122_populada");
+        SingleConnectionDataSource dataSource = new SingleConnectionDataSource(urlPopulada, "sa", "", true);
+        try {
+            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                    .target("6.24.1").load().migrate();
+
+            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+            var ids = CenarioVisitaAgendada.criar(jdbc);
+            UUID visitaAgendada = CenarioVisitaAgendada.inserirVisitaAgendada(jdbc, ids, ids.visita(),
+                    "AGENDADA", null, null);
+            List<String> tabelas = List.of("usuarios", "estudos", "candidatos", "participacoes",
+                    "visitas_planejadas", "visitas_agendadas", "retiradas_participacao");
+            Map<String, Long> antes = new LinkedHashMap<>();
+            try (Connection conexao = dataSource.getConnection()) {
+                assertThat(tabelaExiste(conexao, "solicitacoes_participante")).isFalse();
+                for (String tabela : tabelas) {
+                    antes.put(tabela, contar(conexao, tabela));
+                }
+            }
+            assertThat(antes.get("visitas_agendadas")).isEqualTo(1);
+
+            var resultado = Flyway.configure().dataSource(dataSource)
+                    .locations("classpath:db/migration").target("latest").load().migrate();
+
+            assertThat(resultado.success).isTrue();
+            try (Connection conexao = dataSource.getConnection()) {
+                for (String tabela : tabelas) {
+                    assertThat(contar(conexao, tabela)).as("contagem de %s", tabela).isEqualTo(antes.get(tabela));
+                }
+                assertThat(contar(conexao, "solicitacoes_participante")).isZero();
+                // DatabaseMetaData é portável; information_schema.indexes só existe no H2 (D-T111-06)
+                List<String> indices = new ArrayList<>();
+                try (ResultSet rs = conexao.getMetaData()
+                        .getIndexInfo(null, null, "solicitacoes_participante", false, false)) {
+                    while (rs.next()) {
+                        indices.add(rs.getString("INDEX_NAME"));
+                    }
+                }
+                assertThat(indices).contains("idx_solicitacoes_participacao", "idx_solicitacoes_visita",
+                        "idx_solicitacoes_situacao_tipo");
+            }
+            Map<String, Object> visita = jdbc.queryForMap(
+                    "SELECT situacao, presenca_confirmada_em FROM visitas_agendadas WHERE id = CAST(? AS UUID)",
+                    visitaAgendada.toString());
+            assertThat(visita.get("situacao")).isEqualTo("AGENDADA");
+            assertThat(visita.get("presenca_confirmada_em")).isNull();
+        } finally {
+            dataSource.destroy();
+        }
     }
 
     @Test
