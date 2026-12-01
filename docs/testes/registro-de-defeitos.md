@@ -214,3 +214,18 @@ Resumo em 16/11/2026: **29 itens** registrados; **23 fechados**, **4 em verifica
 | **Determinístico?** | Sim, dependente do horário da execução (janela de 3 h por dia) |
 | **Correção prevista** | Injetar o `Clock` da aplicação no teste e usar `LocalDate.now(clock)`; asserção e demais testes intactos. Outros `LocalDate.now()` dos testes (`CandidatoIntegrationTest:110`, `CandidatoServiceTest:131`, `VisitaAgendadaRepositoryTest:72`) não falharam e ficam fora desta correção, anotados como risco |
 | **Estado** | **Fechado** em 22/11/2026: com `LocalDate.now(clock)` o teste passa com a JVM em UTC (`-Duser.timezone=UTC`, 15 de 15) na janela em que falhava (agora, 01h UTC) |
+
+## 6. Falhas de teste da T124 (regras de confirmação e de pedido de reagendamento)
+
+### D-T124-01 · `RegraSolicitacaoTest.motivoCurtoOuEmBranco` esperava erro para `"ab  cd"`, que tem 6 caracteres
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 01/12/2026 · `./mvnw -o test -Dtest="RegraSolicitacaoTest,AcessoParticipanteTest"` (62 testes, 1 falha) |
+| **Task e requisito** | T124, RQ-T124-02 (CT-05) |
+| **Teste** | `RegraSolicitacaoTest.motivoCurtoOuEmBranco(String)[7]`, escrito nesta task |
+| **Mensagem** | `Expecting code to raise a throwable.` (`RegraSolicitacaoTest.java:347`) |
+| **Causa (confirmada no código)** | Erro do **teste novo**: o valor `"ab  cd"` foi pensado como "curto, com espaços no meio", mas tem 6 caracteres depois do `trim` (os espaços internos contam). A regra (mínimo de 5, igual ao da `MaquinaEstadosVisita`) acertou ao aceitá-lo. O código de produção está certo |
+| **Determinístico?** | Sim |
+| **Correção** | O valor saiu da lista de motivos **inválidos** e entrou, sem ser excluído, como caso **válido** no teste do limite mínimo (`"ab  cd"` passa e volta igual, provando que o `trim` só age nas pontas). Entra também `"ab c"` (4 caracteres com espaço interno) como inválido. Nenhum teste é excluído |
+| **Estado** | **Fechado** em 01/12/2026: com `"ab c"` na lista de inválidos e `"ab  cd"` no caso válido, `RegraSolicitacaoTest` passa (51 de 51) e `AcessoParticipanteTest` também (11 de 11). Nenhum teste excluído |
