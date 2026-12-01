@@ -56,7 +56,7 @@ Os mocks existem para desenvolvimento e testes de componente. **A entrega roda c
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript sem emitir arquivos |
 | `npm test` | Jest (preset `jest-expo`) e Testing Library; roda também no job **Mobile** do CI |
-| `npm run api:tipos` | Gera `src/api/schema.d.ts` (Sprint 2) e `src/api/schema-sprint3.d.ts` (Sprint 3) a partir de `docs/api/*.yaml`; rode de novo quando o contrato mudar |
+| `npm run api:tipos` | Gera `src/api/schema.d.ts` (Sprint 2), `src/api/schema-sprint3.d.ts` (Sprint 3) e `src/api/schema-sprint4.d.ts` (Sprint 4) a partir de `docs/api/*.yaml`; rode de novo quando o contrato mudar |
 
 ## E2E com Maestro
 
