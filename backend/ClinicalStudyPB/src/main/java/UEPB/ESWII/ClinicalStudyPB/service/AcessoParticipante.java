@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
 import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository.IdentificadoresDaVisita;
 
 /**
  * Resolve, a partir do usuário logado, as participações vinculadas à conta (regra 7: caminho
@@ -22,9 +24,11 @@ import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
 public class AcessoParticipante {
 
     private final ParticipacaoRepository participacoes;
+    private final VisitaAgendadaRepository visitas;
 
-    public AcessoParticipante(ParticipacaoRepository participacoes) {
+    public AcessoParticipante(ParticipacaoRepository participacoes, VisitaAgendadaRepository visitas) {
         this.participacoes = participacoes;
+        this.visitas = visitas;
     }
 
     /** Todas as participações da conta (inclusive as retiradas), da inclusão mais recente para a mais antiga. */
@@ -51,6 +55,23 @@ public class AcessoParticipante {
         }
         return participacoes.findByIdAndCandidatoUsuarioId(participacaoId, usuarioId)
                 .orElseThrow(AcessoParticipante::naoEncontrada);
+    }
+
+    /**
+     * Identificadores (e só eles) da visita agendada, desde que seja da conta (T124). Serve de primeiro passo das
+     * escritas do participante: com os ids, o serviço bloqueia a participação e a visita e só então as lê. A mesma
+     * mensagem vale para a visita inexistente e para a de outra conta (404, nunca 403).
+     */
+    public IdentificadoresDaVisita idsDaVisita(UUID usuarioId, UUID visitaAgendadaId) {
+        if (usuarioId == null || visitaAgendadaId == null) {
+            throw visitaNaoEncontrada(visitaAgendadaId);
+        }
+        return visitas.identificadoresDaVisitaDaConta(visitaAgendadaId, usuarioId)
+                .orElseThrow(() -> visitaNaoEncontrada(visitaAgendadaId));
+    }
+
+    private static RecursoNaoEncontradoException visitaNaoEncontrada(UUID visitaAgendadaId) {
+        return new RecursoNaoEncontradoException("Visita agendada não encontrada: " + visitaAgendadaId);
     }
 
     private static RecursoNaoEncontradoException naoEncontrada() {

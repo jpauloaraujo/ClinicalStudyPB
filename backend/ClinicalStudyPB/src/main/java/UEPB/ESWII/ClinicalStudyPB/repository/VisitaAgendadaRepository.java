@@ -25,6 +25,27 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
         long getTotal();
     }
 
+    /** Só os identificadores da visita e da sua participação (T124); nenhuma entidade é carregada. */
+    interface IdentificadoresDaVisita {
+        UUID getParticipacaoId();
+
+        UUID getVisitaAgendadaId();
+    }
+
+    /**
+     * Identificadores da visita <b>se ela for da conta</b> (caminho {@code candidato.usuario}). É uma projeção, e não
+     * uma entidade, de propósito: as escritas do participante bloqueiam a participação e a visita antes de lê-las, e
+     * uma entidade já carregada aqui seria devolvida pelo Hibernate com o dado antigo, sem reler o banco.
+     */
+    @Query("""
+            select va.participacao.id as participacaoId, va.id as visitaAgendadaId
+            from VisitaAgendada va
+            where va.id = :visitaAgendadaId
+              and va.participacao.candidato.usuario.id = :usuarioId
+            """)
+    Optional<IdentificadoresDaVisita> identificadoresDaVisitaDaConta(
+            @Param("visitaAgendadaId") UUID visitaAgendadaId, @Param("usuarioId") UUID usuarioId);
+
     boolean existsByParticipacaoIdAndVisitaPlanejadaId(UUID participacaoId, UUID visitaPlanejadaId);
 
     Optional<VisitaAgendada> findByParticipacaoIdAndVisitaPlanejadaId(UUID participacaoId, UUID visitaPlanejadaId);

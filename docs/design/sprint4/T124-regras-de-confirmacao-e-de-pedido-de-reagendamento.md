@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-26 · RF19 Confirmação de presença e pedido de reagendamento no app  
 > **Responsável:** I7 · **Estimativa:** 4h · **Prazo:** Ter 24/11  
 > **Depende de:** T122  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** 🟡 Implementada e testada no H2 e no PostgreSQL em 01/12; aguarda Pull Request, CI e revisão. Ver o [plano](T124-plano-de-implementacao.md) e os [testes](../../testes/testes-t124-regras-do-rf19.md)
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 

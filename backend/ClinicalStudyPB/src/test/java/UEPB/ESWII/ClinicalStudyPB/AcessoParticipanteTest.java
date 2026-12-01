@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
 import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository.IdentificadoresDaVisita;
 import UEPB.ESWII.ClinicalStudyPB.service.AcessoParticipante;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
 
@@ -29,13 +31,17 @@ class AcessoParticipanteTest {
     private static final UUID ESTUDO = UUID.randomUUID();
     private static final UUID PARTICIPACAO = UUID.randomUUID();
 
+    private static final UUID VISITA = UUID.randomUUID();
+
     private ParticipacaoRepository repositorio;
+    private VisitaAgendadaRepository visitas;
     private AcessoParticipante acesso;
 
     @BeforeEach
     void preparar() {
         repositorio = mock(ParticipacaoRepository.class);
-        acesso = new AcessoParticipante(repositorio);
+        visitas = mock(VisitaAgendadaRepository.class);
+        acesso = new AcessoParticipante(repositorio, visitas);
     }
 
     @Test
@@ -109,5 +115,35 @@ class AcessoParticipanteTest {
         assertThatThrownBy(() -> acesso.participacaoPorId(USUARIO, null))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
         verifyNoInteractions(repositorio);
+    }
+
+    @Test
+    @DisplayName("T124 RQ-05 (CT-10): idsDaVisita devolve só os identificadores da visita da conta")
+    void idsDaVisitaDaConta() {
+        IdentificadoresDaVisita ids = mock(IdentificadoresDaVisita.class);
+        when(visitas.identificadoresDaVisitaDaConta(VISITA, USUARIO)).thenReturn(Optional.of(ids));
+
+        assertThat(acesso.idsDaVisita(USUARIO, VISITA)).isSameAs(ids);
+        verifyNoInteractions(repositorio);
+    }
+
+    @Test
+    @DisplayName("T124 RQ-05 (CT-10): visita que a conta não enxerga lança 404 com a mensagem da visita")
+    void idsDaVisitaDeOutraContaLanca404() {
+        when(visitas.identificadoresDaVisitaDaConta(VISITA, USUARIO)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> acesso.idsDaVisita(USUARIO, VISITA))
+                .isInstanceOf(RecursoNaoEncontradoException.class)
+                .hasMessage("Visita agendada não encontrada: " + VISITA);
+    }
+
+    @Test
+    @DisplayName("T124 RQ-05 (CT-10): ids nulos lançam 404 sem consultar o banco")
+    void idsDaVisitaNulosNaoConsultamOBanco() {
+        assertThatThrownBy(() -> acesso.idsDaVisita(null, VISITA))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> acesso.idsDaVisita(USUARIO, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        verifyNoInteractions(visitas, repositorio);
     }
 }
