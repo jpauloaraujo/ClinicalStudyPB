@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +36,7 @@ import com.jayway.jsonpath.JsonPath;
 import UEPB.ESWII.ClinicalStudyPB.support.CenarioSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.support.CenarioSolicitacao.Conta;
 import UEPB.ESWII.ClinicalStudyPB.support.CenarioSolicitacao.Participacao;
+import UEPB.ESWII.ClinicalStudyPB.support.FormatoDeErro;
 import UEPB.ESWII.ClinicalStudyPB.support.TokenDeTeste;
 import jakarta.persistence.EntityManagerFactory;
 
@@ -228,7 +230,8 @@ class SolicitacaoMeEndpointTest {
     @ParameterizedTest(name = "T125 RQ-09 (CT-05): sem token, {0} devolve 401")
     @ValueSource(strings = {"CONFIRMACAO", "PEDIDO", "LISTA"})
     void semTokenDevolve401(String operacao) throws Exception {
-        chamar(operacao, null).andExpect(status().isUnauthorized());
+        var resposta = chamar(operacao, null).andExpect(status().isUnauthorized());
+        FormatoDeErro.semVazamento(resposta);
     }
 
     @ParameterizedTest(name = "T125 RQ-09 (CT-06): {0} em {1} devolve 403 ACESSO_NEGADO")
@@ -238,8 +241,7 @@ class SolicitacaoMeEndpointTest {
             "pesquisador@clinicalstudy.test,LISTA", "coordenador@clinicalstudy.test,CONFIRMACAO",
             "coordenador@clinicalstudy.test,PEDIDO", "coordenador@clinicalstudy.test,LISTA"})
     void outrosPerfisDevolve403(String email, String operacao) throws Exception {
-        chamar(operacao, TokenDeTeste.bearer(mvc, email)).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+        FormatoDeErro.conferir(chamar(operacao, TokenDeTeste.bearer(mvc, email)), 403, "ACESSO_NEGADO");
         assertThat(cenario.contarSolicitacoesDaVisita(visita)).as("nada foi gravado").isZero();
         assertThat(cenario.linhaDaVisita(visita).get("PRESENCA_CONFIRMADA_EM")).isNull();
     }
@@ -265,7 +267,7 @@ class SolicitacaoMeEndpointTest {
             var chamada = operacao.equals("CONFIRMACAO")
                     ? enviar(mvc, "POST", confirmacao(alvo), token, null)
                     : enviar(mvc, "POST", pedido(alvo), token, corpo("Motivo valido", null));
-            chamada.andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("RECURSO_NAO_ENCONTRADO"));
+            FormatoDeErro.conferir(chamada, 404, "RECURSO_NAO_ENCONTRADO");
         }
         assertThat(cenario.contarSolicitacoesDaVisita(visitaAlheia)).isZero();
         assertThat(cenario.linhaDaVisita(visitaAlheia).get("PRESENCA_CONFIRMADA_EM")).isNull();
@@ -296,15 +298,69 @@ class SolicitacaoMeEndpointTest {
         assertThat(cenario.contarSolicitacoesDaVisita(visita)).isEqualTo(1);
     }
 
+    /** Mensagens da regra (RegraSolicitacao), por código, para conferir o corpo do 409. */
+    private static final Map<String, String> MENSAGEM_DO_CODIGO = Map.of(
+            "VISITA_NAO_ESTA_AGENDADA", "A visita não está mais agendada.",
+            "VISITA_JA_OCORREU", "A data e a hora desta visita já passaram.",
+            "ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO", "O estudo não está em recrutamento ou execução.",
+            "PARTICIPANTE_RETIRADO", "A sua participação neste estudo foi encerrada pela retirada.",
+            "RETIRADA_PENDENTE", "Há um pedido de retirada pendente para esta participação.");
+
+    /** Monta o impedimento e devolve a visita que o sofre. */
+    private UUID prepararImpedimento(String impedimento) {
+        LocalDateTime futuro = cenario.agora().plusDays(3);
+        switch (impedimento) {
+            case "REALIZADA", "AUSENTE", "CANCELADA":
+                return cenario.novaVisita(participacao, futuro, impedimento);
+            case "PASSADA":
+                return cenario.novaVisita(participacao, cenario.agora().minusDays(1), "AGENDADA");
+            case "ESTUDO_ENCERRADO":
+                cenario.mudarStatusDoEstudo(estudo, "ENCERRADO");
+                return visita;
+            case "ESTUDO_PLANEJAMENTO":
+                cenario.mudarStatusDoEstudo(estudo, "PLANEJAMENTO");
+                return visita;
+            case "RETIRADO":
+                jdbc.update("UPDATE participacoes SET situacao = 'RETIRADO' WHERE id = CAST(? AS UUID)",
+                        participacao.id().toString());
+                return visita;
+            case "RETIRADA_PENDENTE":
+                cenario.novaSolicitacao(participacao, "RETIRADA", null, "PENDENTE");
+                return visita;
+            default:
+                throw new IllegalArgumentException(impedimento);
+        }
+    }
+
+    @ParameterizedTest(name = "T127 RQ-02 (CT-08): impedimento {0} devolve 409 {1} na confirmação e no pedido")
+    @CsvSource({
+            "REALIZADA,VISITA_NAO_ESTA_AGENDADA", "AUSENTE,VISITA_NAO_ESTA_AGENDADA",
+            "CANCELADA,VISITA_NAO_ESTA_AGENDADA", "PASSADA,VISITA_JA_OCORREU",
+            "ESTUDO_ENCERRADO,ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO",
+            "ESTUDO_PLANEJAMENTO,ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO",
+            "RETIRADO,PARTICIPANTE_RETIRADO", "RETIRADA_PENDENTE,RETIRADA_PENDENTE"})
+    void impedimentoDevolve409PorCodigo(String impedimento, String codigo) throws Exception {
+        UUID alvo = prepararImpedimento(impedimento);
+
+        // formato único do erro: status, codigo, codigoRegra, mensagem e erro, sem campos de validação
+        for (var chamada : new org.springframework.test.web.servlet.ResultActions[] {
+                enviar(mvc, "POST", confirmacao(alvo), token, null),
+                enviar(mvc, "POST", pedido(alvo), token, corpo("Motivo valido", null))}) {
+            FormatoDeErro.conferir(chamada, 409, codigo);
+            chamada.andExpect(jsonPath("$.erro").value(MENSAGEM_DO_CODIGO.get(codigo)))
+                    .andExpect(jsonPath("$.mensagem").value(MENSAGEM_DO_CODIGO.get(codigo)));
+        }
+        assertThat(cenario.contarSolicitacoesDaVisita(alvo)).isZero();
+        assertThat(cenario.linhaDaVisita(alvo).get("PRESENCA_CONFIRMADA_EM")).isNull();
+    }
+
     // ---- CT-10 / CT-11: 400 ----
 
     @ParameterizedTest(name = "T125 RQ-04 (CT-10): motivo {0} devolve 400 MOTIVO_OBRIGATORIO")
     @ValueSource(strings = {"{}", "{\"motivo\":null}", "{\"motivo\":\"\"}", "{\"motivo\":\"    \"}",
             "{\"motivo\":\"abcd\"}", "{\"motivo\":\"  abcd  \"}"})
     void motivoAusenteOuCurto(String json) throws Exception {
-        enviar(mvc, "POST", pedido(visita), token, json)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("MOTIVO_OBRIGATORIO"));
+        FormatoDeErro.conferir(enviar(mvc, "POST", pedido(visita), token, json), 400, "MOTIVO_OBRIGATORIO");
         assertThat(cenario.contarSolicitacoesDaVisita(visita)).isZero();
     }
 
@@ -314,17 +370,15 @@ class SolicitacaoMeEndpointTest {
         enviar(mvc, "POST", pedido(visita), token, corpo("x".repeat(500), null)).andExpect(status().isCreated());
 
         // há um pedido pendente (409 se a regra fosse avaliada), mas o limite do corpo vem primeiro
-        enviar(mvc, "POST", pedido(visita), token, corpo("x".repeat(501), null))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACAO_CAMPOS"));
+        FormatoDeErro.conferir(enviar(mvc, "POST", pedido(visita), token, corpo("x".repeat(501), null)), 400,
+                "VALIDACAO_CAMPOS");
     }
 
     @Test
     @DisplayName("T125 RQ-04 (CT-10): data preferida de ontem devolve 400 DATA_PREFERIDA_NO_PASSADO; hoje é aceita")
     void dataPreferidaNoPassado() throws Exception {
-        enviar(mvc, "POST", pedido(visita), token, corpo("Motivo valido", hoje().minusDays(1).toString()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("DATA_PREFERIDA_NO_PASSADO"));
+        FormatoDeErro.conferir(enviar(mvc, "POST", pedido(visita), token,
+                corpo("Motivo valido", hoje().minusDays(1).toString())), 400, "DATA_PREFERIDA_NO_PASSADO");
         enviar(mvc, "POST", pedido(visita), token, corpo("Motivo valido", hoje().toString()))
                 .andExpect(status().isCreated());
     }
@@ -332,10 +386,9 @@ class SolicitacaoMeEndpointTest {
     @Test
     @DisplayName("T125 RQ-02 (CT-11): corpo ausente ou com data fora do formato devolve 400 CORPO_INVALIDO")
     void corpoInvalido() throws Exception {
-        enviar(mvc, "POST", pedido(visita), token, null)
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("CORPO_INVALIDO"));
-        enviar(mvc, "POST", pedido(visita), token, corpo("Motivo valido", "amanha"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("CORPO_INVALIDO"));
+        FormatoDeErro.conferir(enviar(mvc, "POST", pedido(visita), token, null), 400, "CORPO_INVALIDO");
+        FormatoDeErro.conferir(enviar(mvc, "POST", pedido(visita), token, corpo("Motivo valido", "amanha")), 400,
+                "CORPO_INVALIDO");
         assertThat(cenario.contarSolicitacoesDaVisita(visita)).isZero();
     }
 
@@ -432,9 +485,11 @@ class SolicitacaoMeEndpointTest {
     @DisplayName("T125 RQ-07 (CT-16): o número de consultas das próximas não cresce com o número de visitas")
     void consultasNaoCrescemComAsVisitas() throws Exception {
         long comUma = consultasParaListar(1);
-        long comDoze = consultasParaListar(12);
 
-        assertThat(comDoze).as("consultas com 12 visitas (e pedidos) contra 1").isEqualTo(comUma);
+        for (int visitas : new int[] {10, 12}) {
+            assertThat(consultasParaListar(visitas)).as("consultas com %d visitas (e pedidos) contra 1", visitas)
+                    .isEqualTo(comUma);
+        }
     }
 
     private long consultasParaListar(int visitas) throws Exception {

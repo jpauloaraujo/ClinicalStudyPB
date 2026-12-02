@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-26 · RF19 Confirmação de presença e pedido de reagendamento no app  
 > **Responsável:** I7 · **Estimativa:** 3h · **Prazo:** Qua 25/11  
 > **Depende de:** T124, T126  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** 🟡 Parcial em 01/12/2026. **Backend** (RQ-01 a 06 e 08) implementado na branch `feat/task127-backend-testes-rf19` e testado no H2 e no PostgreSQL (1233 testes); PR [#66](https://github.com/jpauloaraujo/ClinicalStudyPB/pull/66) com o CI verde (seis checks, inclusive o PostgreSQL); aguarda revisão ([plano](T127-backend-plano-de-implementacao.md), [testes do backend](../../testes/testes-t127-backend.md)). **App** (RQ-07): conferência de lacunas feita; os testes da T126 já cobrem os itens e nenhum teste novo foi escrito ([rastreabilidade](../../testes/testes-t127-app.md)). Vale para a branch da T126, ainda não integrada: repetir `npm test` quando ela entrar.
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 
@@ -50,8 +50,27 @@ Esta task é a de testes: os itens acima. Comandos: `./mvnw verify -Djacoco.halt
 
 ## 7. Critérios de aceite
 
-- [ ] Suítes de backend e do app verdes, inclusive no PostgreSQL do CI.
-- [ ] Cobertura registrada no Pull Request.
+- [x] Suítes de backend e do app verdes, inclusive no PostgreSQL do CI. (Backend: 1233 de 1233 no H2 e no PostgreSQL local e no CI do PR #66. App: 333 de 333 local, na branch da T126; o CI do #66 não a inclui.)
+- [x] Cobertura registrada no Pull Request. (`RegraSolicitacao` 100% e `SolicitacaoParticipanteService` 100% das linhas; app 97,4%; descrição do PR #66.)
+
+### 7.1 Estado dos requisitos (01/12/2026)
+
+| RQ | Estado | Onde |
+|---|---|---|
+| RQ-T127-01 | ✅ | `RegraSolicitacaoTest` (T124), conferido |
+| RQ-T127-02 | ✅ | `SolicitacaoMeEndpointTest` com `FormatoDeErro` |
+| RQ-T127-03 | ✅ | `SolicitacaoIsolamentoEndpointTest` |
+| RQ-T127-04 | ✅ | `SolicitacaoConcorrenciaEndpointTest` |
+| RQ-T127-05 | ✅ | `consultasNaoCrescemComAsVisitas` (1, 10 e 12 visitas) |
+| RQ-T127-06 | ✅ | Job `Backend (testes no PostgreSQL)` verde no PR #66 (2m43s) |
+| RQ-T127-07 | ✅ | Testes da T126; mapeamento em [testes-t127-app.md](../../testes/testes-t127-app.md) |
+| RQ-T127-08 | ✅ | [testes-t127-backend.md](../../testes/testes-t127-backend.md), seção 2 |
+
+### 7.2 Desvios em relação à lista de arquivos da seção 3
+
+- `support/CenarioRecrutamento.java` **não** foi alterado: `CenarioSolicitacao` já monta a conta, e `participanteComConta(...)` duplicaria código.
+- `solicitacoes.test.tsx` e `solicitacoes.test.ts` **não** foram criados: o conteúdo existe nos testes da T126 com outros nomes.
+- Arquivos novos, fora da lista: `SolicitacaoIsolamentoEndpointTest` e `support/AcaoDoParticipante`, `DisparoSimultaneo` e `FormatoDeErro`. `SolicitacaoConcorrenciaTest` (T124) não foi alterado; a concorrência por HTTP está em `SolicitacaoConcorrenciaEndpointTest`.
 
 ## 8. Cuidados e fora de escopo
 

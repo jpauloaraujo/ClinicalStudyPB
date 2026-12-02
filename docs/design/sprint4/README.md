@@ -32,7 +32,7 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 | T124 | Regras de confirmação e de pedido de reagendamento | I7 | 4h | Ter 24/11 | T122 | 🟡 | [Design da T124](T124-regras-de-confirmacao-e-de-pedido-de-reagendamento.md) · 10 requisitos |
 | T125 | Endpoints /me do RF19 e Swagger | I7 | 3h | Qua 25/11 | T123, T124 | 🟡 | [Design da T125](T125-endpoints-me-do-rf19-e-swagger.md) · 12 requisitos |
 | T126 | Telas do app: confirmar presença e pedir reagendamento | I7 | 4h | Qua 25/11 | T125 | 🟡 | [Design da T126](T126-telas-do-app-confirmar-presenca-e-pedir-reagendamento.md) · 11 requisitos |
-| T127 | Testes de backend e de componente do RF19 no app | I7 | 3h | Qua 25/11 | T124, T126 | ⬜ | [Design da T127](T127-testes-de-backend-e-de-componente-do-rf19-no-app.md) · 8 requisitos |
+| T127 | Testes de backend e de componente do RF19 no app | I7 | 3h | Qua 25/11 | T124, T126 | 🟡 | [Design da T127](T127-testes-de-backend-e-de-componente-do-rf19-no-app.md) · 8 requisitos · [plano do backend](T127-backend-plano-de-implementacao.md) |
 | T128 | E2E mobile, capturas, dados de demonstração e passagem de bastão | I7 | 2h | Qua 25/11 | T126 | ⬜ | [Design da T128](T128-e2e-mobile-capturas-dados-de-demonstracao-e-passagem-de-bastao.md) · 12 requisitos |
 
 ### PBI-27 · RF19 Atendimento dos pedidos de reagendamento na web (I4 · Qui 26/11 a Sex 27/11 · 21h)
