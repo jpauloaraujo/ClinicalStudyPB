@@ -33,6 +33,7 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.ConflitoRegraException;
 import UEPB.ESWII.ClinicalStudyPB.service.DesfechoVisitaService;
 import UEPB.ESWII.ClinicalStudyPB.service.DesfechoVisitaService.ComandoDesfecho;
+import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
 import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
 import UEPB.ESWII.ClinicalStudyPB.service.ValidacaoRegraException;
@@ -47,6 +48,7 @@ class DesfechoVisitaServiceTest {
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 16, 10, 0);
 
     private VisitaAgendadaRepository repositorio;
+    private FechamentoDeSolicitacoes fechamentoDeSolicitacoes;
     private DesfechoVisitaService service;
     private Estudo estudo;
     private VisitaAgendada visita;
@@ -57,8 +59,9 @@ class DesfechoVisitaServiceTest {
     void configurar() {
         repositorio = mock(VisitaAgendadaRepository.class);
         UsuarioAutenticado usuarioAutenticado = mock(UsuarioAutenticado.class);
+        fechamentoDeSolicitacoes = mock(FechamentoDeSolicitacoes.class);
         Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
-        service = new DesfechoVisitaService(repositorio, usuarioAutenticado, relogio);
+        service = new DesfechoVisitaService(repositorio, usuarioAutenticado, fechamentoDeSolicitacoes, relogio);
 
         estudo = new Estudo();
         estudo.setId(UUID.randomUUID());
@@ -116,6 +119,29 @@ class DesfechoVisitaServiceTest {
         assertThat(resultado.getAlteradoEm()).isEqualTo(AGORA);
         assertThat(resultado.getCriadoEm()).isEqualTo(AGORA.minusDays(5));
         verify(repositorio).saveAndFlush(visita);
+        verify(fechamentoDeSolicitacoes).recusarPendentesDaVisita(visita, coordenador, AGORA);
+    }
+
+    @ParameterizedTest(name = "T130 RQ-08: desfecho {0} recusa reagendamento pendente da visita na mesma transação")
+    @EnumSource(TipoDesfecho.class)
+    @DisplayName("T130 RQ-08: todo tipo de desfecho aciona o fechamento automático de pedidos da visita")
+    void todoDesfechoAcionaFechamentoDeSolicitacoes(TipoDesfecho tipo) {
+        String motivo = tipo == TipoDesfecho.CANCELADA ? "Paciente viajou" : null;
+
+        registrar(comando(tipo, null, motivo, null));
+
+        verify(fechamentoDeSolicitacoes).recusarPendentesDaVisita(visita, coordenador, AGORA);
+    }
+
+    @Test
+    @DisplayName("T130 RQ-08: erro na gravação do desfecho não fecha solicitações pendentes")
+    void falhaNaGravacaoNaoAcionaFechamento() {
+        when(repositorio.saveAndFlush(any(VisitaAgendada.class)))
+                .thenThrow(new OptimisticLockingFailureException("versão divergente"));
+
+        assertThatThrownBy(() -> registrar(comando(TipoDesfecho.AUSENTE, null, null, null)))
+                .isInstanceOf(ConflitoRegraException.class);
+        verify(fechamentoDeSolicitacoes, never()).recusarPendentesDaVisita(any(), any(), any());
     }
 
     @Test

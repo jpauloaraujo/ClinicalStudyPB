@@ -1,5 +1,6 @@
 package UEPB.ESWII.ClinicalStudyPB.service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -34,16 +35,21 @@ public class EstudoTransicaoService {
     private final VisitaPlanejadaRepository visitaRepository;
     private final HistoricoStatusEstudoRepository historicoRepository;
     private final UsuarioAutenticado usuarioAutenticado;
+    private final FechamentoDeSolicitacoes fechamentoDeSolicitacoes;
+    private final Clock clock;
 
     public EstudoTransicaoService(EstudoAcesso estudoAcesso, EstudoRepository estudoRepository,
             CriterioRepository criterioRepository, VisitaPlanejadaRepository visitaRepository,
-            HistoricoStatusEstudoRepository historicoRepository, UsuarioAutenticado usuarioAutenticado) {
+            HistoricoStatusEstudoRepository historicoRepository, UsuarioAutenticado usuarioAutenticado,
+            FechamentoDeSolicitacoes fechamentoDeSolicitacoes, Clock clock) {
         this.estudoAcesso = estudoAcesso;
         this.estudoRepository = estudoRepository;
         this.criterioRepository = criterioRepository;
         this.visitaRepository = visitaRepository;
         this.historicoRepository = historicoRepository;
         this.usuarioAutenticado = usuarioAutenticado;
+        this.fechamentoDeSolicitacoes = fechamentoDeSolicitacoes;
+        this.clock = clock;
     }
 
     /**
@@ -67,13 +73,19 @@ public class EstudoTransicaoService {
         estudo.setStatus(destino);
         Estudo salvo = estudoRepository.save(estudo);
 
+        LocalDateTime agora = LocalDateTime.now(clock);
         HistoricoStatusEstudo registro = new HistoricoStatusEstudo();
         registro.setEstudo(salvo);
         registro.setEstadoAnterior(origem);
         registro.setEstadoNovo(destino);
         registro.setUsuario(usuario);
-        registro.setDataHora(LocalDateTime.now());
+        registro.setDataHora(agora);
         historicoRepository.save(registro);
+
+        // T130 (RQ-T130-10, ajuste 7): encerrar o estudo recusa pedidos de reagendamento pendentes na mesma transação.
+        if (destino == StatusEstudo.ENCERRADO) {
+            fechamentoDeSolicitacoes.recusarReagendamentosDoEstudo(salvo, usuario, agora);
+        }
 
         // O responsável é lazy e a sessão fecha ao sair daqui (open-in-view desligado)
         Hibernate.initialize(salvo.getResponsavel());

@@ -174,6 +174,22 @@ class AgendamentoVisitaServiceTest {
     }
 
     @Test
+    @DisplayName("T130 RQ-04 (ajuste 5): reagendamento limpa a confirmação de presença; falha mantém a confirmação")
+    void reagendamentoLimpaConfirmacaoDePresenca() {
+        VisitaAgendada agendada = visitaAgendada(SituacaoVisita.AGENDADA);
+        LocalDateTime confirmadaEm = AGORA.minusHours(2);
+        agendada.confirmarPresenca(confirmadaEm);
+
+        esperaConflito("DATA_FORA_DA_JANELA",
+                () -> service.reagendarVisita(agendada, HOJE.plusDays(10).atStartOfDay(), usuario));
+        assertThat(agendada.getPresencaConfirmadaEm()).isEqualTo(confirmadaEm);
+
+        VisitaAgendada salva = service.reagendarVisita(agendada, HOJE.plusDays(1).atStartOfDay(), usuario);
+        assertThat(salva.presencaConfirmada()).isFalse();
+        assertThat(salva.getPresencaConfirmadaEm()).isNull();
+    }
+
+    @Test
     @DisplayName("Calcula dia previsto e início e fim da janela")
     void calculaJanelaSugerida() {
         JanelaDeAgendamento janela = service.calcularJanelaSugerida(participacao, visita);

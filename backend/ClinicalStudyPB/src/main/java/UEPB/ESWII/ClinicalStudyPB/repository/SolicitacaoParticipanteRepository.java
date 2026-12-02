@@ -27,6 +27,32 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
         long getTotal();
     }
 
+    /**
+     * Só os identificadores e o tipo da solicitação (T130; reutilizado na T138): nenhuma entidade é carregada antes
+     * do bloqueio pessimista na ordem participação → visita → solicitação. {@code visitaAgendadaId} é nulo na retirada.
+     */
+    interface IdentificadoresDaSolicitacao {
+        UUID getParticipacaoId();
+
+        UUID getVisitaAgendadaId();
+
+        TipoSolicitacao getTipo();
+    }
+
+    /**
+     * Projeção dos identificadores sem carregar entidades: {@code left join} na visita para incluir pedidos de
+     * retirada (onde {@code visita_agendada_id} é nulo).
+     */
+    @Query("""
+            select s.participacao.id as participacaoId,
+                   v.id as visitaAgendadaId,
+                   s.tipo as tipo
+            from SolicitacaoParticipante s
+            left join s.visitaAgendada v
+            where s.id = :id
+            """)
+    Optional<IdentificadoresDaSolicitacao> identificadores(@Param("id") UUID id);
+
     boolean existsByVisitaAgendadaIdAndSituacao(UUID visitaAgendadaId, SituacaoSolicitacao situacao);
 
     boolean existsByParticipacaoIdAndTipoAndSituacao(UUID participacaoId, TipoSolicitacao tipo,
@@ -131,5 +157,57 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
             group by s.tipo
             """)
     List<ContagemPorTipo> contarPorTipoNoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /**
+     * Busca solicitações da visita com bloqueio de escrita ({@code FOR UPDATE}) para fechamento automático no
+     * desfecho ou cancelamento (T130, RQ-T130-12). Ordenada por {@code id} para evitar inversão de bloqueios.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from SolicitacaoParticipante s
+            where s.visitaAgendada.id = :visitaAgendadaId
+              and s.tipo = :tipo
+              and s.situacao = :situacao
+            order by s.id asc
+            """)
+    List<SolicitacaoParticipante> buscarDaVisitaComBloqueio(
+            @Param("visitaAgendadaId") UUID visitaAgendadaId,
+            @Param("tipo") TipoSolicitacao tipo,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /**
+     * Busca solicitações da participação com bloqueio de escrita ({@code FOR UPDATE}) para fechamento na retirada
+     * (T130/T138, RQ-T130-12). Ordenada por {@code id} para evitar inversão de bloqueios.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from SolicitacaoParticipante s
+            where s.participacao.id = :participacaoId
+              and s.tipo = :tipo
+              and s.situacao = :situacao
+            order by s.id asc
+            """)
+    List<SolicitacaoParticipante> buscarDaParticipacaoComBloqueio(
+            @Param("participacaoId") UUID participacaoId,
+            @Param("tipo") TipoSolicitacao tipo,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /**
+     * Busca solicitações do estudo com bloqueio de escrita ({@code FOR UPDATE}) ao encerrar o estudo (T130,
+     * RQ-T130-10/12). Usa subconsulta em vez de {@code join} para o PostgreSQL bloquear apenas a tabela de
+     * solicitações, preservando a ordem estudo → solicitação sem inverter bloqueios de participação.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from SolicitacaoParticipante s
+            where s.participacao.id in (select p.id from Participacao p where p.estudo.id = :estudoId)
+              and s.tipo = :tipo
+              and s.situacao = :situacao
+            order by s.id asc
+            """)
+    List<SolicitacaoParticipante> buscarDoEstudoComBloqueio(
+            @Param("estudoId") UUID estudoId,
+            @Param("tipo") TipoSolicitacao tipo,
             @Param("situacao") SituacaoSolicitacao situacao);
 }
