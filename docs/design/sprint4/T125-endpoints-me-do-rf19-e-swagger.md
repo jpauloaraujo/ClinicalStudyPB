@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-26 · RF19 Confirmação de presença e pedido de reagendamento no app  
 > **Responsável:** I7 · **Estimativa:** 3h · **Prazo:** Qua 25/11  
 > **Depende de:** T123, T124  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** 🟡 Implementada em 01/12/2026 na branch `feat/task125-endpoints-me-rf19` (sobre a da T124, PR #63); aguarda PR, CI e revisão ([plano](T125-plano-de-implementacao.md), [resultado dos testes](../../testes/testes-t125-endpoints-me-do-rf19.md))
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 
@@ -58,9 +58,9 @@ Fumaça dos três endpoints, 401/403/404 e um 409; a matriz completa é a T127. 
 
 ## 7. Critérios de aceite
 
-- [ ] O participante confirma, pede reagendamento e lista os pedidos.
-- [ ] Próximas visitas já trazem os selos sem outra chamada.
-- [ ] Contratos das três sprints verdes.
+- [x] O participante confirma, pede reagendamento e lista os pedidos.
+- [x] Próximas visitas já trazem os selos sem outra chamada.
+- [x] Contratos das três sprints verdes.
 
 ## 8. Cuidados e fora de escopo
 
