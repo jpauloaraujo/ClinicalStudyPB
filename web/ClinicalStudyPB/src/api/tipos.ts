@@ -52,6 +52,7 @@ export type ParticipanteDoHistorico = EsquemasSprint3['ParticipanteDoHistorico']
 export type ResumoDoHistorico = EsquemasSprint3['ResumoDoHistorico']
 export type VisitaDoHistorico = EsquemasSprint3['VisitaDoHistorico']
 export type ResultadoDoHistorico = EsquemasSprint3['ResultadoDoHistorico']
+export type SolicitacaoDoHistorico = EsquemasSprint3['SolicitacaoDoHistorico']
 
 // Resultados das avaliações (Sprint 3, T88) — valores fictícios
 export type BloqueioResultados = EsquemasSprint3['BloqueioResultados']

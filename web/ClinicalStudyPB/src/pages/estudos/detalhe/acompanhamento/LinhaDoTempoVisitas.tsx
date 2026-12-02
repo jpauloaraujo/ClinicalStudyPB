@@ -1,6 +1,11 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
-import type { SituacaoNoHistorico, VisitaDoHistorico } from '../../../../api/tipos'
+import {
+  rotulosSituacaoSolicitacao,
+  rotulosTipoSolicitacao,
+  type SituacaoNoHistorico,
+  type VisitaDoHistorico,
+} from '../../../../api/tipos'
 import { formatarData, formatarDataHora } from '../../../../utils/datas'
 import './acompanhamento.css'
 import { SeloSituacaoVisita } from './SeloSituacaoVisita'
@@ -68,6 +73,7 @@ export function LinhaDoTempoVisitas({ visitas, estudoId, participacaoId, partici
             const idCorpo = `${idBase}-${visita.visitaPlanejadaId}`
             const podeAbrirVisita =
               !!visita.visitaAgendadaId && (visita.situacao === 'AGENDADA' || visita.situacao === 'REALIZADA')
+            const solicitacoesDaVisita = visita.solicitacoes ?? []
             return (
               <li key={visita.visitaPlanejadaId} className="visita-historico">
                 <h4 className="visita-historico__titulo">
@@ -99,6 +105,14 @@ export function LinhaDoTempoVisitas({ visitas, estudoId, participacaoId, partici
                       <dd>{formatarDataHora(visita.dataHoraAgendada)}</dd>
                       <dt>Data e hora realizadas</dt>
                       <dd>{formatarDataHora(visita.dataHoraRealizada)}</dd>
+                      <dt>Presença confirmada</dt>
+                      <dd>
+                        {visita.presencaConfirmadaEm
+                          ? formatarDataHora(visita.presencaConfirmadaEm)
+                          : visita.visitaAgendadaId
+                            ? 'Não confirmada'
+                            : '—'}
+                      </dd>
                       <dt>Motivo</dt>
                       <dd>{visita.motivo || '—'}</dd>
                       <dt>Observação</dt>
@@ -119,6 +133,44 @@ export function LinhaDoTempoVisitas({ visitas, estudoId, participacaoId, partici
                                 {resultado.unidade ? ` ${resultado.unidade}` : ''}
                               </span>
                               {resultado.observacao && <span className="texto-suave">{resultado.observacao}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div>
+                      <h5>Solicitações</h5>
+                      {solicitacoesDaVisita.length === 0 ? (
+                        <p className="texto-suave">Sem solicitações registradas</p>
+                      ) : (
+                        <ul className="solicitacoes-historico">
+                          {solicitacoesDaVisita.map((solicitacao) => (
+                            <li key={solicitacao.id} className="solicitacao-historico">
+                              <div className="solicitacao-historico__cabecalho">
+                                <span className="etiqueta">{rotulosTipoSolicitacao[solicitacao.tipo]}</span>
+                                <span className={`selo selo--solicitacao-${solicitacao.situacao.toLowerCase()}`}>
+                                  {rotulosSituacaoSolicitacao[solicitacao.situacao]}
+                                </span>
+                                <span className="visita-historico__meta">
+                                  Solicitado em {formatarDataHora(solicitacao.criadoEm)}
+                                </span>
+                              </div>
+                              {solicitacao.motivo && (
+                                <p className="solicitacao-historico__detalhe">
+                                  <strong>Motivo:</strong> {solicitacao.motivo}
+                                </p>
+                              )}
+                              {solicitacao.resposta && (
+                                <p className="solicitacao-historico__detalhe">
+                                  <strong>Resposta:</strong> {solicitacao.resposta}
+                                </p>
+                              )}
+                              {solicitacao.respondidoEm && (
+                                <span className="visita-historico__meta">
+                                  Respondido em {formatarDataHora(solicitacao.respondidoEm)}
+                                </span>
+                              )}
                             </li>
                           ))}
                         </ul>

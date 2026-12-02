@@ -70,6 +70,8 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
               and va.dataHoraAgendada >= :de
               and va.dataHoraAgendada <= :ate
               and va.situacao in :situacoes
+              and ((:aceitarConfirmadas = true and va.presencaConfirmadaEm is not null)
+                or (:aceitarNaoConfirmadas = true and va.presencaConfirmadaEm is null))
             """,
             countQuery = """
                     select count(va) from VisitaAgendada va
@@ -77,14 +79,19 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
                       and va.dataHoraAgendada >= :de
                       and va.dataHoraAgendada <= :ate
                       and va.situacao in :situacoes
+                      and ((:aceitarConfirmadas = true and va.presencaConfirmadaEm is not null)
+                        or (:aceitarNaoConfirmadas = true and va.presencaConfirmadaEm is null))
                     """)
     /**
      * Nenhum parâmetro pode ser nulo: o PostgreSQL não infere o tipo de {@code ? is null}. Quem chama passa um
-     * intervalo amplo no lugar de "sem filtro de data" e a lista de todas as situações no lugar de "sem filtro".
+     * intervalo amplo no lugar de "sem filtro de data", a lista de todas as situações no lugar de "sem filtro" e
+     * os dois booleanos {@code true} no lugar de "sem filtro de confirmação" (T133).
      */
     Page<VisitaAgendada> buscarAgenda(@Param("estudoId") UUID estudoId,
             @Param("de") LocalDateTime de, @Param("ate") LocalDateTime ate,
-            @Param("situacoes") Collection<SituacaoVisita> situacoes, Pageable pageable);
+            @Param("situacoes") Collection<SituacaoVisita> situacoes,
+            @Param("aceitarConfirmadas") boolean aceitarConfirmadas,
+            @Param("aceitarNaoConfirmadas") boolean aceitarNaoConfirmadas, Pageable pageable);
 
     @Query("""
             select va.participacao.id as participacaoId, count(va.id) as total

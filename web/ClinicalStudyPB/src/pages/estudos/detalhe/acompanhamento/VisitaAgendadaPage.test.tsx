@@ -217,4 +217,48 @@ describe('VisitaAgendadaPage (T77, T83, T91 e T104)', () => {
     expect(screen.queryByRole('button', { name: /Reagendar/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Registrar desfecho' })).not.toBeInTheDocument()
   })
+
+  it.each<PerfilUsuario>(['COORDENADOR', 'PESQUISADOR'])(
+    'T133 (RQ-T133-01): mostra o selo "Presença confirmada" com data e hora no texto acessível para %s',
+    async (perfil) => {
+      const confirmada = visitasDoParticipante.map((v) =>
+        v.agendamento?.id === 'va-1'
+          ? { ...v, agendamento: agendamentoDe({ presencaConfirmadaEm: '2026-11-20T14:30:00-03:00' }) }
+          : v,
+      )
+      visitasApi.mockResolvedValue(confirmada)
+      renderizar('va-1', perfil)
+
+      const selo = await screen.findByText('Presença confirmada')
+      expect(selo).toHaveClass('selo--confirmada')
+      expect(selo).toHaveTextContent('Presença confirmada em 20/11/2026 14:30')
+      if (perfil === 'PESQUISADOR') {
+        expect(screen.queryByRole('button', { name: /Reagendar/ })).not.toBeInTheDocument()
+      }
+    },
+  )
+
+  it('T133: depois de reagendar a visita, o selo "Presença confirmada" some ao recarregar', async () => {
+    const confirmada = visitasDoParticipante.map((v) =>
+      v.agendamento?.id === 'va-1'
+        ? { ...v, agendamento: agendamentoDe({ presencaConfirmadaEm: '2026-11-20T14:30:00-03:00' }) }
+        : v,
+    )
+    const aposReagendar = visitasDoParticipante.map((v) =>
+      v.agendamento?.id === 'va-1'
+        ? { ...v, agendamento: agendamentoDe({ dataHora: '2026-11-27T09:30:00-03:00', presencaConfirmadaEm: null }) }
+        : v,
+    )
+    visitasApi.mockResolvedValueOnce(confirmada).mockResolvedValueOnce(aposReagendar)
+    reagendar.mockResolvedValue(agendamentoDe({ dataHora: '2026-11-27T09:30:00-03:00', presencaConfirmadaEm: null }))
+
+    renderizar('va-1', 'COORDENADOR')
+    expect(await screen.findByText('Presença confirmada')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reagendar Retorno 30 dias' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByText('27/11/2026 09:30')).toBeInTheDocument()
+    expect(screen.queryByText('Presença confirmada')).not.toBeInTheDocument()
+  })
 })

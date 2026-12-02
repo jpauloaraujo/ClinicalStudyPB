@@ -146,7 +146,7 @@ export interface paths {
         /**
          * Agenda do estudo por período e situação
          * @description Visitas agendadas de todos os participantes do estudo, paginadas e ordenadas por data e hora. Os filtros
-         *     `de` e `ate` (datas, inclusivas) e `situacao` são opcionais.
+         *     `de` e `ate` (datas, inclusivas), `situacao` e `confirmada` são opcionais.
          *
          *     Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
          */
@@ -650,6 +650,11 @@ export interface components {
              * @description Versão otimista; aumenta a cada alteração.
              */
             versao: number;
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento.
+             */
+            presencaConfirmadaEm?: string | null;
         };
         /** @description Item da agenda do estudo. */
         AgendaItemResponse: {
@@ -671,6 +676,11 @@ export interface components {
              */
             dataHora: string;
             situacao: components["schemas"]["SituacaoVisita"];
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento.
+             */
+            presencaConfirmadaEm?: string | null;
         };
         /** @description Página da agenda do estudo. */
         PaginaAgenda: {
@@ -813,6 +823,28 @@ export interface components {
             observacao?: string | null;
             /** @description Resultado de cada atividade da visita; vazio se não houver. */
             resultados: components["schemas"]["ResultadoDoHistorico"][];
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se não confirmada ou após reagendamento.
+             */
+            presencaConfirmadaEm?: string | null;
+            /** @description Solicitações vinculadas à visita, em ordem cronológica (vazio se não houver). */
+            solicitacoes?: components["schemas"]["SolicitacaoDoHistorico"][];
+        };
+        /** @description Solicitação do participante vinculada à visita exibida na linha do tempo do histórico (RF19, T133). */
+        SolicitacaoDoHistorico: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "REAGENDAMENTO" | "RETIRADA";
+            /** @enum {string} */
+            situacao: "PENDENTE" | "ATENDIDA" | "RECUSADA";
+            motivo?: string | null;
+            resposta?: string | null;
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            respondidoEm?: string | null;
         };
         /** @description Resultado fictício registrado para uma atividade da visita. */
         ResultadoDoHistorico: {
@@ -1403,6 +1435,8 @@ export interface operations {
                 ate?: string;
                 /** @description Filtra por situação da visita agendada. */
                 situacao?: components["schemas"]["SituacaoVisita"];
+                /** @description Filtra por presença confirmada pelo participante (`true`: somente confirmadas; `false`: somente não confirmadas). */
+                confirmada?: boolean;
                 /** @description Página, base 0. */
                 pagina?: number;
                 /** @description Itens por página (máximo 100). */
@@ -1520,7 +1554,9 @@ export interface operations {
                      *               "unidade": "mmHg",
                      *               "observacao": null
                      *             }
-                     *           ]
+                     *           ],
+                     *           "presencaConfirmadaEm": null,
+                     *           "solicitacoes": []
                      *         },
                      *         {
                      *           "visitaPlanejadaId": "d6300000-0000-4000-8000-000000001932",
@@ -1535,7 +1571,9 @@ export interface operations {
                      *           "dataHoraRealizada": null,
                      *           "motivo": null,
                      *           "observacao": null,
-                     *           "resultados": []
+                     *           "resultados": [],
+                     *           "presencaConfirmadaEm": "2026-11-18T15:00:00-03:00",
+                     *           "solicitacoes": []
                      *         },
                      *         {
                      *           "visitaPlanejadaId": "d6300000-0000-4000-8000-000000001933",
@@ -1550,7 +1588,9 @@ export interface operations {
                      *           "dataHoraRealizada": null,
                      *           "motivo": null,
                      *           "observacao": null,
-                     *           "resultados": []
+                     *           "resultados": [],
+                     *           "presencaConfirmadaEm": null,
+                     *           "solicitacoes": []
                      *         }
                      *       ]
                      *     }

@@ -504,7 +504,7 @@ class ContratoOpenApiSprint3Test {
         agenda.get("responses").fieldNames().forEachRemaining(respostas::add);
 
         assertThat(agenda.get("tags").get(0).asText()).isEqualTo("Agenda");
-        assertThat(parametros).contains("de", "ate", "situacao", "pagina", "tamanho");
+        assertThat(parametros).contains("de", "ate", "situacao", "confirmada", "pagina", "tamanho");
         assertThat(respostas).contains("200", "400", "401", "403", "404", "409");
         assertThat(caminhos.get("/api/participacoes/{participacaoId}/visitas-agendadas")
                 .get("post").get("tags").get(0).asText()).isEqualTo("Agendamento");
@@ -563,9 +563,9 @@ class ContratoOpenApiSprint3Test {
     }
 
     @SuppressWarnings("unchecked")
-    @ParameterizedTest(name = "T95/T104: o schema {0} tem os mesmos campos do DTO")
+    @ParameterizedTest(name = "T95/T104/T133: o schema {0} tem os mesmos campos do DTO")
     @ValueSource(strings = {"HistoricoParticipanteResponse", "ParticipanteDoHistorico", "RetiradaDoHistorico",
-            "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico"})
+            "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico", "SolicitacaoDoHistorico"})
     void schemaTemOsCamposDoDto(String nome) throws Exception {
         Class<?> dto = nome.equals("HistoricoParticipanteResponse") ? HistoricoParticipanteResponse.class
                 : Arrays.stream(HistoricoParticipanteResponse.class.getDeclaredClasses())

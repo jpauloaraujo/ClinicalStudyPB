@@ -31,6 +31,8 @@ const visitaFutura1: VisitaDoHistorico = {
   motivo: null,
   observacao: null,
   resultados: [],
+  presencaConfirmadaEm: null,
+  solicitacoes: [],
 }
 
 const visitaFutura2: VisitaDoHistorico = {

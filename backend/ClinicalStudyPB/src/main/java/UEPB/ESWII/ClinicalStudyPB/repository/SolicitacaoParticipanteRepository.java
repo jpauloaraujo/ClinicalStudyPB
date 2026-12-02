@@ -194,6 +194,20 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
             @Param("situacao") SituacaoSolicitacao situacao);
 
     /**
+     * Todas as solicitações de uma participação em ordem cronológica ({@code criadoEm asc, id asc}), numa única
+     * consulta (T133, RQ-T133-02/03). Usa {@code left join fetch} na visita para também trazer pedidos de retirada
+     * (sem visita) e permitir que a T140 reaproveite esta mesma consulta sem consulta adicional (RQ-T140-05).
+     */
+    @Query("""
+            select s from SolicitacaoParticipante s
+            left join fetch s.visitaAgendada
+            where s.participacao.id = :participacaoId
+            order by s.criadoEm asc, s.id asc
+            """)
+    List<SolicitacaoParticipante> listarDaParticipacaoEmOrdemCronologica(
+            @Param("participacaoId") UUID participacaoId);
+
+    /**
      * Busca solicitações do estudo com bloqueio de escrita ({@code FOR UPDATE}) ao encerrar o estudo (T130,
      * RQ-T130-10/12). Usa subconsulta em vez de {@code join} para o PostgreSQL bloquear apenas a tabela de
      * solicitações, preservando a ordem estudo → solicitação sem inverter bloqueios de participação.

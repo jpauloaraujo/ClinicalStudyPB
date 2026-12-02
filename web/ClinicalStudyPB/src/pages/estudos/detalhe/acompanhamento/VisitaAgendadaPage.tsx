@@ -162,6 +162,7 @@ export function VisitaAgendadaPage() {
                 janelaInicio: visita.janelaInicio,
                 janelaFim: visita.janelaFim,
                 participanteRetirado,
+                presencaConfirmadaEm: visita.presencaConfirmadaEm,
               }}
               aoAlterar={recarregar}
             />

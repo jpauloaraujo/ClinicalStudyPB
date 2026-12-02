@@ -302,7 +302,7 @@ paths:
       operationId: agendaDoEstudo
       description: |-
         Visitas agendadas de todos os participantes do estudo, paginadas e ordenadas por data e hora. Os filtros
-        `de` e `ate` (datas, inclusivas) e `situacao` são opcionais.
+        `de` e `ate` (datas, inclusivas), `situacao` e `confirmada` são opcionais.
 
         Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
       parameters:
@@ -333,6 +333,12 @@ paths:
         description: Filtra por situação da visita agendada.
         schema:
           $ref: '#/components/schemas/SituacaoVisita'
+      - name: confirmada
+        in: query
+        required: false
+        description: 'Filtra por presença confirmada pelo participante (`true`: somente confirmadas; `false`: somente não confirmadas).'
+        schema:
+          type: boolean
       - name: pagina
         in: query
         required: false
@@ -470,6 +476,8 @@ paths:
                     valor: 120/80
                     unidade: mmHg
                     observacao: null
+                  presencaConfirmadaEm: null
+                  solicitacoes: []
                 - visitaPlanejadaId: d6300000-0000-4000-8000-000000001932
                   nome: Retorno 30 dias
                   ordem: 2
@@ -483,6 +491,8 @@ paths:
                   motivo: null
                   observacao: null
                   resultados: []
+                  presencaConfirmadaEm: '2026-11-18T15:00:00-03:00'
+                  solicitacoes: []
                 - visitaPlanejadaId: d6300000-0000-4000-8000-000000001933
                   nome: Retorno 60 dias
                   ordem: 3
@@ -496,6 +506,8 @@ paths:
                   motivo: null
                   observacao: null
                   resultados: []
+                  presencaConfirmadaEm: null
+                  solicitacoes: []
         '401':
           $ref: '#/components/responses/Erro401'
         '403':
@@ -1511,6 +1523,11 @@ components:
           type: integer
           format: int64
           description: Versão otimista; aumenta a cada alteração.
+        presencaConfirmadaEm:
+          type: string
+          format: date-time
+          nullable: true
+          description: Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento.
       required:
       - id
       - participacaoId
@@ -1556,6 +1573,11 @@ components:
           example: '2026-11-19T09:30:00-03:00'
         situacao:
           $ref: '#/components/schemas/SituacaoVisita'
+        presencaConfirmadaEm:
+          type: string
+          format: date-time
+          nullable: true
+          description: Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento.
       required:
       - visitaAgendadaId
       - participacaoId
@@ -1819,6 +1841,16 @@ components:
           description: Resultado de cada atividade da visita; vazio se não houver.
           items:
             $ref: '#/components/schemas/ResultadoDoHistorico'
+        presencaConfirmadaEm:
+          type: string
+          format: date-time
+          nullable: true
+          description: Quando o participante confirmou presença (RF19); nulo se não confirmada ou após reagendamento.
+        solicitacoes:
+          type: array
+          description: Solicitações vinculadas à visita, em ordem cronológica (vazio se não houver).
+          items:
+            $ref: '#/components/schemas/SolicitacaoDoHistorico'
       required:
       - visitaPlanejadaId
       - nome
@@ -1828,6 +1860,42 @@ components:
       - dataSugerida
       - situacao
       - resultados
+    SolicitacaoDoHistorico:
+      type: object
+      description: Solicitação do participante vinculada à visita exibida na linha do tempo do histórico (RF19, T133).
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+          enum:
+          - REAGENDAMENTO
+          - RETIRADA
+        situacao:
+          type: string
+          enum:
+          - PENDENTE
+          - ATENDIDA
+          - RECUSADA
+        motivo:
+          type: string
+          nullable: true
+        resposta:
+          type: string
+          nullable: true
+        criadoEm:
+          type: string
+          format: date-time
+        respondidoEm:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - tipo
+      - situacao
+      - criadoEm
     ResultadoDoHistorico:
       type: object
       description: Resultado fictício registrado para uma atividade da visita.

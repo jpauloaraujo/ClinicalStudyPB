@@ -7,11 +7,14 @@ import static UEPB.ESWII.ClinicalStudyPB.support.CenarioRecrutamento.estudoParaA
 import static UEPB.ESWII.ClinicalStudyPB.support.CenarioRecrutamento.participanteIncluido;
 import static UEPB.ESWII.ClinicalStudyPB.support.CenarioRecrutamento.registrarDesfecho;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -22,11 +25,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import UEPB.ESWII.ClinicalStudyPB.support.CenarioRecrutamento.EstudoParaAgendamento;
 import UEPB.ESWII.ClinicalStudyPB.support.TokenDeTeste;
+import jakarta.persistence.EntityManager;
 
 /**
  * T78 (RF12, RQ-T78-13): a agenda do estudo ({@code GET /api/estudos/{id}/agenda}) e a lista de participantes com o
@@ -47,12 +54,17 @@ class AgendaEndpointTest {
     private MockMvc mvc;
     @Autowired
     private Clock clock;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private EntityManager entityManager;
 
     private String coordenador;
     private String pesquisador;
     private LocalDate hoje;
     private EstudoParaAgendamento estudo;
     private String agenda;
+    private String retornoSegundoId;
     private String primeiroNome = "Pessoa Um (Ficticia)";
     private String segundoNome = "Pessoa Dois (Ficticia)";
     private String terceiroNome = "Pessoa Tres (Ficticia)";
@@ -73,8 +85,9 @@ class AgendaEndpointTest {
         registrarDesfecho(mvc, coordenador, triagem, "{\"tipo\":\"REALIZADA\"}").andExpect(status().isOk());
         agendar(mvc, coordenador, primeiro, estudo.retornoId(), hoje.plusDays(7) + "T09:00")
                 .andExpect(status().isCreated());
-        agendar(mvc, coordenador, segundo, estudo.retornoId(), hoje.plusDays(4) + "T08:00")
-                .andExpect(status().isCreated());
+        String retornoSegundoJson = agendar(mvc, coordenador, segundo, estudo.retornoId(), hoje.plusDays(4) + "T08:00")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        retornoSegundoId = new ObjectMapper().readTree(retornoSegundoJson).get("id").asText();
         agendar(mvc, coordenador, terceiro, estudo.retornoId(), hoje.plusDays(5) + "T10:00")
                 .andExpect(status().isCreated());
     }
@@ -124,6 +137,50 @@ class AgendaEndpointTest {
     }
 
     @Test
+    @DisplayName("T133 (RQ-T133-04): filtra por confirmada=true/false combinável com período e situação, e reagendar limpa a confirmação")
+    void filtraPorPresencaConfirmadaELimpaNoReagendamento() throws Exception {
+        LocalDateTime confirmadaEm = hoje.atTime(10, 15);
+        entityManager.flush();
+        jdbc.update("UPDATE visitas_agendadas SET presenca_confirmada_em = ? WHERE id = CAST(? AS UUID)",
+                Timestamp.valueOf(confirmadaEm), retornoSegundoId);
+        entityManager.clear();
+
+        enviar(mvc, "GET", agenda + "?confirmada=true", pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo", hasSize(1)))
+                .andExpect(jsonPath("$.conteudo[0].participanteNome").value(segundoNome))
+                .andExpect(jsonPath("$.conteudo[0].presencaConfirmadaEm").isNotEmpty());
+
+        enviar(mvc, "GET", agenda + "?confirmada=false", coordenador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo", hasSize(3)))
+                .andExpect(jsonPath("$.conteudo[0].presencaConfirmadaEm", nullValue()));
+
+        enviar(mvc, "GET", agenda + "?confirmada=true&situacao=AGENDADA&de=" + hoje.plusDays(4)
+                + "&ate=" + hoje.plusDays(4), coordenador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo", hasSize(1)));
+
+        enviar(mvc, "GET", agenda + "?confirmada=true&situacao=REALIZADA", coordenador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo", hasSize(0)));
+
+        enviar(mvc, "GET", "/api/visitas-agendadas/" + retornoSegundoId, pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presencaConfirmadaEm").isNotEmpty());
+
+        // Depois de reagendar a visita, presencaConfirmadaEm volta a nulo e ela sai do filtro confirmada=true
+        enviar(mvc, "PUT", "/api/visitas-agendadas/" + retornoSegundoId, coordenador,
+                "{\"dataHora\":\"" + hoje.plusDays(6) + "T11:00\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presencaConfirmadaEm", nullValue()));
+
+        enviar(mvc, "GET", agenda + "?confirmada=true", coordenador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo", hasSize(0)));
+    }
+
+    @Test
     @DisplayName("Pagina com totalElementos e totalPaginas, sem repetir itens entre as páginas")
     void paginacao() throws Exception {
         enviar(mvc, "GET", agenda + "?pagina=0&tamanho=3", coordenador, null)
@@ -141,7 +198,7 @@ class AgendaEndpointTest {
 
     @ParameterizedTest(name = "400 PARAMETRO_INVALIDO: {0}")
     @ValueSource(strings = { "pagina=-1", "tamanho=0", "tamanho=101", "situacao=INEXISTENTE", "de=ontem",
-            "de=2026-12-10&ate=2026-12-01" })
+            "de=2026-12-10&ate=2026-12-01", "confirmada=talvez" })
     @DisplayName("Parâmetros inválidos recebem 400")
     void parametrosInvalidos(String consulta) throws Exception {
         enviar(mvc, "GET", agenda + "?" + consulta, coordenador, null)
