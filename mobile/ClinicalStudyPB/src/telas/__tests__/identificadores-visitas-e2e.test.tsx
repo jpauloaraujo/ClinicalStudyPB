@@ -7,6 +7,8 @@ import VisitasScreen from '@/app/(tabs)/visitas';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({}),
+  // T126: as próximas recarregam quando o foco volta (mock compartilhado em src/test/expo-router.ts)
+  useFocusEffect: (efeito: () => void) => jest.requireActual('@/test/expo-router').useFocusEffect(efeito),
 }));
 
 jest.setTimeout(30000);

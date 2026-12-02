@@ -1,5 +1,6 @@
 import { ErroApi } from '../erro';
-import { CONTAS_MOCK, estudosMock, historicoVisitasMock, proximasVisitasMock, SENHA_DEMO } from './dados';
+import { CONTAS_MOCK, estudosMock, historicoVisitasMock, SENHA_DEMO } from './dados';
+import { proximasDoEstado, responderSolicitacao } from './solicitacoes';
 
 // EXPO_PUBLIC_USE_MOCKS=true troca a API real por respostas em memória (só desenvolvimento e testes)
 export function usarMocks(): boolean {
@@ -69,7 +70,12 @@ export async function responderMock<T>(
       return estudo as T;
     }
     if (metodo === 'GET' && rota === '/api/me/visitas/proximas') {
-      return proximasVisitasMock as T;
+      return proximasDoEstado() as T;
+    }
+    // RF19 (T126): confirmação, pedido de reagendamento e lista de pedidos
+    const solicitacao = responderSolicitacao(metodo, rota, corpo);
+    if (solicitacao !== undefined) {
+      return solicitacao as T;
     }
     if (metodo === 'GET' && rota === '/api/me/visitas/historico') {
       const total = historicoVisitasMock.length;

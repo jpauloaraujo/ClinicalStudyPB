@@ -3,6 +3,7 @@ import type { MinhaVisita } from '@/api/visitas';
 import { formatarDataHora } from '@/utils/datas';
 import { descricaoDaVisita, rotuloSituacaoVisita, tomSituacaoVisita } from '@/utils/visitas';
 import { Selo } from './Selo';
+import { SelosDaVisita } from './SelosDaVisita';
 import { cores, espaco, raio } from './tema';
 import { estilos } from './ui';
 
@@ -22,6 +23,7 @@ export function CartaoVisita({ visita, aoAbrir }: Props) {
         <Text style={local.dataHora}>{formatarDataHora(visita.dataHora)}</Text>
         <Selo rotulo={rotuloSituacaoVisita(visita.situacao)} tom={tomSituacaoVisita(visita.situacao)} />
       </View>
+      <SelosDaVisita visita={visita} />
       <Text style={local.nome}>{visita.visitaNome}</Text>
       <Text style={estilos.textoSuave}>{visita.estudoTitulo}</Text>
       {visita.situacao === 'REALIZADA' && visita.dataHoraRealizada ? (
