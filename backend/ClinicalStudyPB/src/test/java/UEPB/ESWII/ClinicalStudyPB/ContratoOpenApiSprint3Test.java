@@ -243,9 +243,15 @@ class ContratoOpenApiSprint3Test {
 
         // RQ-T115-04: os campos exatos, na ordem da convenção
         assertThat(campos.keySet()).containsExactly("id", "participacaoId", "estudoId", "estudoTitulo", "visitaNome",
-                "dataHora", "situacao", "dataHoraRealizada", "motivo", "atividades");
+                "dataHora", "situacao", "dataHoraRealizada", "motivo", "atividades",
+                // T125 (RF19): campos novos, só acrescentados ao final
+                "presencaConfirmadaEm", "pedidoPendente", "podeConfirmar", "podePedirReagendamento",
+                "retiradaPendente");
         assertThat((List<String>) visita.get("required")).containsExactly("id", "participacaoId", "estudoId",
-                "estudoTitulo", "visitaNome", "dataHora", "situacao", "atividades");
+                "estudoTitulo", "visitaNome", "dataHora", "situacao", "atividades", "podeConfirmar",
+                "podePedirReagendamento", "retiradaPendente");
+        assertThat(campos.get("presencaConfirmadaEm")).containsEntry("nullable", true).containsEntry("format",
+                "date-time");
         assertThat(campos.get("dataHora").get("format")).isEqualTo("date-time");
         assertThat(campos.get("dataHoraRealizada")).containsEntry("nullable", true).containsEntry("format", "date-time");
         assertThat(campos.get("motivo")).containsEntry("nullable", true);

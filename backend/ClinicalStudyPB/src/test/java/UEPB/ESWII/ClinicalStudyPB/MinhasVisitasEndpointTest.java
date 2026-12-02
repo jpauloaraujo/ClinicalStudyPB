@@ -453,8 +453,8 @@ class MinhasVisitasEndpointTest {
         long comTres = comandosParaConsultar(3);
         long comQuinze = comandosParaConsultar(15);
 
-        assertThat(comTres).as("participações + próximas + atividades + histórico + contagem + atividades")
-                .isLessThanOrEqualTo(8);
+        assertThat(comTres).as("participações + próximas + atividades + pendentes (T125) + histórico + contagem + atividades + pendentes (T125)")
+                .isLessThanOrEqualTo(10);
         assertThat(comQuinze).isEqualTo(comTres);
     }
 }

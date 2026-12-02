@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -79,14 +78,14 @@ class ContratoOpenApiSprint4Test {
     static final List<Operacao> CATALOGO = List.of(
             // PBI-26 (T123)
             new Operacao("POST /api/me/visitas/{visitaAgendadaId}/confirmacao", "200", "MinhaVisitaResponse", null,
-                    Set.of("401", "403", "404", "409"), codigosDaVisitaSeguidosDe("PRESENCA_JA_CONFIRMADA"), "T125"),
+                    Set.of("401", "403", "404", "409"), codigosDaVisitaSeguidosDe("PRESENCA_JA_CONFIRMADA"), null),
             new Operacao("POST /api/me/visitas/{visitaAgendadaId}/pedidos-reagendamento", "201",
                     "MinhaSolicitacaoResponse", "PedidoReagendamentoRequest", Set.of("400", "401", "403", "404", "409"),
                     codigosDaVisitaSeguidosDe("PEDIDO_REAGENDAMENTO_PENDENTE", "MOTIVO_OBRIGATORIO",
                             "DATA_PREFERIDA_NO_PASSADO"),
-                    "T125"),
+                    null),
             new Operacao("GET /api/me/pedidos", "200", "MinhaSolicitacaoResponse[]", null, Set.of("401", "403"),
-                    List.of(), "T125"));
+                    List.of(), null));
 
     @Autowired
     private MockMvc mockMvc;
@@ -256,7 +255,6 @@ class ContratoOpenApiSprint4Test {
         assertThat(faltandoNoContrato).as("operações da API que o contrato não descreve").isEmpty();
     }
 
-    @Disabled("T125")
     @Test
     @DisplayName("T123 RQ-09 (CT-10): o contrato não promete endpoint inexistente")
     void contratoNaoPrometeEndpointInexistente() throws Exception {

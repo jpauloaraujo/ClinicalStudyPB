@@ -22,6 +22,11 @@ const proxima: MinhaVisita = {
   dataHoraRealizada: null,
   motivo: null,
   atividades: ['Escala de dor', 'Exame físico'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 const realizada: MinhaVisita = {
   ...proxima,
@@ -31,6 +36,11 @@ const realizada: MinhaVisita = {
   situacao: 'REALIZADA',
   dataHoraRealizada: '2026-11-03T09:10:00-03:00',
   atividades: ['Aferir pressão arterial', 'Coletar sangue'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 const historico: HistoricoMinhasVisitas = {
   resumo: { realizadas: 1, ausentes: 0, canceladas: 0 },

@@ -30,6 +30,11 @@ const proxima: MinhaVisita = {
   dataHoraRealizada: null,
   motivo: null,
   atividades: ['Aferir pressão arterial', 'Coletar sangue'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 const outra: MinhaVisita = {
   ...proxima,
