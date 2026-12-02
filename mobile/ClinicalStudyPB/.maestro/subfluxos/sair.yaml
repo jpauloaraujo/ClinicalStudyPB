@@ -1,0 +1,12 @@
+# Subfluxo (T128): sai pelo Perfil e confirma que voltou ao login. Chamado com `runFlow`; o app precisa estar com as
+# abas visíveis. Variável: EMAIL (a tela de Perfil mostra o e-mail da conta).
+appId: host.exp.exponent
+---
+- tapOn: "Perfil"
+- assertVisible: ${EMAIL}
+- tapOn:
+    id: botao-sair
+- extendedWaitUntil:
+    visible: "Aplicativo do participante"
+    timeout: 20000
+- assertVisible: "Entrar"

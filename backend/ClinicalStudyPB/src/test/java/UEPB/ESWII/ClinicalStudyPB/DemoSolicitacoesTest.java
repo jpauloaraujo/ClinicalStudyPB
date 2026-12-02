@@ -1,0 +1,224 @@
+package UEPB.ESWII.ClinicalStudyPB;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import UEPB.ESWII.ClinicalStudyPB.support.BancoDemo;
+
+/**
+ * T128 (RF19): o script {@code R__demo_26_solicitacoes.sql} cria o estudo "Demo - Solicitações do participante" com três
+ * participantes, a conta {@code demo.solicitante@clinicalstudy.test} e dois pedidos de reagendamento pendentes, sem
+ * mexer nos estudos da Sprint 3. A T142 acrescenta {@code CAND-004} e {@code CAND-005} no mesmo estudo: por isso os
+ * códigos dos participantes do script 26 são conferidos por inclusão ({@code containsAll}), não por contagem fixa.
+ */
+class DemoSolicitacoesTest {
+
+    private static final String SCRIPT = "db/demo/R__demo_26_solicitacoes.sql";
+    private static final String ESTUDO = BancoDemo.ESTUDO_SOLICITACOES;
+    /** Participantes criados pelo script 26 (a T142 acrescenta outros ao mesmo estudo). */
+    private static final List<String> CODIGOS_DO_SCRIPT_26 = List.of("CAND-001", "CAND-002", "CAND-003");
+
+    private BancoDemo banco;
+
+    @AfterEach
+    void fechar() {
+        if (banco != null) {
+            banco.close();
+        }
+    }
+
+    /** O banco migrado com o perfil demo já carrega o script 26 (script repetível em {@code db/demo}). */
+    private JdbcTemplate demo() throws Exception {
+        banco = BancoDemo.migrado();
+        return banco.jdbc();
+    }
+
+    @Test
+    @DisplayName("CT-01: estudo em execução, três participantes incluídos com avaliação aprovada e consentimento")
+    void estudoEParticipantes() throws Exception {
+        JdbcTemplate jdbc = demo();
+        assertThat(jdbc.queryForObject("select titulo || '|' || status || '|' || limite_participantes from estudos "
+                + "where id = cast(? as uuid)", String.class, ESTUDO))
+                .isEqualTo("Demo - Solicitações do participante|EXECUCAO|8");
+        assertThat(jdbc.queryForObject("select u.email from estudos e join usuarios u on u.id = e.responsavel_id "
+                + "where e.id = cast(? as uuid)", String.class, ESTUDO)).isEqualTo("demo.pesquisador@clinicalstudy.test");
+        assertThat(jdbc.queryForObject("select count(*) from criterios where estudo_id = cast(? as uuid) "
+                + "and tipo = 'INCLUSAO'", Integer.class, ESTUDO)).isEqualTo(1);
+        assertThat(jdbc.queryForList("select nome || ':' || dia_previsto || ':' || tolerancia from visitas_planejadas "
+                + "where estudo_id = cast(? as uuid) order by ordem", String.class, ESTUDO))
+                .containsExactly("Triagem:0:3", "Retorno A:10:7", "Retorno B:30:7");
+        assertThat(jdbc.queryForObject("select count(*) from acoes a join visitas_planejadas v on v.id = a.visita_id "
+                + "where v.estudo_id = cast(? as uuid) and v.nome = 'Retorno A'", Integer.class, ESTUDO)).isEqualTo(2);
+        assertThat(jdbc.queryForList("select codigo || ':' || situacao from candidatos where estudo_id = cast(? as uuid) "
+                + "order by codigo", String.class, ESTUDO))
+                .containsAll(List.of("CAND-001:INCLUIDO", "CAND-002:INCLUIDO", "CAND-003:INCLUIDO"));
+        assertThat(jdbc.queryForList("select c.codigo || ':' || datediff('DAY', p.data_inclusao, current_date) "
+                + "from participacoes p join candidatos c on c.id = p.candidato_id where p.estudo_id = cast(? as uuid) "
+                + "order by c.codigo", String.class, ESTUDO)).containsAll(List.of("CAND-001:5", "CAND-002:5", "CAND-003:5"));
+        assertThat(jdbc.queryForObject("select count(*) from candidatos c where c.estudo_id = cast(? as uuid) "
+                + "and c.codigo in ('CAND-001', 'CAND-002', 'CAND-003') "
+                + "and exists (select 1 from avaliacoes_elegibilidade a where a.candidato_id = c.id and a.resultado = 'APROVADO' "
+                + "and a.vigente = true) and exists (select 1 from consentimentos s where s.candidato_id = c.id) "
+                + "and exists (select 1 from participacoes p where p.candidato_id = c.id)", Integer.class, ESTUDO))
+                .isEqualTo(CODIGOS_DO_SCRIPT_26.size());
+        assertThat(jdbc.queryForObject("select e.limite_participantes - (select count(*) from participacoes p "
+                + "where p.estudo_id = e.id) from estudos e where e.id = cast(? as uuid)", Integer.class, ESTUDO))
+                .isGreaterThanOrEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("CT-02: visitas agendadas nas datas e situações da seção 7 das convenções")
+    void visitasAgendadas() throws Exception {
+        JdbcTemplate jdbc = demo();
+
+        assertThat(jdbc.queryForList("select c.codigo || ':' || vp.nome || ':' || va.situacao || ':D' "
+                + "|| datediff('DAY', current_date, cast(va.data_hora_agendada as date)) || ':' || "
+                + "extract(hour from va.data_hora_agendada) from visitas_agendadas va "
+                + "join participacoes p on p.id = va.participacao_id join candidatos c on c.id = p.candidato_id "
+                + "join visitas_planejadas vp on vp.id = va.visita_planejada_id where p.estudo_id = cast(? as uuid) "
+                + "order by c.codigo, vp.ordem", String.class, ESTUDO))
+                .containsExactly("CAND-001:Triagem:REALIZADA:D-5:9", "CAND-001:Retorno A:AGENDADA:D5:9",
+                        "CAND-001:Retorno B:AGENDADA:D25:9", "CAND-002:Triagem:AGENDADA:D-5:14",
+                        "CAND-002:Retorno A:AGENDADA:D6:10", "CAND-003:Retorno A:AGENDADA:D4:11");
+        assertThat(jdbc.queryForObject("select data_hora_realizada is not null from visitas_agendadas "
+                + "where id = cast('d7300000-0000-4000-8000-000000002681' as uuid)", Boolean.class)).isTrue();
+        // Retorno A de cada um dentro da janela: dia previsto 10 +- 7 contado da inclusão em D-5, isto é, de D-2 a D+12
+        assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va join visitas_planejadas vp "
+                + "on vp.id = va.visita_planejada_id where vp.estudo_id = cast(? as uuid) and vp.nome = 'Retorno A' "
+                + "and datediff('DAY', current_date, cast(va.data_hora_agendada as date)) between -2 and 12",
+                Integer.class, ESTUDO)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("CT-03: conta demo.solicitante com perfil PARTICIPANTE, senha de teste e vínculo com CAND-001; as outras contas ficam")
+    void contaDoSolicitante() throws Exception {
+        JdbcTemplate jdbc = demo();
+
+        Map<String, Object> conta = jdbc.queryForMap("select perfil, senha, ativo from usuarios where email = ?",
+                BancoDemo.CONTA_SOLICITANTE);
+        assertThat(conta.get("perfil")).isEqualTo("PARTICIPANTE");
+        assertThat(conta.get("ativo")).isEqualTo(true);
+        assertThat(new BCryptPasswordEncoder().matches("senha-de-teste", (String) conta.get("senha"))).isTrue();
+        assertThat(jdbc.queryForObject("select c.codigo || ':' || c.estudo_id from candidatos c "
+                + "join usuarios u on u.id = c.usuario_id where u.email = ?", String.class, BancoDemo.CONTA_SOLICITANTE))
+                .isEqualTo("CAND-001:" + ESTUDO);
+        // as contas da Sprint 3 continuam nos mesmos participantes
+        assertThat(jdbc.queryForObject("select c.id from candidatos c join usuarios u on u.id = c.usuario_id "
+                + "where u.email = 'participante@clinicalstudy.test'", String.class))
+                .isEqualTo("d6300000-0000-4000-8000-000000001911");
+        assertThat(jdbc.queryForObject("select c.id from candidatos c join usuarios u on u.id = c.usuario_id "
+                + "where u.email = 'demo.participante@clinicalstudy.test'", String.class))
+                .isEqualTo("d6300000-0000-4000-8000-000000002311");
+        assertThat(jdbc.queryForObject("select count(usuario_id) from candidatos", Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("CT-04: exatamente dois pedidos de reagendamento PENDENTE, do Retorno A de CAND-002 e CAND-003")
+    void pedidosPendentes() throws Exception {
+        JdbcTemplate jdbc = demo();
+
+        assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForList("select c.codigo || ':' || s.tipo || ':' || s.situacao || ':' || vp.nome "
+                + "from solicitacoes_participante s join participacoes p on p.id = s.participacao_id "
+                + "join candidatos c on c.id = p.candidato_id "
+                + "join visitas_agendadas va on va.id = s.visita_agendada_id "
+                + "join visitas_planejadas vp on vp.id = va.visita_planejada_id order by c.codigo", String.class))
+                .containsExactly("CAND-002:REAGENDAMENTO:PENDENTE:Retorno A", "CAND-003:REAGENDAMENTO:PENDENTE:Retorno A");
+        assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante where length(motivo) >= 5 "
+                + "and respondido_em is null and resposta is null and respondido_por_id is null and versao = 0",
+                Integer.class)).isEqualTo(2);
+        // uma com data preferida (D+9) e outra sem
+        assertThat(jdbc.queryForList("select datediff('DAY', current_date, data_preferida) from solicitacoes_participante "
+                + "where data_preferida is not null", Integer.class)).containsExactly(9);
+        assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante where data_preferida is null",
+                Integer.class)).isEqualTo(1);
+        // o pedido ainda não mudou a visita: continua agendada e sem confirmação
+        assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas where presenca_confirmada_em is not null",
+                Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("CT-05: duas execuções seguidas não duplicam nada e não desfazem alteração do usuário")
+    void cargaEIdempotente() throws Exception {
+        JdbcTemplate jdbc = demo();
+        Map<String, Integer> antes = banco.contagens();
+        int pedidosAntes = jdbc.queryForObject("select count(*) from solicitacoes_participante", Integer.class);
+        jdbc.update("update visitas_agendadas set observacao = 'alterada na demonstracao' "
+                + "where id = cast('d7300000-0000-4000-8000-000000002682' as uuid)");
+        jdbc.update("update solicitacoes_participante set situacao = 'RECUSADA', resposta = 'Sem horário', "
+                + "respondido_em = current_timestamp where id = cast('d7300000-0000-4000-8000-000000002691' as uuid)");
+
+        banco.executar(SCRIPT, 2);
+
+        assertThat(banco.contagens()).isEqualTo(antes);
+        assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante", Integer.class))
+                .isEqualTo(pedidosAntes);
+        assertThat(jdbc.queryForObject("select observacao from visitas_agendadas "
+                + "where id = cast('d7300000-0000-4000-8000-000000002682' as uuid)", String.class))
+                .isEqualTo("alterada na demonstracao");
+        assertThat(jdbc.queryForObject("select situacao from solicitacoes_participante "
+                + "where id = cast('d7300000-0000-4000-8000-000000002691' as uuid)", String.class)).isEqualTo("RECUSADA");
+    }
+
+    @Test
+    @DisplayName("CT-06: o escopo da Sprint 3 não muda com o estudo novo, nem ao repetir o script")
+    void naoAlteraASprint3() throws Exception {
+        JdbcTemplate jdbc = demo();
+        Map<String, Integer> escopo = banco.contagens(BancoDemo.ESTUDOS_DA_SPRINT3);
+        List<String> visitasDaSprint3 = visitasForaDoEstudoNovo(jdbc);
+
+        banco.executar(SCRIPT, 2);
+
+        assertThat(banco.contagens(BancoDemo.ESTUDOS_DA_SPRINT3)).isEqualTo(escopo);
+        assertThat(visitasForaDoEstudoNovo(jdbc)).isEqualTo(visitasDaSprint3).hasSize(10);
+        // o estudo de acompanhamento segue com 6 de 6 vagas ocupadas
+        assertThat(jdbc.queryForObject("select count(*) from participacoes where estudo_id = cast(? as uuid)",
+                Integer.class, BancoDemo.ESTUDO_ACOMPANHAMENTO)).isEqualTo(6);
+        // o escopo separa os dois mundos: o banco inteiro tem o estudo e a conta a mais, o escopo não
+        assertThat(banco.contagens().get("estudos")).isEqualTo(escopo.get("estudos") + 1);
+        assertThat(banco.contagens().get("usuarios")).isEqualTo(escopo.get("usuarios") + 1);
+        assertThat(banco.contagens().get("visitas_agendadas")).isEqualTo(escopo.get("visitas_agendadas") + 6);
+    }
+
+    private List<String> visitasForaDoEstudoNovo(JdbcTemplate jdbc) {
+        return jdbc.queryForList("select cast(id as varchar) || situacao || cast(data_hora_agendada as varchar) "
+                + "from visitas_agendadas where participacao_id in (select id from participacoes "
+                + "where estudo_id <> cast(? as uuid)) order by id", String.class, ESTUDO);
+    }
+
+    @Test
+    @DisplayName("CT-07: sem os usuários demo (só migrations) o script não insere nada e não falha")
+    void semUsuariosDemoNaoFazNada() throws Exception {
+        JdbcTemplate jdbc = demo();
+        jdbc.update("delete from solicitacoes_participante");
+        jdbc.update("delete from retiradas_participacao");
+        jdbc.update("delete from resultados_atividade");
+        jdbc.update("delete from visitas_agendadas");
+        jdbc.update("update candidatos set usuario_id = null");
+        jdbc.update("delete from respostas_avaliacao");
+        jdbc.update("delete from avaliacoes_elegibilidade");
+        jdbc.update("delete from consentimentos");
+        jdbc.update("delete from participacoes");
+        jdbc.update("delete from candidatos");
+        jdbc.update("delete from acoes");
+        jdbc.update("delete from visitas_planejadas");
+        jdbc.update("delete from criterios");
+        jdbc.update("delete from historico_status_estudo");
+        jdbc.update("delete from estudos");
+        jdbc.update("delete from usuarios where email like 'demo.%'");
+        Map<String, Integer> antes = banco.contagens();
+
+        banco.executar(SCRIPT, 1);
+
+        assertThat(banco.contagens()).isEqualTo(antes);
+        assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante", Integer.class)).isZero();
+    }
+}

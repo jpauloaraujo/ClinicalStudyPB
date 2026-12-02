@@ -283,3 +283,41 @@ Resumo em 16/11/2026: **29 itens** registrados; **23 fechados**, **4 em verifica
 | **Determinístico?** | Não verificado em mais de uma rodada; depende da carga da máquina |
 | **Correção** | Nenhuma no código. Para medir cobertura, usar `--testTimeout=120000`. O CI roda `npm test` sem cobertura e não é afetado. Nenhum teste foi alterado nem excluído |
 | **Estado** | Aberto como observação; sem ação no código. Reavaliar se o CI passar a medir cobertura do app |
+
+
+### D-T128-01 · A tela do pedido não deixa chegar ao erro de motivo: `rf19-erro-motivo` não pode ser capturado
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 02/12/2026 · teste Jest `identificadores-solicitacoes-e2e.test.tsx`, primeira versão, que digitava "abc" e tocava em "Enviar pedido" |
+| **Task e requisito** | T128, RQ-T128-07 (capturar o erro com o nome `rf19-erro-motivo`) |
+| **Teste** | `Pedir reagendamento: o formulário e o erro de motivo curto` (removido e substituído, ver "Correção") |
+| **Mensagem** | `Unable to find an element with testID: erro-motivo` (a tela mostrava o formulário sem erro) |
+| **Causa (confirmada no código)** | Do **roteiro do plano**, não do código: em `FormularioReagendamento.tsx` o botão "Enviar pedido" fica desabilitado enquanto o motivo aparado tem menos de 5 caracteres (`desabilitado={enviando \|\| !motivoValido}`), então o toque com "abc" não faz nada, e `erro-motivo` só aparece quando o **servidor** devolve `MOTIVO_OBRIGATORIO` (impossível pela tela, que já impede o envio). A data no passado também é recusada **na tela** ("A data não pode ser anterior a hoje.", `erro-data-preferida`), assim que a data é completada |
+| **Determinístico?** | Sim |
+| **Correção** | Nenhuma no app (a regra de bloquear o envio é da T126 e está certa). O fluxo Maestro passou a: (1) digitar "abc" e conferir o botão **desabilitado**; (2) digitar uma data no passado e capturar o erro com o nome **`rf19-erro-data-preferida`**, em vez de `rf19-erro-motivo`. O erro de motivo curto do servidor (400 `MOTIVO_OBRIGATORIO`) é provado em `DemoSolicitacoesEndpointTest` e em `SolicitacaoMeEndpointTest`, e o campo `erro-motivo` segue coberto por `reagendar.test.tsx`. Desvio registrado no documento de testes |
+| **Estado** | Fechado em 02/12/2026 com o desvio de nome da captura |
+
+### D-T128-02 · Consultas globais do `DemoDataIntegrationTest` contavam o estudo novo
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 02/12/2026 · `DemoDataIntegrationTest` + `DemoSolicitacoesTest` depois de criar `R__demo_26_solicitacoes.sql` |
+| **Task e requisito** | T128, RQ-T128-05 |
+| **Teste** | `demoCarregaCenarioConsistente`, `demoCarregaEstudoDeAcompanhamento` e `demoCarregaDesfechos` (3 falhas); a quarta, `DemoSolicitacoesTest.naoAlteraASprint3`, foi falha do teste novo |
+| **Mensagem** | `["ADMINISTRADOR", "COORDENADOR", "PARTICIPANTE", "PARTICIPANTE", "PESQUISADOR"] to contain exactly [... 4 ...]`; `["AGENDADA:8", "AUSENTE:1", "CANCELADA:3", "REALIZADA:4"] to contain exactly ["AGENDADA:3", "AUSENTE:1", "CANCELADA:3", "REALIZADA:3"]`; `CAND-001:Triagem:REALIZADA` repetido; e `expected: 4 but was: 6` (estudos) |
+| **Causa (confirmada nos valores)** | Defeito do **teste**, previsto no RQ-05: consultas sem filtro de estudo (`where email like 'demo.%'`, `where c.codigo <= 'CAND-003'`, `group by va.situacao`, contagem das visitas criadas pelo coordenador) passaram a incluir o estudo novo, que também tem `CAND-001`, `CAND-002`, `CAND-003`. Além disso, o plano esperava **3** estudos na Sprint 3 e o banco tem **5**: os dois do seed da V2 (`aaaaaaaa-…` e `bbbbbbbb-…`) também entram, o que fez o escopo do `BancoDemo` errar nas contagens por tabela |
+| **Determinístico?** | Sim |
+| **Correção** | Filtros por estudo nas quatro consultas; `BancoDemo.ESTUDOS_DA_SPRINT3` passou a ter os 5 estudos (seed + demo); os valores esperados **não mudaram**. Nenhum teste excluído nem enfraquecido |
+| **Estado** | Fechado em 02/12/2026 |
+
+### D-T128-03 · O banco migrado no perfil demo já carrega o script 26 (suposição errada do plano)
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 02/12/2026 · `DemoSolicitacoesTest.naoAlteraASprint3`, primeira versão |
+| **Task e requisito** | T128, RQ-T128-01 e 05 (o plano previa comparar o escopo antes e depois de **executar** o script) |
+| **Mensagem** | A lista "antes" já tinha as visitas `d7300000-…2681` a `2686` |
+| **Causa** | Do **teste**: `application-demo.properties` inclui `db/demo` nas migrations, então `BancoDemo.migrado()` já aplica o script 26 (é uma migration repetível). Não existe estado "antes" do script no mesmo banco |
+| **Correção** | O teste compara o escopo da Sprint 3 antes e depois de **repetir** o script (idempotência) e confere que o banco inteiro tem exatamente o estudo, a conta e as 6 visitas a mais do que o escopo. Os números absolutos da Sprint 3 continuam protegidos pelo `DemoDataIntegrationTest`, que passou sem mudar nenhum valor esperado |
+| **Estado** | Fechado em 02/12/2026 |

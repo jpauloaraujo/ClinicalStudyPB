@@ -1,0 +1,24 @@
+# Subfluxo (T128): abre o app no Expo Go do zero e entra com ${EMAIL} / ${SENHA}. Não é um fluxo para rodar sozinho:
+# é chamado com `runFlow` (ver fluxo-solicitacoes.yaml). Variáveis: EXPO_URL, EMAIL e SENHA, passadas por quem chama.
+# Termina na tela inicial do participante (abas visíveis).
+appId: host.exp.exponent
+---
+- launchApp:
+    clearState: true
+- openLink: ${EXPO_URL}
+# A primeira abertura do Expo Go carrega o pacote JS: espera longa
+- extendedWaitUntil:
+    visible: "Aplicativo do participante"
+    timeout: 120000
+- tapOn:
+    id: campo-email
+- inputText: ${EMAIL}
+- tapOn:
+    id: campo-senha
+- inputText: ${SENHA}
+- hideKeyboard
+- tapOn:
+    id: botao-entrar
+- extendedWaitUntil:
+    visible: "Estudos"
+    timeout: 30000
