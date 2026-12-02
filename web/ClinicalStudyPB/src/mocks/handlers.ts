@@ -1,13 +1,17 @@
 import { http, HttpResponse } from 'msw'
 import type {
   AcaoRequest,
+  AtendimentoRequest,
   AvaliacaoRequest,
   AvaliacaoResponse,
   CandidatoRequest,
   CandidatoResponse,
   CriterioRequest,
   CriterioResponse,
+  RecusaRequest,
   SituacaoCandidato,
+  SituacaoSolicitacao,
+  TipoSolicitacao,
   VisitaRequest,
   VisitaResponse,
 } from '../api/tipos'
@@ -494,6 +498,105 @@ export const handlers = [
     mock.estado.participantes.push(criado)
     candidato.situacao = 'INCLUIDO'
     return json(criado, 201)
+  }),
+
+  // ---- RF19/RF20 (Sprint 4, T132): solicitações do estudo
+  http.get('*/api/estudos/:estudoId/solicitacoes', ({ request, params }) => {
+    const negado = negar(request, PERFIS_LEITURA)
+    if (negado) return negado
+    if (!estudoDe(params.estudoId as string)) return naoEncontrado('Estudo', params.estudoId as string)
+    const url = new URL(request.url)
+    const tipo = url.searchParams.get('tipo') as TipoSolicitacao | null
+    const situacao = url.searchParams.get('situacao') as SituacaoSolicitacao | null
+    const pagina = Number(url.searchParams.get('pagina') ?? '0')
+    const tamanho = Number(url.searchParams.get('tamanho') ?? '20')
+    if (Number.isNaN(pagina) || pagina < 0 || Number.isNaN(tamanho) || tamanho < 1 || tamanho > 100) {
+      return erro(400, 'Parâmetros de paginação inválidos.', 'PARAMETRO_INVALIDO')
+    }
+    const filtradas = mock.estado.solicitacoes
+      .filter((s) => s.estudoId === params.estudoId && (!tipo || s.tipo === tipo) && (!situacao || s.situacao === situacao))
+      .sort((a, b) => {
+        const aPend = a.situacao === 'PENDENTE' ? 0 : 1
+        const bPend = b.situacao === 'PENDENTE' ? 0 : 1
+        if (aPend !== bPend) return aPend - bPend
+        if (aPend === 0) return a.criadoEm.localeCompare(b.criadoEm) || a.id.localeCompare(b.id)
+        return b.criadoEm.localeCompare(a.criadoEm) || a.id.localeCompare(b.id)
+      })
+    const inicio = pagina * tamanho
+    const conteudo = filtradas.slice(inicio, inicio + tamanho)
+    return json({
+      conteudo,
+      pagina,
+      tamanho,
+      totalElementos: filtradas.length,
+      totalPaginas: filtradas.length === 0 ? 0 : Math.ceil(filtradas.length / tamanho),
+    })
+  }),
+  http.get('*/api/estudos/:estudoId/solicitacoes/pendentes', ({ request, params }) => {
+    const negado = negar(request, PERFIS_LEITURA)
+    if (negado) return negado
+    if (!estudoDe(params.estudoId as string)) return naoEncontrado('Estudo', params.estudoId as string)
+    const pendentes = mock.estado.solicitacoes.filter((s) => s.estudoId === params.estudoId && s.situacao === 'PENDENTE')
+    const reagendamento = pendentes.filter((s) => s.tipo === 'REAGENDAMENTO').length
+    const retirada = pendentes.filter((s) => s.tipo === 'RETIRADA').length
+    return json({ total: pendentes.length, reagendamento, retirada })
+  }),
+  http.post('*/api/solicitacoes/:solicitacaoId/atendimento', async ({ request, params }) => {
+    const negado = negar(request, PERFIL_RECRUTAMENTO)
+    if (negado) return negado
+    const solicitacao = mock.estado.solicitacoes.find((s) => s.id === params.solicitacaoId)
+    if (!solicitacao) return naoEncontrado('Solicitação', params.solicitacaoId as string)
+    if (solicitacao.tipo !== 'REAGENDAMENTO') {
+      return conflito('TIPO_DE_SOLICITACAO_INCOMPATIVEL', 'Esta ação se aplica apenas a pedidos de reagendamento')
+    }
+    if (solicitacao.situacao !== 'PENDENTE') {
+      return conflito('SOLICITACAO_JA_RESPONDIDA', 'Esta solicitação já foi respondida')
+    }
+    const corpo = (await request.json()) as AtendimentoRequest
+    if (!corpo.dataHora?.trim()) {
+      return validar('dataHora', 'A nova data e hora são obrigatórias')
+    }
+    const data = corpo.dataHora.slice(0, 10)
+    const hoje = new Date().toISOString().slice(0, 10)
+    if (data < hoje) {
+      return conflito('DATA_NO_PASSADO', 'A data da visita não pode ser anterior a hoje')
+    }
+    if (solicitacao.janelaInicio && solicitacao.janelaFim && (data < solicitacao.janelaInicio || data > solicitacao.janelaFim)) {
+      return conflito('DATA_FORA_DA_JANELA', 'A data está fora da janela válida da visita')
+    }
+    const novaDataHora = corpo.dataHora.length === 16 ? `${corpo.dataHora}:00-03:00` : corpo.dataHora
+    solicitacao.situacao = 'ATENDIDA'
+    solicitacao.dataHoraVisita = novaDataHora
+    solicitacao.dataHoraAtual = novaDataHora
+    solicitacao.resposta = `Visita reagendada para ${data.split('-').reverse().join('/')} ${corpo.dataHora.slice(11, 16)}.`
+    solicitacao.respondidoPor = 'Coordenador Fictício'
+    solicitacao.respondidoEm = new Date().toISOString()
+    return json({ ...solicitacao })
+  }),
+  http.post('*/api/solicitacoes/:solicitacaoId/recusa', async ({ request, params }) => {
+    const negado = negar(request, PERFIL_RECRUTAMENTO)
+    if (negado) return negado
+    const solicitacao = mock.estado.solicitacoes.find((s) => s.id === params.solicitacaoId)
+    if (!solicitacao) return naoEncontrado('Solicitação', params.solicitacaoId as string)
+    if (solicitacao.tipo === 'RETIRADA') {
+      return conflito('RETIRADA_NAO_PODE_SER_RECUSADA', 'Pedidos de retirada não podem ser recusados')
+    }
+    if (solicitacao.situacao !== 'PENDENTE') {
+      return conflito('SOLICITACAO_JA_RESPONDIDA', 'Esta solicitação já foi respondida')
+    }
+    const corpo = (await request.json()) as RecusaRequest
+    const resposta = corpo.resposta?.trim() ?? ''
+    if (resposta.length < 5) {
+      return erro(400, 'A resposta deve ter ao menos 5 caracteres.', 'RESPOSTA_OBRIGATORIA')
+    }
+    if (resposta.length > 500) {
+      return validar('resposta', 'A resposta deve ter no máximo 500 caracteres')
+    }
+    solicitacao.situacao = 'RECUSADA'
+    solicitacao.resposta = resposta
+    solicitacao.respondidoPor = 'Coordenador Fictício'
+    solicitacao.respondidoEm = new Date().toISOString()
+    return json({ ...solicitacao })
   }),
 ]
 

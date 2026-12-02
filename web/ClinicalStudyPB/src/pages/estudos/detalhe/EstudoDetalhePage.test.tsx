@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { solicitacoesApi } from '../../../api/solicitacoes'
 import { SessaoContext, type Sessao } from '../../../contexts/sessao'
 import { rotas } from '../../../routes/router'
 import { estudosApi } from '../../../services/recursos'
@@ -16,8 +17,20 @@ vi.mock('../../../services/recursos', () => ({
   estudosApi: { listar: vi.fn(), buscar: vi.fn() },
 }))
 
+vi.mock('../../../api/solicitacoes', () => ({
+  solicitacoesApi: {
+    listar: vi.fn(),
+    pendentes: vi.fn(),
+    atender: vi.fn(),
+    recusar: vi.fn(),
+  },
+}))
+
 const buscar = vi.mocked(estudosApi.buscar)
 const listar = vi.mocked(estudosApi.listar)
+const pendentes = vi.mocked(solicitacoesApi.pendentes)
+const listarSolicitacoes = vi.mocked(solicitacoesApi.listar)
+const atenderSolicitacao = vi.mocked(solicitacoesApi.atender)
 
 const estudo: Estudo = {
   id: '3f6c1a52-0d1e-4c8b-9a77-5b2e8d4f1c90',
@@ -69,6 +82,7 @@ describe('EstudoDetalhePage', () => {
     vi.clearAllMocks()
     buscar.mockResolvedValue(estudo)
     listar.mockResolvedValue([estudo])
+    pendentes.mockResolvedValue({ total: 0, reagendamento: 0, retirada: 0 })
   })
 
   it('mostra o título, o estado atual e abre a aba Resumo por padrão', async () => {
@@ -91,19 +105,85 @@ describe('EstudoDetalhePage', () => {
     expect(router.state.location.pathname).toBe('/estudos')
   })
 
-  it('mostra ao pesquisador as abas Resumo, Critérios, Visitas, Participantes e Agenda (as duas últimas em leitura)', async () => {
+  it('mostra ao pesquisador as abas Resumo, Critérios, Visitas, Participantes, Agenda e Solicitações', async () => {
     renderizar('PESQUISADOR', `/estudos/${estudo.id}`)
     await screen.findByRole('heading', { level: 1, name: estudo.titulo })
 
-    expect(rotulosDasAbas()).toEqual(['Resumo', 'Critérios', 'Visitas', 'Participantes', 'Agenda'])
+    expect(rotulosDasAbas()).toEqual(['Resumo', 'Critérios', 'Visitas', 'Participantes', 'Agenda', 'Solicitações'])
   })
 
-  it('mostra ao coordenador as abas Resumo, Candidatos, Participantes e Agenda', async () => {
+  it('mostra ao coordenador as abas Resumo, Candidatos, Participantes, Agenda e Solicitações', async () => {
     renderizar('COORDENADOR', `/estudos/${estudo.id}`)
     await screen.findByRole('heading', { level: 1, name: estudo.titulo })
 
-    expect(rotulosDasAbas()).toEqual(['Resumo', 'Candidatos', 'Participantes', 'Agenda'])
+    expect(rotulosDasAbas()).toEqual(['Resumo', 'Candidatos', 'Participantes', 'Agenda', 'Solicitações'])
     expect(screen.queryByRole('link', { name: 'Editar dados' })).not.toBeInTheDocument()
+  })
+
+  it('exibe a contagem de solicitações pendentes no título da aba quando maior que zero', async () => {
+    pendentes.mockResolvedValue({ total: 3, reagendamento: 2, retirada: 1 })
+    renderizar('COORDENADOR', `/estudos/${estudo.id}`)
+    await screen.findByRole('heading', { level: 1, name: estudo.titulo })
+
+    expect(await screen.findByRole('link', { name: 'Solicitações (3)' })).toBeInTheDocument()
+  })
+
+  it('não quebra a página de detalhe quando a contagem de solicitações pendentes falha', async () => {
+    pendentes.mockRejectedValue(erroHttp(500, 'Erro interno'))
+    renderizar('COORDENADOR', `/estudos/${estudo.id}`)
+
+    expect(await screen.findByRole('heading', { level: 1, name: estudo.titulo })).toBeInTheDocument()
+    expect(rotulosDasAbas()).toEqual(['Resumo', 'Candidatos', 'Participantes', 'Agenda', 'Solicitações'])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('atualiza a contagem no título da aba Solicitações após atender um pedido', async () => {
+    const pedido = {
+      id: 'sol-1',
+      tipo: 'REAGENDAMENTO' as const,
+      estudoId: estudo.id,
+      participacaoId: 'part-1',
+      participanteCodigo: 'CAND-002',
+      participanteNome: 'Pessoa Sigma (Ficticia)',
+      visitaAgendadaId: 'va-1',
+      visitaNome: 'Retorno A',
+      dataHoraVisita: '2026-12-08T10:00:00-03:00',
+      dataHoraAtual: '2026-12-08T10:00:00-03:00',
+      janelaInicio: '2026-12-01',
+      janelaFim: '2026-12-15',
+      motivo: 'Consulta no mesmo horário',
+      dataPreferida: '2026-12-11',
+      situacao: 'PENDENTE' as const,
+      resposta: null,
+      respondidoPor: null,
+      criadoEm: '2026-12-01T14:20:00-03:00',
+      respondidoEm: null,
+    }
+    pendentes
+      .mockResolvedValueOnce({ total: 2, reagendamento: 1, retirada: 1 })
+      .mockResolvedValueOnce({ total: 1, reagendamento: 0, retirada: 1 })
+    listarSolicitacoes.mockResolvedValue({
+      conteudo: [pedido],
+      pagina: 0,
+      tamanho: 20,
+      totalElementos: 1,
+      totalPaginas: 1,
+    })
+    atenderSolicitacao.mockResolvedValue({
+      ...pedido,
+      situacao: 'ATENDIDA',
+      dataHoraAtual: '2026-12-11T10:00:00-03:00',
+      dataHoraVisita: '2026-12-11T10:00:00-03:00',
+    })
+
+    renderizar('COORDENADOR', `/estudos/${estudo.id}/solicitacoes`)
+
+    expect(await screen.findByRole('link', { name: 'Solicitações (2)' })).toBeInTheDocument()
+    const linha = await screen.findByRole('row', { name: /CAND-002/ })
+    await userEvent.click(within(linha).getByRole('button', { name: 'Atender' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar atendimento' }))
+
+    expect(await screen.findByRole('link', { name: 'Solicitações (1)' })).toBeInTheDocument()
   })
 
   it('navega entre as abas e marca a aba atual', async () => {

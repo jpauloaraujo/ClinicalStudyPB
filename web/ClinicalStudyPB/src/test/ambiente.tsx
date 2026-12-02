@@ -55,16 +55,17 @@ type OpcoesAba = {
  */
 export function renderizarAba(elemento: ReactElement, { perfil, estudo = estudoBase, rota = '*', caminho = '/' }: OpcoesAba) {
   const recarregar = vi.fn()
+  const atualizarPendentes = vi.fn()
   render(
     <SessaoContext.Provider value={sessaoDe(perfil)}>
       <MemoryRouter initialEntries={[caminho]}>
         <Routes>
-          <Route element={<Outlet context={{ estudo, recarregar }} />}>
+          <Route element={<Outlet context={{ estudo, recarregar, atualizarPendentes }} />}>
             <Route path={rota} element={elemento} />
           </Route>
         </Routes>
       </MemoryRouter>
     </SessaoContext.Provider>,
   )
-  return { recarregar }
+  return { recarregar, atualizarPendentes }
 }
