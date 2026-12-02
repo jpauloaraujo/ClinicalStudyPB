@@ -257,3 +257,16 @@ Resumo em 16/11/2026: **29 itens** registrados; **23 fechados**, **4 em verifica
 | **Determinístico?** | Depende do relógio: aparece sempre que o sistema tem precisão acima de microssegundos (Windows); em Linux costuma passar |
 | **Correção** | Os DTOs (`MinhaVisitaResponse`, `MinhaSolicitacaoResponse`) arredondam as datas e horas a microssegundos ao converter, que é o que o banco guarda. A primeira tentativa, truncar, falhou na mesma asserção (`...331939` contra `...33194`): o banco **arredonda** (7ª casa 9 sobe), então o arredondamento é o que iguala O serviço da T124 (PR #63) não foi alterado. Nenhum teste foi alterado nem excluído |
 | **Estado** | **Fechado** em 01/12/2026: `SolicitacaoMeEndpointTest` passou (38 de 38) e a suíte completa passou no H2 e no PostgreSQL (1214 de 1214) ([resultado](testes-t125-endpoints-me-do-rf19.md)) |
+
+### D-T125-03 · E2E `agendamento.spec.ts` calculava "hoje" no relógio do runner (UTC) e o servidor usa America/Recife
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 01/12/2026 (00h46 UTC de 02/12) · CI do PR #64, job "E2E (Playwright)" (2 testes, 3 tentativas cada) |
+| **Task e requisito** | Fora do escopo da T125 (teste da T79, RF12); apareceu no CI da T125 |
+| **Teste** | `agendamento.spec.ts`: "agenda com a data sugerida, vê a visita na agenda do estudo e reagenda para outro dia da janela" e "recusa a data fora da janela, mostra a janela válida e não grava nada" |
+| **Mensagem** | `Expected substring: "05/12/2026 a 09/12/2026"` / `Received string: "RetornoDia 5± 2 dias04/12/2026 a 08/12/202606/12/2026Não agendada—Agendar"` (`AgendamentoParticipantePage.ts:35`) |
+| **Causa (confirmada nos valores)** | Defeito do **teste**: a função `dia()` usava `new Date()` local do runner (UTC no CI). Entre 21h e meia-noite de Recife (`app.fuso-horario`, usado pelo servidor para "incluído hoje") o runner já está no dia seguinte, e a janela esperada ficou um dia à frente. Não tem relação com o código da T125 |
+| **Determinístico?** | Não: depende do horário da execução (falha só entre 00h e 03h UTC) |
+| **Correção** | `dia()` passou a obter a data de hoje em `America/Recife` (`Intl.DateTimeFormat`) e somar os dias em UTC. Nenhum teste excluído nem enfraquecido |
+| **Estado** | Corrigido em 01/12/2026; confirmação pelo CI do PR #64 |
