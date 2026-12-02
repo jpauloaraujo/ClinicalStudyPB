@@ -46,7 +46,13 @@ class SwaggerSprint4Test {
         documento = new ObjectMapper().readTree(json);
     }
 
-    private static final java.util.List<Operacao> CATALOGO = ContratoOpenApiSprint4Test.CATALOGO;
+    /**
+     * Apenas as operações já publicadas pela API ({@code pendenteAte == null}). As operações futuras do contrato
+     * entram aqui automaticamente assim que a task do controller remove a marca {@code pendenteAte}.
+     */
+    private static final java.util.List<Operacao> CATALOGO = ContratoOpenApiSprint4Test.CATALOGO.stream()
+            .filter(operacao -> operacao.pendenteAte() == null)
+            .toList();
 
     private static JsonNode operacao(Operacao esperada) {
         String[] partes = esperada.assinatura().split(" ", 2);

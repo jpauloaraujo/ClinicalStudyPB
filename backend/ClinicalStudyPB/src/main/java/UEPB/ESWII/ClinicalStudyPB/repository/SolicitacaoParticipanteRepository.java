@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -15,8 +17,15 @@ import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.SolicitacaoParticipante;
 import jakarta.persistence.LockModeType;
 
-/** Solicitações do participante (T122). */
+/** Solicitações do participante (T122, T129). */
 public interface SolicitacaoParticipanteRepository extends JpaRepository<SolicitacaoParticipante, UUID> {
+
+    /** Total de solicitações por tipo (contagem de pendentes do estudo, T129). */
+    interface ContagemPorTipo {
+        TipoSolicitacao getTipo();
+
+        long getTotal();
+    }
 
     boolean existsByVisitaAgendadaIdAndSituacao(UUID visitaAgendadaId, SituacaoSolicitacao situacao);
 
@@ -70,4 +79,57 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from SolicitacaoParticipante s where s.id = :id")
     Optional<SolicitacaoParticipante> buscarComBloqueio(@Param("id") UUID id);
+
+    /**
+     * Solicitações de um estudo para a aba da web (T129), com filtros por tipo e situação e paginação, sem N+1.
+     *
+     * <p>Nenhum parâmetro de filtro pode ser nulo (o PostgreSQL não infere o tipo de {@code ? is null}); quem chama
+     * passa todos os valores do enum no lugar de "sem filtro". {@code visitaAgendada}, {@code visitaPlanejada} e
+     * {@code respondidoPor} usam {@code left join fetch}: pedidos de retirada não têm visita, e pedidos pendentes
+     * não têm quem respondeu.</p>
+     *
+     * <p>Ordenação (RQ-T129-04): pendentes primeiro (por {@code criadoEm} crescente), depois respondidas (por
+     * {@code criadoEm} decrescente), com desempate por {@code id}.</p>
+     */
+    @Query(value = """
+            select s from SolicitacaoParticipante s
+            join fetch s.participacao p
+            join fetch p.estudo
+            join fetch p.candidato
+            left join fetch s.visitaAgendada v
+            left join fetch v.visitaPlanejada
+            left join fetch s.respondidoPor
+            where p.estudo.id = :estudoId
+              and s.tipo in :tipos
+              and s.situacao in :situacoes
+            order by
+              case when s.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao.PENDENTE then 0 else 1 end asc,
+              case when s.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao.PENDENTE then s.criadoEm end asc,
+              case when s.situacao <> UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao.PENDENTE then s.criadoEm end desc,
+              s.id asc
+            """,
+            countQuery = """
+                    select count(s) from SolicitacaoParticipante s
+                    where s.participacao.estudo.id = :estudoId
+                      and s.tipo in :tipos
+                      and s.situacao in :situacoes
+                    """)
+    Page<SolicitacaoParticipante> buscarDoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("tipos") Collection<TipoSolicitacao> tipos,
+            @Param("situacoes") Collection<SituacaoSolicitacao> situacoes,
+            Pageable pageable);
+
+    /**
+     * Contagem de solicitações de um estudo em uma situação (ex.: {@code PENDENTE}), agrupadas por tipo numa única
+     * consulta (T129, RQ-T129-06).
+     */
+    @Query("""
+            select s.tipo as tipo, count(s.id) as total
+            from SolicitacaoParticipante s
+            where s.participacao.estudo.id = :estudoId
+              and s.situacao = :situacao
+            group by s.tipo
+            """)
+    List<ContagemPorTipo> contarPorTipoNoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("situacao") SituacaoSolicitacao situacao);
 }

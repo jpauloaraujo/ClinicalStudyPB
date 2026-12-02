@@ -98,6 +98,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/estudos/{estudoId}/solicitacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar solicitações de um estudo
+         * @description Lista os pedidos dos participantes de um estudo (reagendamento e retirada), com filtros opcionais por `tipo`
+         *     e `situacao` e paginação (`pagina` base 0, `tamanho` de 1 a 100, padrão 20).
+         *
+         *     **Ordenação:** pendentes primeiro; entre os pendentes, por `criadoEm` crescente (os mais antigos primeiro);
+         *     entre os respondidos (`ATENDIDA` e `RECUSADA`), por `criadoEm` decrescente (os mais recentes primeiro);
+         *     desempate por `id`.
+         *
+         *     **Erros:** 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe; 400 `PARAMETRO_INVALIDO` se `pagina` < 0,
+         *     `tamanho` fora de 1 a 100 ou valor inválido em `tipo`/`situacao`.
+         *
+         *     Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
+         */
+        get: operations["listarSolicitacoesDoEstudo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/estudos/{estudoId}/solicitacoes/pendentes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contar solicitações pendentes de um estudo
+         * @description Devolve a contagem de solicitações `PENDENTE` do estudo, separada por tipo (`reagendamento` e `retirada`) e
+         *     o `total`. Tipos sem pedido pendente voltam com zero.
+         *
+         *     **Erros:** 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe.
+         *
+         *     Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
+         */
+        get: operations["contarSolicitacoesPendentes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/solicitacoes/{solicitacaoId}/atendimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atender um pedido de reagendamento
+         * @description Atende um pedido de reagendamento em **uma única transação**: reagenda a visita pelas regras do RF12, limpa
+         *     a confirmação de presença e marca o pedido como `ATENDIDA`, registrando quem respondeu e quando. Se qualquer
+         *     regra falhar, nada é gravado.
+         *
+         *     **Antes** de qualquer verificação abaixo, responde 400 o corpo malformado ou com data fora do formato
+         *     (`CORPO_INVALIDO`) e `dataHora` ausente (`VALIDACAO_CAMPOS`).
+         *
+         *     As verificações param no primeiro erro, nesta ordem:
+         *
+         *     1. 404 `RECURSO_NAO_ENCONTRADO`: a solicitação não existe.
+         *     2. 409 `TIPO_DE_SOLICITACAO_INCOMPATIVEL`: o pedido é de retirada e não pode ser atendido como reagendamento.
+         *     3. 409 `SOLICITACAO_JA_RESPONDIDA`: a solicitação não está mais `PENDENTE`.
+         *     4. Regras do reagendamento (RF12): 409 `ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO`, 409 `PARTICIPANTE_RETIRADO`,
+         *        409 `VISITA_NAO_ESTA_AGENDADA`, 400 `DATA_NO_PASSADO` e 409 `DATA_FORA_DA_JANELA`.
+         *
+         *     Perfis: só COORDENADOR; PESQUISADOR, ADMINISTRADOR e PARTICIPANTE recebem 403.
+         */
+        post: operations["atenderSolicitacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/solicitacoes/{solicitacaoId}/recusa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recusar um pedido de reagendamento
+         * @description Recusa um pedido de reagendamento com resposta obrigatória, marcando-o como `RECUSADA` com quem respondeu e
+         *     quando. A visita agendada **não muda**. Pedidos de retirada não podem ser recusados (regra 5).
+         *
+         *     **Antes** de qualquer verificação abaixo, responde 400 o corpo malformado (`CORPO_INVALIDO`) e a `resposta`
+         *     acima de 500 caracteres (`VALIDACAO_CAMPOS`).
+         *
+         *     As verificações param no primeiro erro, nesta ordem:
+         *
+         *     1. 404 `RECURSO_NAO_ENCONTRADO`: a solicitação não existe.
+         *     2. 409 `RETIRADA_NAO_PODE_SER_RECUSADA`: pedido de retirada não pode ser recusado.
+         *     3. 409 `SOLICITACAO_JA_RESPONDIDA`: a solicitação não está mais `PENDENTE`.
+         *     4. 400 `RESPOSTA_OBRIGATORIA`: resposta ausente ou com menos de 5 caracteres, sem contar os espaços das pontas.
+         *
+         *     Perfis: só COORDENADOR; PESQUISADOR, ADMINISTRADOR e PARTICIPANTE recebem 403.
+         */
+        post: operations["recusarSolicitacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -186,6 +309,106 @@ export interface components {
          */
         MinhaSolicitacaoResponse: components["schemas"]["SolicitacaoBase"] & {
             estudoTitulo: string;
+        };
+        /**
+         * @description Solicitação do participante vista pela equipe do estudo na web (RF19/RF20, T129). Traz participante, visita,
+         *     janela válida, resposta e quem respondeu; no pedido de retirada, os campos de visita e janela são nulos.
+         * @example {
+         *       "id": "d7300000-0000-4000-8000-000000002691",
+         *       "tipo": "REAGENDAMENTO",
+         *       "estudoId": "d7300000-0000-4000-8000-000000002601",
+         *       "participacaoId": "d7300000-0000-4000-8000-000000002622",
+         *       "participanteCodigo": "CAND-002",
+         *       "participanteNome": "Pessoa Sigma (Ficticia)",
+         *       "visitaAgendadaId": "d7300000-0000-4000-8000-000000002685",
+         *       "visitaNome": "Retorno A",
+         *       "dataHoraVisita": "2026-12-08T10:00:00-03:00",
+         *       "dataHoraAtual": "2026-12-08T10:00:00-03:00",
+         *       "janelaInicio": "2026-11-30",
+         *       "janelaFim": "2026-12-14",
+         *       "motivo": "Consulta no mesmo horário",
+         *       "dataPreferida": "2026-12-11",
+         *       "situacao": "PENDENTE",
+         *       "resposta": null,
+         *       "respondidoPor": null,
+         *       "criadoEm": "2026-12-01T14:20:00-03:00",
+         *       "respondidoEm": null
+         *     }
+         */
+        SolicitacaoResponse: components["schemas"]["SolicitacaoBase"] & {
+            /** Format: uuid */
+            participacaoId: string;
+            /** @example CAND-002 */
+            participanteCodigo: string;
+            /** @example Pessoa Sigma (Ficticia) */
+            participanteNome: string;
+            /**
+             * Format: date-time
+             * @description Data e hora atuais da visita agendada, com o fuso do centro; nulo no pedido de retirada.
+             */
+            dataHoraAtual?: string | null;
+            /**
+             * Format: date
+             * @description Início inclusivo da janela válida da visita; nulo no pedido de retirada.
+             */
+            janelaInicio?: string | null;
+            /**
+             * Format: date
+             * @description Fim inclusivo da janela válida da visita; nulo no pedido de retirada.
+             */
+            janelaFim?: string | null;
+            /** @description Nome do usuário que respondeu ao pedido; nulo enquanto ele está PENDENTE. */
+            respondidoPor?: string | null;
+        };
+        /** @description Página das solicitações de um estudo. */
+        PaginaResponseSolicitacaoResponse: {
+            conteudo: components["schemas"]["SolicitacaoResponse"][];
+            /** @description Base 0. */
+            pagina: number;
+            tamanho: number;
+            /** Format: int64 */
+            totalElementos: number;
+            totalPaginas: number;
+        };
+        /**
+         * @description Quantidade de solicitações pendentes de um estudo, total e por tipo.
+         * @example {
+         *       "total": 3,
+         *       "reagendamento": 2,
+         *       "retirada": 1
+         *     }
+         */
+        ContagemPendentesResponse: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            reagendamento: number;
+            /** Format: int64 */
+            retirada: number;
+        };
+        /**
+         * @description Dados para atender um pedido de reagendamento escolhendo a nova data e hora da visita.
+         * @example {
+         *       "dataHora": "2026-11-30T10:00"
+         *     }
+         */
+        AtendimentoRequest: {
+            /**
+             * Format: date-time
+             * @description Nova data e hora **locais, sem fuso** (`yyyy-MM-ddTHH:mm` ou `yyyy-MM-ddTHH:mm:ss`).
+             * @example 2026-11-30T10:00
+             */
+            dataHora: string;
+        };
+        /**
+         * @description Dados para recusar um pedido de reagendamento.
+         * @example {
+         *       "resposta": "Sem horário nessa semana"
+         *     }
+         */
+        RecusaRequest: {
+            /** @description Resposta exibida ao participante. O mínimo vale sem contar os espaços das pontas. */
+            resposta: string;
         };
         /** @description Formato único de erro da API. O status HTTP identifica a classe do erro: 400 validação ou regra de formato, 401 sem token, 403 perfil sem permissão, 404 recurso inexistente, 409 regra de negócio violada (sempre com "codigo"). */
         Erro: {
@@ -339,6 +562,10 @@ export interface components {
         };
     };
     parameters: {
+        /** @description UUID do estudo. */
+        EstudoId: string;
+        /** @description UUID da solicitação do participante. */
+        SolicitacaoId: string;
         /** @description UUID da visita agendada. */
         VisitaAgendadaId: string;
     };
@@ -455,6 +682,258 @@ export interface operations {
             };
             401: components["responses"]["Erro401"];
             403: components["responses"]["Erro403"];
+        };
+    };
+    listarSolicitacoesDoEstudo: {
+        parameters: {
+            query?: {
+                /** @description Filtra pelo tipo da solicitação (`REAGENDAMENTO` ou `RETIRADA`). */
+                tipo?: components["schemas"]["TipoSolicitacao"];
+                /** @description Filtra pela situação da solicitação (`PENDENTE`, `ATENDIDA` ou `RECUSADA`). */
+                situacao?: components["schemas"]["SituacaoSolicitacao"];
+                /** @description Página, base 0. */
+                pagina?: number;
+                /** @description Itens por página (1 a 100). */
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                /** @description UUID do estudo. */
+                estudoId: components["parameters"]["EstudoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página das solicitações do estudo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaResponseSolicitacaoResponse"];
+                };
+            };
+            /** @description Paginação ou filtro inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "A página deve ser maior ou igual a 0 e o tamanho deve estar entre 1 e 100.",
+                     *       "codigo": "PARAMETRO_INVALIDO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Estudo não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Estudo não encontrado: d7300000-0000-4000-8000-000000002601",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    contarSolicitacoesPendentes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID do estudo. */
+                estudoId: components["parameters"]["EstudoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contagem de solicitações pendentes do estudo por tipo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContagemPendentesResponse"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Estudo não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Estudo não encontrado: d7300000-0000-4000-8000-000000002601",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    atenderSolicitacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID da solicitação do participante. */
+                solicitacaoId: components["parameters"]["SolicitacaoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtendimentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Solicitação atendida, com a visita já reagendada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolicitacaoResponse"];
+                };
+            };
+            /** @description Corpo inválido, data obrigatória ausente ou data no passado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "A data agendada não pode estar no passado.",
+                     *       "codigo": "DATA_NO_PASSADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Solicitação não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Solicitação não encontrada: d7300000-0000-4000-8000-000000002691",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            /** @description Regra de negócio violada; "codigo" identifica a regra (ordem na descrição da operação). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Esta solicitação já foi respondida.",
+                     *       "codigo": "SOLICITACAO_JA_RESPONDIDA"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    recusarSolicitacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID da solicitação do participante. */
+                solicitacaoId: components["parameters"]["SolicitacaoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecusaRequest"];
+            };
+        };
+        responses: {
+            /** @description Solicitação recusada, com a resposta registrada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolicitacaoResponse"];
+                };
+            };
+            /** @description Corpo inválido ou resposta fora do tamanho permitido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "A resposta deve ter ao menos 5 caracteres.",
+                     *       "codigo": "RESPOSTA_OBRIGATORIA"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Solicitação não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Solicitação não encontrada: d7300000-0000-4000-8000-000000002691",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            /** @description Regra de negócio violada; "codigo" identifica a regra (ordem na descrição da operação). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Pedidos de retirada não podem ser recusados.",
+                     *       "codigo": "RETIRADA_NAO_PODE_SER_RECUSADA"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
         };
     };
 }
