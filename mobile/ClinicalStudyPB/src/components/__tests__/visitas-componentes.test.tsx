@@ -18,6 +18,11 @@ const base: MinhaVisita = {
   dataHoraRealizada: null,
   motivo: null,
   atividades: ['Aferir pressão arterial'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 
 describe('CartaoVisita (T120, RQ-T120-13)', () => {

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,12 +31,17 @@ import org.springframework.data.domain.Pageable;
 
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoMinhasVisitasResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.MinhaVisitaResponse;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.StatusEstudo;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Estudo;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.model.SolicitacaoParticipante;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaAgendada;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaPlanejada;
 import UEPB.ESWII.ClinicalStudyPB.repository.AcaoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.SolicitacaoParticipanteRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.AcessoParticipante;
 import UEPB.ESWII.ClinicalStudyPB.service.MinhasVisitasService;
@@ -53,6 +59,7 @@ class MinhasVisitasServiceTest {
     private AcessoParticipante acesso;
     private VisitaAgendadaRepository visitas;
     private AcaoRepository acoes;
+    private SolicitacaoParticipanteRepository solicitacoes;
     private MinhasVisitasService service;
 
     private final UUID usuarioId = UUID.randomUUID();
@@ -64,7 +71,8 @@ class MinhasVisitasServiceTest {
         acesso = mock(AcessoParticipante.class);
         visitas = mock(VisitaAgendadaRepository.class);
         acoes = mock(AcaoRepository.class);
-        service = new MinhasVisitasService(acesso, visitas, acoes, RELOGIO);
+        solicitacoes = mock(SolicitacaoParticipanteRepository.class);
+        service = new MinhasVisitasService(acesso, visitas, acoes, solicitacoes, RELOGIO);
 
         participacaoA = participacao("Estudo A");
         participacaoB = participacao("Estudo B");
@@ -299,5 +307,178 @@ class MinhasVisitasServiceTest {
         }
         verify(visitas, never()).historicoDasParticipacoes(anyCollection(), anyCollection(),
                 eq(PageRequest.of(0, 101)));
+    }
+
+    // ---- T125: selos do RF19 ----
+
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 23, 9, 0);
+
+    private VisitaAgendada visitaFutura(Participacao participacao, String nome, int dias) {
+        participacao.getEstudo().setStatus(StatusEstudo.EXECUCAO);
+        return visita(participacao, nome, SituacaoVisita.AGENDADA, AGORA.plusDays(dias));
+    }
+
+    private SolicitacaoParticipante pedido(TipoSolicitacao tipo, Participacao participacao, VisitaAgendada visita,
+            LocalDateTime criadoEm) {
+        SolicitacaoParticipante s = new SolicitacaoParticipante();
+        s.setId(UUID.randomUUID());
+        s.setTipo(tipo);
+        s.setParticipacao(participacao);
+        s.setVisitaAgendada(visita);
+        s.setMotivo("Motivo do pedido");
+        s.setCriadoEm(criadoEm);
+        return s;
+    }
+
+    private void proximasSao(VisitaAgendada... encontradas) {
+        when(visitas.proximasDasParticipacoes(anyCollection(), eq(SituacaoVisita.AGENDADA), any()))
+                .thenReturn(List.of(encontradas));
+    }
+
+    @Test
+    @DisplayName("T125 RQ-05 (CT-14): visita livre em estudo em execução pode ser confirmada e ter reagendamento pedido")
+    void selosDeVisitaLivre() {
+        proximasSao(visitaFutura(participacaoA, "Retorno", 2));
+
+        MinhaVisitaResponse r = service.proximas(usuarioId, null).get(0);
+
+        assertThat(r.podeConfirmar()).isTrue();
+        assertThat(r.podePedirReagendamento()).isTrue();
+        assertThat(r.pedidoPendente()).isNull();
+        assertThat(r.presencaConfirmadaEm()).isNull();
+        assertThat(r.retiradaPendente()).isFalse();
+    }
+
+    @Test
+    @DisplayName("T125 RQ-05 (CT-14): pedido pendente aparece resumido na visita e impede um segundo pedido")
+    void selosComPedidoPendente() {
+        VisitaAgendada v = visitaFutura(participacaoA, "Retorno", 2);
+        SolicitacaoParticipante p = pedido(TipoSolicitacao.REAGENDAMENTO, participacaoA, v, AGORA.minusHours(3));
+        p.setDataPreferida(AGORA.toLocalDate().plusDays(5));
+        proximasSao(v);
+        when(solicitacoes.pendentesDasParticipacoes(anyCollection(), eq(SituacaoSolicitacao.PENDENTE)))
+                .thenReturn(List.of(p));
+
+        MinhaVisitaResponse r = service.proximas(usuarioId, null).get(0);
+
+        assertThat(r.pedidoPendente().id()).isEqualTo(p.getId());
+        assertThat(r.pedidoPendente().motivo()).isEqualTo("Motivo do pedido");
+        assertThat(r.pedidoPendente().dataPreferida()).isEqualTo(AGORA.toLocalDate().plusDays(5));
+        assertThat(r.pedidoPendente().criadoEm().getOffset().getTotalSeconds()).isEqualTo(-3 * 3600);
+        assertThat(r.podePedirReagendamento()).isFalse();
+        assertThat(r.podeConfirmar()).as("o pedido não impede a confirmação").isTrue();
+    }
+
+    @Test
+    @DisplayName("T125 RQ-05 (CT-14): retirada pendente vale para as visitas da participação, e só para ela")
+    void selosComRetiradaPendente() {
+        VisitaAgendada daA = visitaFutura(participacaoA, "Retorno A", 2);
+        VisitaAgendada daB = visitaFutura(participacaoB, "Retorno B", 3);
+        proximasSao(daA, daB);
+        when(solicitacoes.pendentesDasParticipacoes(anyCollection(), eq(SituacaoSolicitacao.PENDENTE)))
+                .thenReturn(List.of(pedido(TipoSolicitacao.RETIRADA, participacaoA, null, AGORA.minusDays(1))));
+
+        List<MinhaVisitaResponse> r = service.proximas(usuarioId, null);
+
+        assertThat(r.get(0).retiradaPendente()).isTrue();
+        assertThat(r.get(0).podeConfirmar()).isFalse();
+        assertThat(r.get(0).podePedirReagendamento()).isFalse();
+        assertThat(r.get(1).retiradaPendente()).isFalse();
+        assertThat(r.get(1).podeConfirmar()).isTrue();
+    }
+
+    @Test
+    @DisplayName("T125 RQ-05 (CT-14): presença confirmada sai com o fuso do centro e não pode ser confirmada de novo")
+    void selosComPresencaConfirmada() {
+        VisitaAgendada v = visitaFutura(participacaoA, "Retorno", 2);
+        v.confirmarPresenca(AGORA.minusHours(1));
+        proximasSao(v);
+
+        MinhaVisitaResponse r = service.proximas(usuarioId, null).get(0);
+
+        assertThat(r.presencaConfirmadaEm()).hasToString("2026-11-23T08:00-03:00");
+        assertThat(r.podeConfirmar()).isFalse();
+        assertThat(r.podePedirReagendamento()).isTrue();
+    }
+
+    @Test
+    @DisplayName("T125 RQ-05: estudo encerrado ou visita no passado: nenhuma ação é oferecida")
+    void selosSemAcaoQuandoARegraNega() {
+        VisitaAgendada emEstudoEncerrado = visitaFutura(participacaoA, "Em estudo encerrado", 2);
+        participacaoA.getEstudo().setStatus(StatusEstudo.ENCERRADO);
+        VisitaAgendada passada = visitaFutura(participacaoB, "No passado", -1);
+        proximasSao(emEstudoEncerrado, passada);
+
+        List<MinhaVisitaResponse> r = service.proximas(usuarioId, null);
+
+        assertThat(r).allSatisfy(x -> {
+            assertThat(x.podeConfirmar()).isFalse();
+            assertThat(x.podePedirReagendamento()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("T125 RQ-07 (CT-16): uma única consulta de pendentes, para todas as participações das visitas")
+    void umaConsultaDePendentesParaTodasAsVisitas() {
+        proximasSao(visitaFutura(participacaoA, "A1", 1), visitaFutura(participacaoA, "A2", 2),
+                visitaFutura(participacaoB, "B1", 3));
+
+        service.proximas(usuarioId, null);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Collection<UUID>> captor = ArgumentCaptor.forClass(Collection.class);
+        verify(solicitacoes, times(1)).pendentesDasParticipacoes(captor.capture(), eq(SituacaoSolicitacao.PENDENTE));
+        assertThat(captor.getValue()).containsExactlyInAnyOrder(participacaoA.getId(), participacaoB.getId());
+    }
+
+    @Test
+    @DisplayName("T125 RQ-07 (CT-17): com duas pendentes na mesma visita vale a primeira (a mais recente), sem erro")
+    void pendentesDuplicadasUsamAPrimeira() {
+        VisitaAgendada v = visitaFutura(participacaoA, "Retorno", 2);
+        SolicitacaoParticipante recente = pedido(TipoSolicitacao.REAGENDAMENTO, participacaoA, v, AGORA.minusHours(1));
+        SolicitacaoParticipante antiga = pedido(TipoSolicitacao.REAGENDAMENTO, participacaoA, v, AGORA.minusDays(1));
+        proximasSao(v);
+        when(solicitacoes.pendentesDasParticipacoes(anyCollection(), eq(SituacaoSolicitacao.PENDENTE)))
+                .thenReturn(List.of(recente, antiga));
+
+        assertThat(service.proximas(usuarioId, null).get(0).pedidoPendente().id()).isEqualTo(recente.getId());
+    }
+
+    @Test
+    @DisplayName("T125 RQ-08 (CT-15): no histórico os dois booleanos são false, mesmo com estudo em execução")
+    void historicoNaoOfereceAcoes() {
+        participacaoA.getEstudo().setStatus(StatusEstudo.EXECUCAO);
+        VisitaAgendada realizada = visita(participacaoA, "Triagem", SituacaoVisita.REALIZADA, AGORA.minusDays(3));
+        when(visitas.historicoDasParticipacoes(anyCollection(), anyCollection(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(realizada), PageRequest.of(0, 20), 1));
+        when(visitas.contarPorSituacao(anyCollection(), anyCollection())).thenReturn(List.of());
+        when(solicitacoes.pendentesDasParticipacoes(anyCollection(), eq(SituacaoSolicitacao.PENDENTE)))
+                .thenReturn(List.of(pedido(TipoSolicitacao.RETIRADA, participacaoA, null, AGORA.minusDays(1))));
+
+        MinhaVisitaResponse r = service.historico(usuarioId, null, 0, 20).conteudo().get(0);
+
+        assertThat(r.podeConfirmar()).isFalse();
+        assertThat(r.podePedirReagendamento()).isFalse();
+        assertThat(r.pedidoPendente()).isNull();
+        assertThat(r.retiradaPendente()).as("o aviso de retirada continua valendo").isTrue();
+    }
+
+    @Test
+    @DisplayName("T125 RQ-01 (CT-19): detalhar monta a visita pelo mesmo caminho das próximas")
+    void detalharIgualAoItemDaLista() {
+        VisitaAgendada v = visitaFutura(participacaoA, "Retorno", 2);
+        proximasSao(v);
+
+        assertThat(service.detalhar(v)).isEqualTo(service.proximas(usuarioId, null).get(0));
+    }
+
+    @Test
+    @DisplayName("T125 RQ-07 (CT-18): conta sem participação não consulta pedidos")
+    void semParticipacaoNaoConsultaPedidos() {
+        when(acesso.participacoesDe(usuarioId)).thenReturn(List.of());
+
+        assertThat(service.proximas(usuarioId, null)).isEmpty();
+        assertThat(service.historico(usuarioId, null, 0, 20).conteudo()).isEmpty();
+        verifyNoInteractions(solicitacoes);
     }
 }

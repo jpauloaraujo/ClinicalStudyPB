@@ -64,10 +64,16 @@ public final class CenarioSolicitacao {
     }
 
     public Conta novaConta() {
+        return novaConta("x");
+    }
+
+    /** Conta com a senha já codificada, para entrar de verdade pela API (T125). */
+    public Conta novaConta(String senhaCodificada) {
         UUID id = UUID.randomUUID();
         String email = "t124." + id + "@clinicalstudy.test";
         jdbc.update("INSERT INTO usuarios (id, nome, email, senha, perfil, ativo) VALUES (CAST(? AS UUID), "
-                + "'Participante T124 (Ficticia)', ?, 'x', 'PARTICIPANTE', TRUE)", id.toString(), email);
+                + "'Participante T124 (Ficticia)', ?, ?, 'PARTICIPANTE', TRUE)", id.toString(), email,
+                senhaCodificada);
         contas.add(id);
         return new Conta(id, email);
     }

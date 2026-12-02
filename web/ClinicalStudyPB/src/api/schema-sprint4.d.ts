@@ -210,6 +210,23 @@ export interface components {
          * @enum {string}
          */
         SituacaoVisita: "AGENDADA" | "REALIZADA" | "AUSENTE" | "CANCELADA";
+        /** @description Resumo do pedido de reagendamento pendente de uma visita (RF19), embutido em `MinhaVisitaResponse`. */
+        PedidoPendenteResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Consulta no mesmo horário */
+            motivo?: string | null;
+            /**
+             * Format: date
+             * @example 2026-11-30
+             */
+            dataPreferida?: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T10:15:00-03:00
+             */
+            criadoEm: string;
+        };
         /**
          * @description Visita do participante logado, para o app (RF18). Traz só os **nomes** das atividades previstas e **nenhum
          *     resultado** das avaliações (decisão de escopo e de privacidade).
@@ -246,6 +263,19 @@ export interface components {
             motivo?: string | null;
             /** @description Nomes das atividades previstas da visita, em ordem alfabética. */
             atividades: string[];
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se ainda não confirmou.
+             */
+            presencaConfirmadaEm?: string | null;
+            /** @description Pedido de reagendamento pendente da visita (RF19); nulo se não há. */
+            pedidoPendente?: components["schemas"]["PedidoPendenteResponse"] | null;
+            /** @description A confirmação de presença seria aceita agora. Calculado no servidor com as regras do RF19. */
+            podeConfirmar: boolean;
+            /** @description Um pedido de reagendamento seria aceito agora (sem olhar motivo nem data). Calculado no servidor. */
+            podePedirReagendamento: boolean;
+            /** @description Há pedido de retirada pendente na participação da visita; o app esconde as ações do RF19. */
+            retiradaPendente: boolean;
         };
     };
     responses: {

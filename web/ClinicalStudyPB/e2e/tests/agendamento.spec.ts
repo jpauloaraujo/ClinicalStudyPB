@@ -11,12 +11,18 @@ import { comoPerfil, test } from '../fixtures'
 
 const VISITA = 'Retorno'
 
-/** aaaa-mm-dd da data local daqui a `dias` dias (o participante é incluído hoje, então a janela parte de hoje). */
+/**
+ * aaaa-mm-dd daqui a `dias` dias no fuso do servidor (app.fuso-horario, America/Recife): o participante é incluído
+ * "hoje" nesse fuso, então a janela parte dele. Usar o relógio local do runner (UTC no CI) errava um dia entre 21h e
+ * meia-noite de Recife.
+ */
 function dia(dias: number): string {
-  const data = new Date()
-  data.setDate(data.getDate() + dias)
-  const dois = (n: number) => String(n).padStart(2, '0')
-  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`
+  const [ano, mes, diaDoMes] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' })
+    .format(new Date())
+    .split('-')
+    .map(Number)
+  const data = new Date(Date.UTC(ano, mes - 1, diaDoMes + dias))
+  return data.toISOString().slice(0, 10)
 }
 
 /** dd/mm/aaaa, como a tela mostra. */

@@ -229,3 +229,44 @@ Resumo em 16/11/2026: **29 itens** registrados; **23 fechados**, **4 em verifica
 | **Determinístico?** | Sim |
 | **Correção** | O valor saiu da lista de motivos **inválidos** e entrou, sem ser excluído, como caso **válido** no teste do limite mínimo (`"ab  cd"` passa e volta igual, provando que o `trim` só age nas pontas). Entra também `"ab c"` (4 caracteres com espaço interno) como inválido. Nenhum teste é excluído |
 | **Estado** | **Fechado** em 01/12/2026: com `"ab c"` na lista de inválidos e `"ab  cd"` no caso válido, `RegraSolicitacaoTest` passa (51 de 51) e `AcessoParticipanteTest` também (11 de 11). Nenhum teste excluído |
+
+## 7. Falhas de teste da T125 (endpoints /me do RF19)
+
+### D-T125-01 · `MinhasVisitasEndpointTest.semNMaisUm` esperava no máximo 8 consultas e a listagem passou a fazer 9
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 01/12/2026 · `./mvnw test -Dtest="ContratoOpenApi*Test,MinhasVisitas*Test,MeEndpointTest,MeIsolamentoEndpointTest"` (128 testes, 1 falha) |
+| **Task e requisito** | T125, RQ-T125-07 |
+| **Teste** | `MinhasVisitasEndpointTest.semNMaisUm`, da T116 (Sprint 3) |
+| **Mensagem** | `[participações + próximas + atividades + histórico + contagem + atividades] Expecting actual: 9L to be less than or equal to: 8L` (`MinhasVisitasEndpointTest.java:457`) |
+| **Causa (confirmada no código)** | **Teto do teste desatualizado**, não regressão. Cada lista (próximas e histórico) passou a fazer **uma** consulta nova, a dos pedidos pendentes das participações (`pendentesDasParticipacoes`), exigida pelo RQ-T125-07. O teste ainda soma as consultas do desenho da Sprint 3. O que o teste protege (o número não cresce com as visitas) continua valendo: a segunda asserção compara 3 e 15 visitas e passou |
+| **Determinístico?** | Sim |
+| **Correção** | Teto de 8 para 10 (duas consultas novas, uma por lista), com o texto da asserção atualizado. A igualdade entre 3 e 15 visitas, que é a prova contra N+1, não muda. Nenhum teste excluído |
+| **Estado** | **Fechado** em 01/12/2026: `MinhasVisitasEndpointTest` passou (21 de 21) e a suíte completa passou no H2 e no PostgreSQL (1214 de 1214). Nenhum teste excluído ([resultado](testes-t125-endpoints-me-do-rf19.md)) |
+
+### D-T125-02 · A resposta da confirmação trazia `presencaConfirmadaEm` com precisão que o banco não guarda
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 01/12/2026 · `./mvnw test -Dtest="SolicitacaoMeEndpointTest"` (38 testes, 1 falha) |
+| **Task e requisito** | T125, RQ-T125-01 e RQ-T125-05 (CT-19) |
+| **Teste** | `SolicitacaoMeEndpointTest.confirmaPresenca`, escrito nesta task |
+| **Mensagem** | `[a resposta não diverge do item da lista] expected: ..."presencaConfirmadaEm"="2026-12-01T18:18:15.1665909-03:00"... but was: ..."presencaConfirmadaEm"="2026-12-01T18:18:15.166591-03:00"` (`SolicitacaoMeEndpointTest.java:140`) |
+| **Causa (confirmada nos dois valores)** | Defeito do **código**: a resposta da confirmação sai da entidade em memória, com o relógio da máquina em 100 ns (7 casas, Windows); o banco guarda microssegundos (6 casas). A resposta do POST e a leitura seguinte em `proximas` davam texto diferente para o mesmo instante, e o mesmo vale para `criadoEm` do pedido |
+| **Determinístico?** | Depende do relógio: aparece sempre que o sistema tem precisão acima de microssegundos (Windows); em Linux costuma passar |
+| **Correção** | Os DTOs (`MinhaVisitaResponse`, `MinhaSolicitacaoResponse`) arredondam as datas e horas a microssegundos ao converter, que é o que o banco guarda. A primeira tentativa, truncar, falhou na mesma asserção (`...331939` contra `...33194`): o banco **arredonda** (7ª casa 9 sobe), então o arredondamento é o que iguala O serviço da T124 (PR #63) não foi alterado. Nenhum teste foi alterado nem excluído |
+| **Estado** | **Fechado** em 01/12/2026: `SolicitacaoMeEndpointTest` passou (38 de 38) e a suíte completa passou no H2 e no PostgreSQL (1214 de 1214) ([resultado](testes-t125-endpoints-me-do-rf19.md)) |
+
+### D-T125-03 · E2E `agendamento.spec.ts` calculava "hoje" no relógio do runner (UTC) e o servidor usa America/Recife
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 01/12/2026 (00h46 UTC de 02/12) · CI do PR #64, job "E2E (Playwright)" (2 testes, 3 tentativas cada) |
+| **Task e requisito** | Fora do escopo da T125 (teste da T79, RF12); apareceu no CI da T125 |
+| **Teste** | `agendamento.spec.ts`: "agenda com a data sugerida, vê a visita na agenda do estudo e reagenda para outro dia da janela" e "recusa a data fora da janela, mostra a janela válida e não grava nada" |
+| **Mensagem** | `Expected substring: "05/12/2026 a 09/12/2026"` / `Received string: "RetornoDia 5± 2 dias04/12/2026 a 08/12/202606/12/2026Não agendada—Agendar"` (`AgendamentoParticipantePage.ts:35`) |
+| **Causa (confirmada nos valores)** | Defeito do **teste**: a função `dia()` usava `new Date()` local do runner (UTC no CI). Entre 21h e meia-noite de Recife (`app.fuso-horario`, usado pelo servidor para "incluído hoje") o runner já está no dia seguinte, e a janela esperada ficou um dia à frente. Não tem relação com o código da T125 |
+| **Determinístico?** | Não: depende do horário da execução (falha só entre 00h e 03h UTC) |
+| **Correção** | `dia()` passou a obter a data de hoje em `America/Recife` (`Intl.DateTimeFormat`) e somar os dias em UTC. Nenhum teste excluído nem enfraquecido |
+| **Estado** | Corrigido em 01/12/2026; confirmação pelo CI do PR #64 |

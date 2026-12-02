@@ -79,6 +79,11 @@ export type MinhaVisitaMock = {
   dataHoraRealizada: string | null;
   motivo: string | null;
   atividades: string[];
+  presencaConfirmadaEm: string | null;
+  pedidoPendente: { id: string; motivo: string | null; dataPreferida: string | null; criadoEm: string } | null;
+  podeConfirmar: boolean;
+  podePedirReagendamento: boolean;
+  retiradaPendente: boolean;
 };
 
 const OBJETIVO =
@@ -127,6 +132,11 @@ function visita(parcial: Partial<MinhaVisitaMock> & Pick<MinhaVisitaMock, 'id' |
     dataHoraRealizada: null,
     motivo: null,
     atividades: ['Aferir pressão arterial'],
+    presencaConfirmadaEm: null,
+    pedidoPendente: null,
+    podeConfirmar: true,
+    podePedirReagendamento: true,
+    retiradaPendente: false,
     ...parcial,
   };
 }
