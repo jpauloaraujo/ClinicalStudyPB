@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-26 · RF19 Confirmação de presença e pedido de reagendamento no app  
 > **Responsável:** I7 · **Estimativa:** 2h · **Prazo:** Qua 25/11  
 > **Depende de:** T126  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** 🟡 Implementada em 02/12/2026; RQ-T128-10 (emulador e capturas) pendente: [evidência](../../sprint4/e2e-mobile-evidencia.md) · [plano](T128-plano-de-implementacao.md)
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 
