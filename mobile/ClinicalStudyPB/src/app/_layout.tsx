@@ -36,6 +36,8 @@ function Navegacao() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="estudos/[estudoId]" options={telaInterna('Estudo')} />
         <Stack.Screen name="visitas/[visitaId]" options={telaInterna('Visita')} />
+        <Stack.Screen name="visitas/reagendar" options={telaInterna('Pedir reagendamento')} />
+        <Stack.Screen name="pedidos" options={telaInterna('Meus pedidos')} />
       </Stack.Protected>
     </Stack>
   );
