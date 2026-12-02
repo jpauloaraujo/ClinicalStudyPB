@@ -1,6 +1,7 @@
 import type { TomSelo } from '@/components/Selo';
 import type { MinhaVisita } from '@/api/visitas';
 import { formatarDataHoraPorExtenso } from './datas';
+import { selosDaVisita } from './solicitacoes';
 
 // Rótulos e tons da situação da visita (T117 e T118). Valor desconhecido aparece como veio, sem quebrar a tela.
 const ROTULO: Record<string, string> = {
@@ -37,6 +38,10 @@ export function descricaoDaVisita(visita: MinhaVisita): string {
   }
   if (visita.situacao === 'CANCELADA' && visita.motivo) {
     partes.push(`motivo: ${visita.motivo}`);
+  }
+  // RF19: os selos de presença e de pedido também são lidos, para a informação não depender da cor
+  for (const selo of selosDaVisita(visita)) {
+    partes.push(selo.rotulo.toLowerCase());
   }
   return partes.join(', ');
 }
