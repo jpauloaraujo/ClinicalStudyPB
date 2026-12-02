@@ -13,7 +13,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -94,21 +93,21 @@ class ContratoOpenApiSprint4Test {
                     null),
             new Operacao("GET /api/me/pedidos", "200", "MinhaSolicitacaoResponse[]", null, Set.of("401", "403"),
                     List.of(), null),
-            // PBI-27 (T129; endpoints publicados na T131)
+            // PBI-27 (T129; publicados na T131)
             new Operacao("GET /api/estudos/{estudoId}/solicitacoes", "200", "PaginaResponseSolicitacaoResponse", null,
-                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO"), "T131"),
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO"), null),
             new Operacao("GET /api/estudos/{estudoId}/solicitacoes/pendentes", "200", "ContagemPendentesResponse",
-                    null, Set.of("401", "403", "404"), List.of(), "T131"),
+                    null, Set.of("401", "403", "404"), List.of(), null),
             new Operacao("POST /api/solicitacoes/{solicitacaoId}/atendimento", "200", "SolicitacaoResponse",
                     "AtendimentoRequest", Set.of("400", "401", "403", "404", "409"),
                     List.of("TIPO_DE_SOLICITACAO_INCOMPATIVEL", "SOLICITACAO_JA_RESPONDIDA",
                             "ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO", "PARTICIPANTE_RETIRADO",
                             "VISITA_NAO_ESTA_AGENDADA", "DATA_NO_PASSADO", "DATA_FORA_DA_JANELA"),
-                    "T131"),
+                    null),
             new Operacao("POST /api/solicitacoes/{solicitacaoId}/recusa", "200", "SolicitacaoResponse", "RecusaRequest",
                     Set.of("400", "401", "403", "404", "409"),
                     List.of("RETIRADA_NAO_PODE_SER_RECUSADA", "SOLICITACAO_JA_RESPONDIDA", "RESPOSTA_OBRIGATORIA"),
-                    "T131"));
+                    null));
 
     @Autowired
     private MockMvc mockMvc;
@@ -346,11 +345,14 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @Disabled("T131")
-    @DisplayName("T129 RQ-08: as quatro operações do atendimento existem na API quando o controller entra na T131")
+    @DisplayName("T131 RQ-07: as quatro operações do atendimento estão publicadas na API")
     void operacoesDoAtendimentoPublicadasNaApi() throws Exception {
-        Set<String> daT129 = assinaturas(CATALOGO.stream().filter(o -> "T131".equals(o.pendenteAte())));
-        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).containsAll(daT129);
+        Set<String> daT131 = Set.of(
+                "GET /api/estudos/{estudoId}/solicitacoes",
+                "GET /api/estudos/{estudoId}/solicitacoes/pendentes",
+                "POST /api/solicitacoes/{solicitacaoId}/atendimento",
+                "POST /api/solicitacoes/{solicitacaoId}/recusa");
+        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).containsAll(daT131);
     }
 
     @Test
