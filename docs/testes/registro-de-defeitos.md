@@ -270,3 +270,16 @@ Resumo em 16/11/2026: **29 itens** registrados; **23 fechados**, **4 em verifica
 | **Determinístico?** | Não: depende do horário da execução (falha só entre 00h e 03h UTC) |
 | **Correção** | `dia()` passou a obter a data de hoje em `America/Recife` (`Intl.DateTimeFormat`) e somar os dias em UTC. Nenhum teste excluído nem enfraquecido |
 | **Estado** | Corrigido em 01/12/2026; confirmação pelo CI do PR #64 |
+
+### D-T127-01 · Com cobertura ligada, o primeiro teste de três arquivos estoura 30 s
+
+| Campo | Valor |
+|---|---|
+| **Data e rodada** | 01/12/2026 · `npm test -- --coverage` no app, branch `feat/task126-telas-rf19-no-app` (`2496fcf`): 27 suítes, 333 testes, 3 falhas |
+| **Task e requisito** | T127 (app), conferência do RQ-T127-07; os arquivos são da T121, T117 e T110 |
+| **Teste** | `identificadores-visitas-e2e.test.tsx` ("as próximas expõem o cartão da visita…"), `app/__tests__/visitas.test.tsx` ("Próximas vem selecionada por padrão…") e `login.test.tsx` ("exige e-mail e senha antes de enviar") |
+| **Mensagem** | `thrown: "Exceeded timeout of 30000 ms for a test."` (cada suíte levou de 109 a 117 s) |
+| **Causa** | Do **ambiente de execução**, não do código nem das asserções: os três são o **primeiro teste do arquivo**, que paga a compilação inicial, e a instrumentação de cobertura a torna muito mais lenta com as suítes em paralelo. Prova indireta: sem cobertura, `npm test` passa 333 de 333 em 19 s; com cobertura e `--testTimeout=120000`, passa 333 de 333. Não foi medido o tempo de cada primeiro teste |
+| **Determinístico?** | Não verificado em mais de uma rodada; depende da carga da máquina |
+| **Correção** | Nenhuma no código. Para medir cobertura, usar `--testTimeout=120000`. O CI roda `npm test` sem cobertura e não é afetado. Nenhum teste foi alterado nem excluído |
+| **Estado** | Aberto como observação; sem ação no código. Reavaliar se o CI passar a medir cobertura do app |
