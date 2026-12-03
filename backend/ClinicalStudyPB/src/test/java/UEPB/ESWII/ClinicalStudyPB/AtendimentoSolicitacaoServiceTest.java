@@ -27,6 +27,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.StatusEstudo;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoDesfecho;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Estudo;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
@@ -41,6 +44,8 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.AgendamentoService;
 import UEPB.ESWII.ClinicalStudyPB.service.AtendimentoSolicitacaoService;
 import UEPB.ESWII.ClinicalStudyPB.service.ConflitoRegraException;
+import UEPB.ESWII.ClinicalStudyPB.service.DesfechoVisitaService;
+import UEPB.ESWII.ClinicalStudyPB.service.DesfechoVisitaService.ComandoDesfecho;
 import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
 import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
@@ -384,6 +389,96 @@ class AtendimentoSolicitacaoServiceTest {
 
         assertThat(fechamento.recusarPendentesDaVisita(visita, coordenador, AGORA)).isZero();
         verify(solicitacoes, never()).saveAllAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("T134 RQ-01: precedência dos erros — tipo incompatível e retirada bloqueada vencem pedido já respondido")
+    void precedenciaTipoAntesDeSituacao() {
+        pedido.atender(coordenador, AGORA.minusHours(1));
+        when(solicitacoes.identificadores(solicitacaoId))
+                .thenReturn(Optional.of(ids(participacaoId, null, TipoSolicitacao.RETIRADA)));
+
+        assertThatThrownBy(() -> service.atender(solicitacaoId, NOVA_DATA, coordenador.getId()))
+                .isInstanceOfSatisfying(ConflitoRegraException.class,
+                        erro -> assertThat(erro.getCodigo()).isEqualTo(RegraSolicitacao.TIPO_DE_SOLICITACAO_INCOMPATIVEL));
+
+        assertThatThrownBy(() -> service.recusar(solicitacaoId, "Resposta válida", coordenador.getId()))
+                .isInstanceOfSatisfying(ConflitoRegraException.class,
+                        erro -> assertThat(erro.getCodigo()).isEqualTo(RegraSolicitacao.RETIRADA_NAO_PODE_SER_RECUSADA));
+
+        verifyNoInteractions(participacoes, visitas, agendamentoService);
+    }
+
+    @Test
+    @DisplayName("T134 RQ-01: recusa quando participação ou solicitação some durante o bloqueio devolve 404")
+    void recusarRecursoDesapareceAoBloquear() {
+        when(participacoes.buscarComBloqueio(participacaoId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.recusar(solicitacaoId, "Sem horário", coordenador.getId()))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        when(participacoes.buscarComBloqueio(participacaoId)).thenReturn(Optional.of(participacao));
+        when(visitas.buscarComBloqueio(visitaId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.recusar(solicitacaoId, "Sem horário", coordenador.getId()))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        when(visitas.buscarComBloqueio(visitaId)).thenReturn(Optional.of(visita));
+        when(solicitacoes.buscarComBloqueio(solicitacaoId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.recusar(solicitacaoId, "Sem horário", coordenador.getId()))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    @DisplayName("T134 RQ-01: fechamento automático com múltiplos pedidos pendentes recusa todos com autor e instante")
+    void fechamentoRecusaMultiplosPedidosPendentes() {
+        SolicitacaoParticipante p1 = novoPedido();
+        SolicitacaoParticipante p2 = novoPedido();
+        when(solicitacoes.buscarDaParticipacaoComBloqueio(participacaoId, TipoSolicitacao.REAGENDAMENTO,
+                SituacaoSolicitacao.PENDENTE)).thenReturn(List.of(p1, p2));
+
+        int recusados = fechamento.recusarReagendamentosDaParticipacao(participacao, coordenador, AGORA);
+
+        assertThat(recusados).isEqualTo(2);
+        assertThat(List.of(p1, p2)).allSatisfy(p -> {
+            assertThat(p.getSituacao()).isEqualTo(SituacaoSolicitacao.RECUSADA);
+            assertThat(p.getResposta()).isEqualTo(FechamentoDeSolicitacoes.RESPOSTA_RETIRADA);
+            assertThat(p.getRespondidoPor()).isSameAs(coordenador);
+            assertThat(p.getRespondidoEm()).isEqualTo(AGORA);
+        });
+        verify(solicitacoes).saveAllAndFlush(List.of(p1, p2));
+    }
+
+    @ParameterizedTest(name = "T134 RQ-02: desfecho {0} recusa automaticamente o pedido pendente com resposta padrão e autor")
+    @EnumSource(TipoDesfecho.class)
+    @DisplayName("T134 RQ-02: cada tipo de desfecho (REALIZADA, AUSENTE, CANCELADA) recusa o reagendamento pendente")
+    void recusaAutomaticaAposCadaTipoDeDesfecho(TipoDesfecho tipoDesfecho) {
+        Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
+        Estudo estudo = new Estudo();
+        estudo.setId(UUID.randomUUID());
+        estudo.setStatus(StatusEstudo.EXECUCAO);
+        participacao.setEstudo(estudo);
+        visita.setSituacao(SituacaoVisita.AGENDADA);
+        visita.setDataHoraAgendada(AGORA.minusHours(2));
+        when(visitas.buscarComBloqueio(visitaId)).thenReturn(Optional.of(visita));
+        when(visitas.saveAndFlush(any(VisitaAgendada.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitacaoParticipante pendente = novoPedido();
+        when(solicitacoes.buscarDaVisitaComBloqueio(visitaId, TipoSolicitacao.REAGENDAMENTO,
+                SituacaoSolicitacao.PENDENTE)).thenReturn(List.of(pendente));
+
+        DesfechoVisitaService desfechoService = new DesfechoVisitaService(visitas, usuarios, fechamento, relogio);
+        ComandoDesfecho comando = switch (tipoDesfecho) {
+            case REALIZADA -> new ComandoDesfecho(TipoDesfecho.REALIZADA, AGORA.minusMinutes(15), null, "Concluída");
+            case AUSENTE -> new ComandoDesfecho(TipoDesfecho.AUSENTE, null, null, "Não compareceu");
+            case CANCELADA -> new ComandoDesfecho(TipoDesfecho.CANCELADA, null, "Cancelada pelo centro", null);
+        };
+
+        desfechoService.registrar(visitaId, comando, coordenador.getId());
+
+        assertThat(pendente.getSituacao()).isEqualTo(SituacaoSolicitacao.RECUSADA);
+        assertThat(pendente.getResposta()).isEqualTo(FechamentoDeSolicitacoes.RESPOSTA_DESFECHO);
+        assertThat(pendente.getRespondidoPor()).isSameAs(coordenador);
+        assertThat(pendente.getRespondidoEm()).isEqualTo(AGORA);
+        verify(solicitacoes).saveAllAndFlush(List.of(pendente));
     }
 
     private SolicitacaoParticipante novoPedido() {

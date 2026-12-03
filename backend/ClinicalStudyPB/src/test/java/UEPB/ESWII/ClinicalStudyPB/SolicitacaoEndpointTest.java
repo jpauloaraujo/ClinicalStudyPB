@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -29,10 +30,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoDesfecho;
+import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.support.CenarioSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.support.CenarioSolicitacao.Participacao;
 import UEPB.ESWII.ClinicalStudyPB.support.FormatoDeErro;
 import UEPB.ESWII.ClinicalStudyPB.support.TokenDeTeste;
+import jakarta.persistence.EntityManager;
 
 /**
  * T131 (RF19): testes de fumaça e matriz de permissões dos endpoints de listagem, contagem, atendimento e recusa de
@@ -52,6 +56,8 @@ class SolicitacaoEndpointTest {
     private JdbcTemplate jdbc;
     @Autowired
     private Clock clock;
+    @Autowired
+    private EntityManager entityManager;
 
     private CenarioSolicitacao cenario;
     private UUID estudoId;
@@ -326,5 +332,131 @@ class SolicitacaoEndpointTest {
                 postJson("/api/solicitacoes/" + pedidoRetiradaId + "/recusa", coordenador,
                         "{\"resposta\":\"Tentativa inválida\"}"),
                 409, "RETIRADA_NAO_PODE_SER_RECUSADA");
+    }
+
+    // ---- T134 (RQ-T134-01, 02 e 03): matriz completa de regras e recusa automática por desfecho ----
+
+    @Test
+    @DisplayName("T134 RQ-01/03: data no passado (400), estudo encerrado, participante retirado e pedido já respondido (409)")
+    void matrizDeRegras400E409NosEndpoints() throws Exception {
+        LocalDate hoje = LocalDate.now(clock);
+        String passado = hoje.minusDays(1) + "T10:00";
+        String valida = hoje.plusDays(6) + "T14:00";
+
+        // 400 DATA_NO_PASSADO
+        FormatoDeErro.conferir(
+                postJson("/api/solicitacoes/" + pedidoReagendamentoId + "/atendimento", coordenador,
+                        "{\"dataHora\":\"" + passado + "\"}"),
+                400, "DATA_NO_PASSADO");
+
+        // 409 ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO (estudo encerrado)
+        UUID estudoEncerrado = cenario.novoEstudo("ENCERRADO");
+        Participacao partEncerrado = cenario.novaParticipacao(estudoEncerrado);
+        UUID visitaEncerrado = inserirVisitaComJanela(partEncerrado, "Retorno", 15, 5,
+                LocalDateTime.of(hoje.plusDays(4), LocalTime.of(9, 0)));
+        UUID pedidoEncerrado = cenario.novaSolicitacao(partEncerrado, "REAGENDAMENTO", visitaEncerrado, "PENDENTE");
+        FormatoDeErro.conferir(
+                postJson("/api/solicitacoes/" + pedidoEncerrado + "/atendimento", coordenador,
+                        "{\"dataHora\":\"" + valida + "\"}"),
+                409, "ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO");
+
+        // 409 PARTICIPANTE_RETIRADO
+        Participacao partRetirado = cenario.novaParticipacao(estudoId, cenario.novaConta(), "RETIRADO");
+        UUID visitaRetirado = inserirVisitaComJanela(partRetirado, "Retorno retirado", 16, 5,
+                LocalDateTime.of(hoje.plusDays(4), LocalTime.of(9, 0)));
+        UUID pedidoRetirado = cenario.novaSolicitacao(partRetirado, "REAGENDAMENTO", visitaRetirado, "PENDENTE");
+        FormatoDeErro.conferir(
+                postJson("/api/solicitacoes/" + pedidoRetirado + "/atendimento", coordenador,
+                        "{\"dataHora\":\"" + valida + "\"}"),
+                409, "PARTICIPANTE_RETIRADO");
+
+        // 409 SOLICITACAO_JA_RESPONDIDA ao atender ou recusar pedido já atendido
+        postJson("/api/solicitacoes/" + pedidoReagendamentoId + "/atendimento", coordenador,
+                "{\"dataHora\":\"" + valida + "\"}").andExpect(status().isOk());
+        FormatoDeErro.conferir(
+                postJson("/api/solicitacoes/" + pedidoReagendamentoId + "/atendimento", coordenador,
+                        "{\"dataHora\":\"" + valida + "\"}"),
+                409, "SOLICITACAO_JA_RESPONDIDA");
+        FormatoDeErro.conferir(
+                postJson("/api/solicitacoes/" + pedidoReagendamentoId + "/recusa", coordenador,
+                        "{\"resposta\":\"Tentativa após atendimento\"}"),
+                409, "SOLICITACAO_JA_RESPONDIDA");
+    }
+
+    @Test
+    @DisplayName("T134 RQ-03: atender limpa a confirmação de presença da visita e recusar preserva a visita inalterada")
+    void atenderLimpaConfirmacaoERecusarPreservaVisita() throws Exception {
+        LocalDate hoje = LocalDate.now(clock);
+        Timestamp confirmadaEm = Timestamp.valueOf(LocalDateTime.of(hoje.minusDays(1), LocalTime.of(15, 0)));
+        jdbc.update("UPDATE visitas_agendadas SET presenca_confirmada_em = ? WHERE id = CAST(? AS UUID)",
+                confirmadaEm, visitaId.toString());
+
+        // Segundo pedido para testar recusa sem tocar a visita
+        UUID visitaRecusa = inserirVisitaComJanela(part2, "Retorno recusa", 16, 3,
+                LocalDateTime.of(hoje.plusDays(5), LocalTime.of(11, 0)));
+        jdbc.update("UPDATE visitas_agendadas SET presenca_confirmada_em = ? WHERE id = CAST(? AS UUID)",
+                confirmadaEm, visitaRecusa.toString());
+        UUID pedidoRecusa = cenario.novaSolicitacao(part2, "REAGENDAMENTO", visitaRecusa, "PENDENTE");
+
+        // Atender limpa presenca_confirmada_em
+        postJson("/api/solicitacoes/" + pedidoReagendamentoId + "/atendimento", coordenador,
+                "{\"dataHora\":\"" + hoje.plusDays(6) + "T14:30\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("ATENDIDA"));
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/api/visitas-agendadas/{id}", visitaId).header("Authorization", coordenador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presencaConfirmadaEm").value(nullValue()));
+
+        // Recusar mantém data e confirmação de presença intactas
+        postJson("/api/solicitacoes/" + pedidoRecusa + "/recusa", coordenador,
+                "{\"resposta\":\"Sem horários livres nessa semana\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("RECUSADA"));
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/api/visitas-agendadas/{id}", visitaRecusa).header("Authorization", coordenador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presencaConfirmadaEm").isNotEmpty());
+    }
+
+    @ParameterizedTest(name = "T134 RQ-02: desfecho {0} via endpoint recusa automaticamente o pedido pendente")
+    @EnumSource(TipoDesfecho.class)
+    @DisplayName("T134 RQ-02: registrar desfecho (REALIZADA, AUSENTE, CANCELADA) recusa o reagendamento pendente com resposta padrão e autor")
+    void desfechoViaEndpointRecusaPedidoPendente(TipoDesfecho tipo) throws Exception {
+        LocalDate hoje = LocalDate.now(clock);
+        // Visita agendada para hoje permite REALIZADA, AUSENTE e CANCELADA
+        UUID visitaDeHoje = inserirVisitaComJanela(part2, "Visita hoje " + tipo, 10, 5,
+                LocalDateTime.of(hoje, LocalTime.of(8, 0)));
+        UUID pedidoPendente = cenario.novaSolicitacao(part2, "REAGENDAMENTO", visitaDeHoje, "PENDENTE");
+
+        String corpoDesfecho = switch (tipo) {
+            case REALIZADA -> "{\"tipo\":\"REALIZADA\",\"observacao\":\"Compareceu\"}";
+            case AUSENTE -> "{\"tipo\":\"AUSENTE\",\"observacao\":\"Não compareceu\"}";
+            case CANCELADA -> "{\"tipo\":\"CANCELADA\",\"motivo\":\"Cancelamento operacional\"}";
+        };
+
+        postJson("/api/visitas-agendadas/" + visitaDeHoje + "/desfecho", coordenador, corpoDesfecho)
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+
+        String nomeCoordenador = jdbc.queryForObject(
+                "SELECT nome FROM usuarios WHERE id = CAST(? AS UUID)", String.class,
+                cenario.coordenadorId().toString());
+
+        mvc.perform(get("/api/estudos/{estudoId}/solicitacoes", estudoId)
+                        .header("Authorization", pesquisador)
+                        .param("situacao", "RECUSADA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo", hasSize(1)))
+                .andExpect(jsonPath("$.conteudo[0].id").value(pedidoPendente.toString()))
+                .andExpect(jsonPath("$.conteudo[0].situacao").value("RECUSADA"))
+                .andExpect(jsonPath("$.conteudo[0].resposta").value(FechamentoDeSolicitacoes.RESPOSTA_DESFECHO))
+                .andExpect(jsonPath("$.conteudo[0].respondidoPor").value(nomeCoordenador))
+                .andExpect(jsonPath("$.conteudo[0].respondidoEm").value(matchesPattern(ISO_COM_FUSO)));
     }
 }
