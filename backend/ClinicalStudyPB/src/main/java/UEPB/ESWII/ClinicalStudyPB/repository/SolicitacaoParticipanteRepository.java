@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -15,8 +17,41 @@ import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.SolicitacaoParticipante;
 import jakarta.persistence.LockModeType;
 
-/** Solicitações do participante (T122). */
+/** Solicitações do participante (T122, T129). */
 public interface SolicitacaoParticipanteRepository extends JpaRepository<SolicitacaoParticipante, UUID> {
+
+    /** Total de solicitações por tipo (contagem de pendentes do estudo, T129). */
+    interface ContagemPorTipo {
+        TipoSolicitacao getTipo();
+
+        long getTotal();
+    }
+
+    /**
+     * Só os identificadores e o tipo da solicitação (T130; reutilizado na T138): nenhuma entidade é carregada antes
+     * do bloqueio pessimista na ordem participação → visita → solicitação. {@code visitaAgendadaId} é nulo na retirada.
+     */
+    interface IdentificadoresDaSolicitacao {
+        UUID getParticipacaoId();
+
+        UUID getVisitaAgendadaId();
+
+        TipoSolicitacao getTipo();
+    }
+
+    /**
+     * Projeção dos identificadores sem carregar entidades: {@code left join} na visita para incluir pedidos de
+     * retirada (onde {@code visita_agendada_id} é nulo).
+     */
+    @Query("""
+            select s.participacao.id as participacaoId,
+                   v.id as visitaAgendadaId,
+                   s.tipo as tipo
+            from SolicitacaoParticipante s
+            left join s.visitaAgendada v
+            where s.id = :id
+            """)
+    Optional<IdentificadoresDaSolicitacao> identificadores(@Param("id") UUID id);
 
     boolean existsByVisitaAgendadaIdAndSituacao(UUID visitaAgendadaId, SituacaoSolicitacao situacao);
 
@@ -70,4 +105,123 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from SolicitacaoParticipante s where s.id = :id")
     Optional<SolicitacaoParticipante> buscarComBloqueio(@Param("id") UUID id);
+
+    /**
+     * Solicitações de um estudo para a aba da web (T129), com filtros por tipo e situação e paginação, sem N+1.
+     *
+     * <p>Nenhum parâmetro de filtro pode ser nulo (o PostgreSQL não infere o tipo de {@code ? is null}); quem chama
+     * passa todos os valores do enum no lugar de "sem filtro". {@code visitaAgendada}, {@code visitaPlanejada} e
+     * {@code respondidoPor} usam {@code left join fetch}: pedidos de retirada não têm visita, e pedidos pendentes
+     * não têm quem respondeu.</p>
+     *
+     * <p>Ordenação (RQ-T129-04): pendentes primeiro (por {@code criadoEm} crescente), depois respondidas (por
+     * {@code criadoEm} decrescente), com desempate por {@code id}.</p>
+     */
+    @Query(value = """
+            select s from SolicitacaoParticipante s
+            join fetch s.participacao p
+            join fetch p.estudo
+            join fetch p.candidato
+            left join fetch s.visitaAgendada v
+            left join fetch v.visitaPlanejada
+            left join fetch s.respondidoPor
+            where p.estudo.id = :estudoId
+              and s.tipo in :tipos
+              and s.situacao in :situacoes
+            order by
+              case when s.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao.PENDENTE then 0 else 1 end asc,
+              case when s.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao.PENDENTE then s.criadoEm end asc,
+              case when s.situacao <> UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao.PENDENTE then s.criadoEm end desc,
+              s.id asc
+            """,
+            countQuery = """
+                    select count(s) from SolicitacaoParticipante s
+                    where s.participacao.estudo.id = :estudoId
+                      and s.tipo in :tipos
+                      and s.situacao in :situacoes
+                    """)
+    Page<SolicitacaoParticipante> buscarDoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("tipos") Collection<TipoSolicitacao> tipos,
+            @Param("situacoes") Collection<SituacaoSolicitacao> situacoes,
+            Pageable pageable);
+
+    /**
+     * Contagem de solicitações de um estudo em uma situação (ex.: {@code PENDENTE}), agrupadas por tipo numa única
+     * consulta (T129, RQ-T129-06).
+     */
+    @Query("""
+            select s.tipo as tipo, count(s.id) as total
+            from SolicitacaoParticipante s
+            where s.participacao.estudo.id = :estudoId
+              and s.situacao = :situacao
+            group by s.tipo
+            """)
+    List<ContagemPorTipo> contarPorTipoNoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /**
+     * Busca solicitações da visita com bloqueio de escrita ({@code FOR UPDATE}) para fechamento automático no
+     * desfecho ou cancelamento (T130, RQ-T130-12). Ordenada por {@code id} para evitar inversão de bloqueios.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from SolicitacaoParticipante s
+            where s.visitaAgendada.id = :visitaAgendadaId
+              and s.tipo = :tipo
+              and s.situacao = :situacao
+            order by s.id asc
+            """)
+    List<SolicitacaoParticipante> buscarDaVisitaComBloqueio(
+            @Param("visitaAgendadaId") UUID visitaAgendadaId,
+            @Param("tipo") TipoSolicitacao tipo,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /**
+     * Busca solicitações da participação com bloqueio de escrita ({@code FOR UPDATE}) para fechamento na retirada
+     * (T130/T138, RQ-T130-12). Ordenada por {@code id} para evitar inversão de bloqueios.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from SolicitacaoParticipante s
+            where s.participacao.id = :participacaoId
+              and s.tipo = :tipo
+              and s.situacao = :situacao
+            order by s.id asc
+            """)
+    List<SolicitacaoParticipante> buscarDaParticipacaoComBloqueio(
+            @Param("participacaoId") UUID participacaoId,
+            @Param("tipo") TipoSolicitacao tipo,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /**
+     * Todas as solicitações de uma participação em ordem cronológica ({@code criadoEm asc, id asc}), numa única
+     * consulta (T133, RQ-T133-02/03). Usa {@code left join fetch} na visita para também trazer pedidos de retirada
+     * (sem visita) e permitir que a T140 reaproveite esta mesma consulta sem consulta adicional (RQ-T140-05).
+     */
+    @Query("""
+            select s from SolicitacaoParticipante s
+            left join fetch s.visitaAgendada
+            where s.participacao.id = :participacaoId
+            order by s.criadoEm asc, s.id asc
+            """)
+    List<SolicitacaoParticipante> listarDaParticipacaoEmOrdemCronologica(
+            @Param("participacaoId") UUID participacaoId);
+
+    /**
+     * Busca solicitações do estudo com bloqueio de escrita ({@code FOR UPDATE}) ao encerrar o estudo (T130,
+     * RQ-T130-10/12). Usa subconsulta em vez de {@code join} para o PostgreSQL bloquear apenas a tabela de
+     * solicitações, preservando a ordem estudo → solicitação sem inverter bloqueios de participação.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from SolicitacaoParticipante s
+            where s.participacao.id in (select p.id from Participacao p where p.estudo.id = :estudoId)
+              and s.tipo = :tipo
+              and s.situacao = :situacao
+            order by s.id asc
+            """)
+    List<SolicitacaoParticipante> buscarDoEstudoComBloqueio(
+            @Param("estudoId") UUID estudoId,
+            @Param("tipo") TipoSolicitacao tipo,
+            @Param("situacao") SituacaoSolicitacao situacao);
 }

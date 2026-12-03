@@ -2,7 +2,9 @@ package UEPB.ESWII.ClinicalStudyPB;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,6 +22,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.AtendimentoRequest;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.ContagemPendentesResponse;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.PaginaResponse;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.RecusaRequest;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.SolicitacaoResponse;
 import UEPB.ESWII.ClinicalStudyPB.support.ContratoOpenApi;
 
 /**
@@ -85,7 +92,22 @@ class ContratoOpenApiSprint4Test {
                             "DATA_PREFERIDA_NO_PASSADO"),
                     null),
             new Operacao("GET /api/me/pedidos", "200", "MinhaSolicitacaoResponse[]", null, Set.of("401", "403"),
-                    List.of(), null));
+                    List.of(), null),
+            // PBI-27 (T129; publicados na T131)
+            new Operacao("GET /api/estudos/{estudoId}/solicitacoes", "200", "PaginaResponseSolicitacaoResponse", null,
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO"), null),
+            new Operacao("GET /api/estudos/{estudoId}/solicitacoes/pendentes", "200", "ContagemPendentesResponse",
+                    null, Set.of("401", "403", "404"), List.of(), null),
+            new Operacao("POST /api/solicitacoes/{solicitacaoId}/atendimento", "200", "SolicitacaoResponse",
+                    "AtendimentoRequest", Set.of("400", "401", "403", "404", "409"),
+                    List.of("TIPO_DE_SOLICITACAO_INCOMPATIVEL", "SOLICITACAO_JA_RESPONDIDA",
+                            "ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO", "PARTICIPANTE_RETIRADO",
+                            "VISITA_NAO_ESTA_AGENDADA", "DATA_NO_PASSADO", "DATA_FORA_DA_JANELA"),
+                    null),
+            new Operacao("POST /api/solicitacoes/{solicitacaoId}/recusa", "200", "SolicitacaoResponse", "RecusaRequest",
+                    Set.of("400", "401", "403", "404", "409"),
+                    List.of("RETIRADA_NAO_PODE_SER_RECUSADA", "SOLICITACAO_JA_RESPONDIDA", "RESPOSTA_OBRIGATORIA"),
+                    null));
 
     @Autowired
     private MockMvc mockMvc;
@@ -110,6 +132,11 @@ class ContratoOpenApiSprint4Test {
 
     private static String referencia(String schema) {
         return "#/components/schemas/" + schema;
+    }
+
+    private static Set<String> camposDoRecord(Class<? extends Record> tipo) {
+        return Arrays.stream(tipo.getRecordComponents()).map(RecordComponent::getName)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     @Test
@@ -242,6 +269,90 @@ class ContratoOpenApiSprint4Test {
     void listaDosPedidosDocumentaAOrdem() {
         assertThat((String) CONTRATO.operacao("GET /api/me/pedidos").get("description"))
                 .contains("mais recentes primeiro");
+    }
+
+    @Test
+    @DisplayName("T129 RQ-01/08: o contrato soma 7 operações e a listagem declara filtros e paginação")
+    void listagemDoEstudoDeclaraFiltrosEPaginacao() {
+        assertThat(CATALOGO).hasSize(7);
+        List<?> parametros = (List<?>) CONTRATO.operacao("GET /api/estudos/{estudoId}/solicitacoes").get("parameters");
+        Map<String, Map<String, Object>> porNome = parametros.stream()
+                .map(p -> CONTRATO.resolver(mapa(p)))
+                .collect(Collectors.toMap(p -> (String) p.get("name"), p -> p));
+
+        assertThat(porNome.keySet()).containsExactlyInAnyOrder("estudoId", "tipo", "situacao", "pagina", "tamanho");
+        assertThat(mapa(porNome.get("tipo").get("schema"))).containsEntry("$ref", referencia("TipoSolicitacao"));
+        assertThat(mapa(porNome.get("situacao").get("schema"))).containsEntry("$ref",
+                referencia("SituacaoSolicitacao"));
+        assertThat(mapa(porNome.get("pagina").get("schema"))).containsEntry("default", 0).containsEntry("minimum", 0);
+        assertThat(mapa(porNome.get("tamanho").get("schema"))).containsEntry("default", 20)
+                .containsEntry("minimum", 1).containsEntry("maximum", 100);
+    }
+
+    @Test
+    @DisplayName("T129 RQ-03: SolicitacaoResponse soma SolicitacaoBase e os campos da web, batendo com o record")
+    void solicitacaoResponseDaWeb() {
+        Map<String, Map<String, Object>> campos = CONTRATO.campos("SolicitacaoResponse");
+
+        assertThat(campos.keySet()).containsExactlyInAnyOrderElementsOf(camposDoRecord(SolicitacaoResponse.class));
+        assertThat(campos).doesNotContainKey("estudoTitulo");
+        assertThat(CONTRATO.obrigatorios("SolicitacaoResponse")).containsExactlyInAnyOrder(
+                "id", "tipo", "estudoId", "participacaoId", "participanteCodigo", "participanteNome", "situacao",
+                "criadoEm");
+        assertThat(campos.entrySet())
+                .filteredOn(campo -> Boolean.TRUE.equals(campo.getValue().get("nullable")))
+                .extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrder("visitaAgendadaId", "visitaNome", "dataHoraVisita", "dataHoraAtual",
+                        "janelaInicio", "janelaFim", "motivo", "dataPreferida", "resposta", "respondidoPor",
+                        "respondidoEm");
+        assertThat(mapa(CONTRATO.schema("SolicitacaoResponse").get("example")).keySet())
+                .containsExactlyInAnyOrderElementsOf(campos.keySet());
+    }
+
+    @Test
+    @DisplayName("T129 RQ-01/06: PaginaResponseSolicitacaoResponse e ContagemPendentesResponse batem com os records")
+    void paginaEContagemDasSolicitacoes() {
+        Map<String, Map<String, Object>> pagina = CONTRATO.campos("PaginaResponseSolicitacaoResponse");
+        assertThat(pagina.keySet()).containsExactlyInAnyOrderElementsOf(camposDoRecord(PaginaResponse.class));
+        assertThat(CONTRATO.obrigatorios("PaginaResponseSolicitacaoResponse"))
+                .containsExactlyInAnyOrderElementsOf(camposDoRecord(PaginaResponse.class));
+        assertThat(mapa(pagina.get("conteudo").get("items")))
+                .containsEntry("$ref", referencia("SolicitacaoResponse"));
+
+        Map<String, Map<String, Object>> contagem = CONTRATO.campos("ContagemPendentesResponse");
+        assertThat(contagem.keySet())
+                .containsExactlyInAnyOrderElementsOf(camposDoRecord(ContagemPendentesResponse.class));
+        assertThat(CONTRATO.obrigatorios("ContagemPendentesResponse"))
+                .containsExactlyInAnyOrder("total", "reagendamento", "retirada");
+        assertThat(mapa(CONTRATO.schema("ContagemPendentesResponse").get("example")).keySet())
+                .containsExactlyInAnyOrder("total", "reagendamento", "retirada");
+    }
+
+    @Test
+    @DisplayName("T129 RQ-02: AtendimentoRequest e RecusaRequest batem com os records e limites")
+    void corposDeAtendimentoERecusa() {
+        Map<String, Map<String, Object>> atendimento = CONTRATO.campos("AtendimentoRequest");
+        assertThat(atendimento.keySet()).containsExactlyInAnyOrderElementsOf(camposDoRecord(AtendimentoRequest.class));
+        assertThat(CONTRATO.obrigatorios("AtendimentoRequest")).containsExactly("dataHora");
+        assertThat(atendimento.get("dataHora")).containsEntry("format", "date-time");
+        assertThat(mapa(CONTRATO.schema("AtendimentoRequest").get("example")).keySet()).containsExactly("dataHora");
+
+        Map<String, Map<String, Object>> recusa = CONTRATO.campos("RecusaRequest");
+        assertThat(recusa.keySet()).containsExactlyInAnyOrderElementsOf(camposDoRecord(RecusaRequest.class));
+        assertThat(CONTRATO.obrigatorios("RecusaRequest")).containsExactly("resposta");
+        assertThat(recusa.get("resposta")).containsEntry("minLength", 5).containsEntry("maxLength", 500);
+        assertThat(mapa(CONTRATO.schema("RecusaRequest").get("example")).keySet()).containsExactly("resposta");
+    }
+
+    @Test
+    @DisplayName("T131 RQ-07: as quatro operações do atendimento estão publicadas na API")
+    void operacoesDoAtendimentoPublicadasNaApi() throws Exception {
+        Set<String> daT131 = Set.of(
+                "GET /api/estudos/{estudoId}/solicitacoes",
+                "GET /api/estudos/{estudoId}/solicitacoes/pendentes",
+                "POST /api/solicitacoes/{solicitacaoId}/atendimento",
+                "POST /api/solicitacoes/{solicitacaoId}/recusa");
+        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).containsAll(daT131);
     }
 
     @Test

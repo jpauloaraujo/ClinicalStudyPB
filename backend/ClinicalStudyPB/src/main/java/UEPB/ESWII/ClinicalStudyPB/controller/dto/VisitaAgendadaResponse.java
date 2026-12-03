@@ -32,7 +32,10 @@ public record VisitaAgendadaResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime criadoEm,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String alteradoPor,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime alteradoEm,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long versao) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long versao,
+        @Schema(nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                description = "Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento")
+        OffsetDateTime presencaConfirmadaEm) {
 
     public static VisitaAgendadaResponse de(VisitaAgendada agendada, Clock clock) {
         Participacao participacao = agendada.getParticipacao();
@@ -57,7 +60,8 @@ public record VisitaAgendadaResponse(
                 comFuso(agendada.getCriadoEm(), clock),
                 agendada.getAlteradoPor().getNome(),
                 comFuso(agendada.getAlteradoEm(), clock),
-                agendada.getVersao());
+                agendada.getVersao(),
+                comFuso(agendada.getPresencaConfirmadaEm(), clock));
     }
 
     private static OffsetDateTime comFuso(LocalDateTime dataHora, Clock clock) {

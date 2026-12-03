@@ -49,7 +49,7 @@ public class AgendaService {
     }
 
     public PaginaResponse<AgendaItemResponse> listar(UUID estudoId, LocalDate de, LocalDate ate,
-            SituacaoVisita situacao, int pagina, int tamanho) {
+            SituacaoVisita situacao, Boolean confirmada, int pagina, int tamanho) {
         exigirEstudo(estudoId);
         if (de != null && ate != null && de.isAfter(ate)) {
             throw new ValidacaoRegraException("PARAMETRO_INVALIDO", "O parâmetro 'de' não pode ser posterior a 'ate'.");
@@ -59,6 +59,8 @@ public class AgendaService {
                     "A página deve ser maior ou igual a 0 e o tamanho deve estar entre 1 e 100.");
         }
 
+        boolean aceitarConfirmadas = confirmada == null || confirmada;
+        boolean aceitarNaoConfirmadas = confirmada == null || !confirmada;
         PageRequest paginacao = PageRequest.of(pagina, tamanho,
                 Sort.by(Sort.Order.asc("dataHoraAgendada"), Sort.Order.asc("id")));
         Page<VisitaAgendada> resultado = visitasAgendadas.buscarAgenda(
@@ -66,6 +68,8 @@ public class AgendaService {
                 de == null ? INICIO_SEM_FILTRO : de.atStartOfDay(),
                 ate == null ? FIM_SEM_FILTRO : ate.atTime(LocalTime.MAX),
                 situacao == null ? List.of(SituacaoVisita.values()) : List.of(situacao),
+                aceitarConfirmadas,
+                aceitarNaoConfirmadas,
                 paginacao);
         return PaginaResponse.de(resultado, visita -> AgendaItemResponse.de(visita, clock));
     }

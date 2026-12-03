@@ -20,6 +20,8 @@ export const triagem: VisitaDoHistorico = {
     { acaoId: 'a-1', nome: 'Aferir pressão arterial', valor: '120/80', unidade: 'mmHg', observacao: 'Em repouso' },
     { acaoId: 'a-2', nome: 'Escala de dor', valor: '2', unidade: null, observacao: null },
   ],
+  presencaConfirmadaEm: null,
+  solicitacoes: [],
 }
 
 export const retorno30: VisitaDoHistorico = {
@@ -36,6 +38,8 @@ export const retorno30: VisitaDoHistorico = {
   motivo: null,
   observacao: null,
   resultados: [],
+  presencaConfirmadaEm: null,
+  solicitacoes: [],
 }
 
 export const retorno60: VisitaDoHistorico = {
@@ -52,6 +56,8 @@ export const retorno60: VisitaDoHistorico = {
   motivo: null,
   observacao: null,
   resultados: [],
+  presencaConfirmadaEm: null,
+  solicitacoes: [],
 }
 
 export const cancelada: VisitaDoHistorico = {

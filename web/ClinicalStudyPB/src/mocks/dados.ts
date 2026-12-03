@@ -5,6 +5,7 @@ import type {
   CriterioResponse,
   HistoricoStatusResponse,
   ParticipacaoResponse,
+  SolicitacaoResponse,
   VisitaResponse,
 } from '../api/tipos'
 import type { Estudo } from '../types/estudo'
@@ -33,6 +34,7 @@ export type EstadoMock = {
   consentimentos: ConsentimentoResponse[]
   participantes: ParticipacaoResponse[]
   historico: HistoricoStatusResponse[]
+  solicitacoes: SolicitacaoResponse[]
   sequencia: number
 }
 
@@ -107,7 +109,52 @@ export function criarEstadoInicial(): EstadoMock {
     { id: 'h0000002-0000-4000-8000-000000000001', estudoId: ESTUDO_RECRUTAMENTO, estadoAnterior: 'PLANEJAMENTO', estadoNovo: 'RECRUTAMENTO', usuario: 'Pesquisador Fictício', dataHora: '2026-10-20T08:00:00' },
   ]
 
-  return { estudos, criterios, visitas, candidatos, avaliacoes, consentimentos, participantes, historico, sequencia: 100 }
+  const solicitacoes: SolicitacaoResponse[] = [
+    {
+      id: 's0000002-0000-4000-8000-000000000001',
+      tipo: 'REAGENDAMENTO',
+      estudoId: ESTUDO_RECRUTAMENTO,
+      participacaoId: 'b0000002-0000-4000-8000-000000000001',
+      participanteCodigo: 'CAND-003',
+      participanteNome: 'A. B.',
+      visitaAgendadaId: 'v0000002-0000-4000-8000-000000000001',
+      visitaNome: 'Retorno mensal',
+      dataHoraVisita: '2027-02-10T10:00:00-03:00',
+      dataHoraAtual: '2027-02-10T10:00:00-03:00',
+      janelaInicio: '2027-02-05',
+      janelaFim: '2027-02-15',
+      motivo: 'Compromisso médico no mesmo horário',
+      dataPreferida: '2027-02-12',
+      situacao: 'PENDENTE',
+      resposta: null,
+      respondidoPor: null,
+      criadoEm: '2026-12-01T14:20:00-03:00',
+      respondidoEm: null,
+    },
+    {
+      id: 's0000002-0000-4000-8000-000000000002',
+      tipo: 'RETIRADA',
+      estudoId: ESTUDO_RECRUTAMENTO,
+      participacaoId: 'b0000002-0000-4000-8000-000000000001',
+      participanteCodigo: 'CAND-003',
+      participanteNome: 'A. B.',
+      visitaAgendadaId: null,
+      visitaNome: null,
+      dataHoraVisita: null,
+      dataHoraAtual: null,
+      janelaInicio: null,
+      janelaFim: null,
+      motivo: 'Mudança de cidade',
+      dataPreferida: null,
+      situacao: 'PENDENTE',
+      resposta: null,
+      respondidoPor: null,
+      criadoEm: '2026-12-02T09:15:00-03:00',
+      respondidoEm: null,
+    },
+  ]
+
+  return { estudos, criterios, visitas, candidatos, avaliacoes, consentimentos, participantes, historico, solicitacoes, sequencia: 100 }
 }
 
 export const mock: { estado: EstadoMock } = { estado: criarEstadoInicial() }

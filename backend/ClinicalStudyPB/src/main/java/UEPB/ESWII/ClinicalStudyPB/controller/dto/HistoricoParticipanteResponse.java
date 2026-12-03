@@ -7,7 +7,9 @@ import java.util.UUID;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoNoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SolicitanteRetirada;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -87,7 +89,24 @@ public record HistoricoParticipanteResponse(
             @Schema(description = "Motivo do cancelamento") String motivo,
             String observacao,
             @Schema(description = "Resultado de cada atividade da visita (vazio se não houver)")
-            List<ResultadoDoHistorico> resultados) {
+            List<ResultadoDoHistorico> resultados,
+            @Schema(description = "Quando o participante confirmou presença (RF19); nulo se não confirmada ou após reagendamento",
+                    nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            OffsetDateTime presencaConfirmadaEm,
+            @Schema(description = "Solicitações vinculadas à visita, em ordem cronológica (vazio se não houver)",
+                    requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            List<SolicitacaoDoHistorico> solicitacoes) {
+    }
+
+    @Schema(description = "Solicitação do participante vinculada à visita exibida na linha do tempo do histórico (RF19, T133)")
+    public record SolicitacaoDoHistorico(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TipoSolicitacao tipo,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SituacaoSolicitacao situacao,
+            @Schema(nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED) String motivo,
+            @Schema(nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED) String resposta,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime criadoEm,
+            @Schema(nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED) OffsetDateTime respondidoEm) {
     }
 
     @Schema(description = "Resultado fictício registrado para uma atividade da visita")

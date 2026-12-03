@@ -385,3 +385,65 @@ button.abas__link {
   border-color: var(--cor-perigo);
   background: var(--cor-perigo-fundo);
 }
+
+/* RF19 (T133): selo de presença confirmada, filtro da agenda e solicitações no histórico */
+.selo--confirmada {
+  border-color: var(--cor-sucesso);
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+}
+
+.selo--solicitacao-pendente {
+  border-color: #b54708;
+  background: #fffaeb;
+  color: #93370d;
+}
+
+.selo--solicitacao-atendida {
+  border-color: var(--cor-sucesso);
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+}
+
+.selo--solicitacao-recusada {
+  border-color: var(--cor-perigo);
+  background: var(--cor-perigo-fundo);
+  color: var(--cor-perigo);
+}
+
+.filtro-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 2.35rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.solicitacoes-historico {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.solicitacao-historico {
+  display: grid;
+  gap: var(--espaco-1);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.solicitacao-historico__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.solicitacao-historico__detalhe {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

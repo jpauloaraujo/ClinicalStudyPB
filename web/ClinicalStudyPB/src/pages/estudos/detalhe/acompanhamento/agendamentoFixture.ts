@@ -35,6 +35,7 @@ export function agendamentoDe(sobrescrever: Partial<VisitaAgendadaResponse> = {}
     alteradoPor: 'Coordenador Demo (Ficticio)',
     alteradoEm: '2026-11-11T10:00:00-03:00',
     versao: 0,
+    presencaConfirmadaEm: null,
     ...sobrescrever,
   }
 }
@@ -113,6 +114,7 @@ export function itemDaAgenda(sobrescrever: Partial<AgendaItemResponse> = {}): Ag
     visitaNome: 'Retorno 30 dias',
     dataHora: '2026-11-25T09:30:00-03:00',
     situacao: 'AGENDADA',
+    presencaConfirmadaEm: null,
     ...sobrescrever,
   }
 }

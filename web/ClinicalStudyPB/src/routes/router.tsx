@@ -11,6 +11,7 @@ import { AbaResumo } from '../pages/estudos/detalhe/abas/AbaResumo'
 import { AbaVisitas } from '../pages/estudos/detalhe/abas/AbaVisitas'
 import { FichaParticipantePage } from '../pages/estudos/detalhe/acompanhamento/FichaParticipantePage'
 import { FichaCandidatoPage } from '../pages/estudos/detalhe/candidato/FichaCandidatoPage'
+import { AbaSolicitacoes } from '../pages/estudos/detalhe/solicitacoes/AbaSolicitacoes'
 import { perfisDaAba } from '../pages/estudos/detalhe/abas'
 import { EstudoDetalhePage } from '../pages/estudos/detalhe/EstudoDetalhePage'
 import { EstudoFormPage } from '../pages/estudos/EstudoFormPage'
@@ -123,6 +124,15 @@ export const rotas: RouteObject[] = [
                 element: (
                   <RequerPerfil perfis={perfisDaAba('agenda')}>
                     <AbaAgenda />
+                  </RequerPerfil>
+                ),
+              },
+              // Solicitações do participante (RF19/RF20, T132): coordenador atende/recusa; pesquisador só consulta
+              {
+                path: 'solicitacoes',
+                element: (
+                  <RequerPerfil perfis={perfisDaAba('solicitacoes')}>
+                    <AbaSolicitacoes />
                   </RequerPerfil>
                 ),
               },

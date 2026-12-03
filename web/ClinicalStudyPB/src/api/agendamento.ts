@@ -14,6 +14,7 @@ export type FiltroAgenda = {
   de?: string
   ate?: string
   situacao?: SituacaoVisita
+  confirmada?: boolean
   pagina?: number
   tamanho?: number
 }

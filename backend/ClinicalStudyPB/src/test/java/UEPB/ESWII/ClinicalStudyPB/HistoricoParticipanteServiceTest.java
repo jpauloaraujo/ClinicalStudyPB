@@ -27,19 +27,24 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.R
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.VisitaDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoNoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SolicitanteRetirada;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Acao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Candidato;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Estudo;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.ResultadoAtividade;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.RetiradaParticipacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.model.SolicitacaoParticipante;
+import UEPB.ESWII.ClinicalStudyPB.domain.model.Usuario;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaAgendada;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaPlanejada;
 import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.ResultadoAtividadeRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.RetiradaParticipacaoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.SolicitacaoParticipanteRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.HistoricoParticipanteService;
@@ -61,6 +66,7 @@ class HistoricoParticipanteServiceTest {
     private VisitaAgendadaRepository agendadas;
     private ResultadoAtividadeRepository resultados;
     private RetiradaParticipacaoRepository retiradas;
+    private SolicitacaoParticipanteRepository solicitacoes;
     private HistoricoParticipanteService service;
     private Participacao participacao;
     private UUID estudoId;
@@ -72,7 +78,9 @@ class HistoricoParticipanteServiceTest {
         agendadas = mock(VisitaAgendadaRepository.class);
         resultados = mock(ResultadoAtividadeRepository.class);
         retiradas = mock(RetiradaParticipacaoRepository.class);
-        service = new HistoricoParticipanteService(participacoes, previstas, agendadas, resultados, retiradas, RELOGIO);
+        solicitacoes = mock(SolicitacaoParticipanteRepository.class);
+        service = new HistoricoParticipanteService(participacoes, previstas, agendadas, resultados, retiradas,
+                solicitacoes, RELOGIO);
 
         estudoId = UUID.randomUUID();
         Estudo estudo = new Estudo();
@@ -91,6 +99,7 @@ class HistoricoParticipanteServiceTest {
         when(previstas.findByEstudoIdOrderByDiaPrevistoAscOrdemAsc(estudoId)).thenReturn(List.of());
         when(agendadas.listarComVisitaPlanejada(participacao.getId())).thenReturn(List.of());
         when(resultados.listarDaParticipacaoComAtividade(participacao.getId())).thenReturn(List.of());
+        when(solicitacoes.listarDaParticipacaoEmOrdemCronologica(participacao.getId())).thenReturn(List.of());
     }
 
     private VisitaPlanejada prevista(String nome, int ordem, int dia) {
@@ -194,6 +203,61 @@ class HistoricoParticipanteServiceTest {
         assertThat(semAgendamento.motivo()).isNull();
         assertThat(semAgendamento.observacao()).isNull();
         assertThat(semAgendamento.resultados()).isEmpty();
+        assertThat(semAgendamento.presencaConfirmadaEm()).isNull();
+        assertThat(semAgendamento.solicitacoes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("T133: traz presencaConfirmadaEm e as solicitações vinculadas em ordem cronológica (ignorando retirada sem visita)")
+    void trazConfirmacaoESolicitacoesDaVisita() {
+        VisitaPlanejada retorno = prevista("Retorno 30 dias", 2, 30);
+        VisitaAgendada visita = agendada(retorno, SituacaoVisita.AGENDADA);
+        visita.confirmarPresenca(LocalDateTime.of(2026, 11, 18, 14, 30));
+
+        Usuario coordenador = new Usuario();
+        coordenador.setId(UUID.randomUUID());
+        coordenador.setNome("Coordenadora (Ficticia)");
+
+        SolicitacaoParticipante primeira = new SolicitacaoParticipante();
+        primeira.setId(UUID.randomUUID());
+        primeira.setParticipacao(participacao);
+        primeira.setVisitaAgendada(visita);
+        primeira.setTipo(TipoSolicitacao.REAGENDAMENTO);
+        primeira.setMotivo("Compromisso de trabalho");
+        primeira.setCriadoEm(LocalDateTime.of(2026, 11, 15, 9, 0));
+        primeira.recusar("Sem vaga na semana", coordenador, LocalDateTime.of(2026, 11, 16, 10, 0));
+
+        SolicitacaoParticipante segunda = new SolicitacaoParticipante();
+        segunda.setId(UUID.randomUUID());
+        segunda.setParticipacao(participacao);
+        segunda.setVisitaAgendada(visita);
+        segunda.setTipo(TipoSolicitacao.REAGENDAMENTO);
+        segunda.setMotivo("Viagem familiar");
+        segunda.setCriadoEm(LocalDateTime.of(2026, 11, 17, 11, 0));
+
+        SolicitacaoParticipante retirada = new SolicitacaoParticipante();
+        retirada.setId(UUID.randomUUID());
+        retirada.setParticipacao(participacao);
+        retirada.setVisitaAgendada(null);
+        retirada.setTipo(TipoSolicitacao.RETIRADA);
+        retirada.setMotivo("Mudança de cidade");
+        retirada.setCriadoEm(LocalDateTime.of(2026, 11, 19, 8, 0));
+
+        cadastrar(List.of(retorno), List.of(visita), List.of());
+        when(solicitacoes.listarDaParticipacaoEmOrdemCronologica(participacao.getId()))
+                .thenReturn(List.of(primeira, segunda, retirada));
+
+        VisitaDoHistorico resultado = service.historico(participacao.getId()).visitas().get(0);
+
+        assertThat(resultado.presencaConfirmadaEm().toString()).isEqualTo("2026-11-18T14:30-03:00");
+        assertThat(resultado.solicitacoes()).hasSize(2);
+        assertThat(resultado.solicitacoes().get(0).id()).isEqualTo(primeira.getId());
+        assertThat(resultado.solicitacoes().get(0).situacao()).isEqualTo(SituacaoSolicitacao.RECUSADA);
+        assertThat(resultado.solicitacoes().get(0).resposta()).isEqualTo("Sem vaga na semana");
+        assertThat(resultado.solicitacoes().get(0).respondidoEm().toString()).isEqualTo("2026-11-16T10:00-03:00");
+        assertThat(resultado.solicitacoes().get(1).id()).isEqualTo(segunda.getId());
+        assertThat(resultado.solicitacoes().get(1).situacao()).isEqualTo(SituacaoSolicitacao.PENDENTE);
+        assertThat(resultado.solicitacoes().get(1).respondidoEm()).isNull();
     }
 
     @Test
@@ -313,6 +377,7 @@ class HistoricoParticipanteServiceTest {
         verify(previstas, never()).findByEstudoIdOrderByDiaPrevistoAscOrdemAsc(any());
         verify(agendadas, never()).listarComVisitaPlanejada(any());
         verify(resultados, never()).listarDaParticipacaoComAtividade(any());
+        verify(solicitacoes, never()).listarDaParticipacaoEmOrdemCronologica(any());
     }
 
     @Test
@@ -330,5 +395,6 @@ class HistoricoParticipanteServiceTest {
         verify(resultados, never()).delete(any());
         verify(participacoes, never()).save(any());
         verify(previstas, never()).save(any());
+        verify(solicitacoes, never()).save(any());
     }
 }

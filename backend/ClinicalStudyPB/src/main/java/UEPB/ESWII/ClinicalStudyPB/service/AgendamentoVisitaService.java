@@ -70,6 +70,8 @@ public class AgendamentoVisitaService {
                 visitaAgendada.getVisitaPlanejada(), novaData);
 
         visitaAgendada.setDataHoraAgendada(novaData);
+        // Ajuste 5 (T130, RQ-T130-04): uma confirmação de presença vale para uma data; qualquer reagendamento a limpa.
+        visitaAgendada.limparConfirmacao();
         visitaAgendada.setAlteradoPor(usuario);
         visitaAgendada.setAlteradoEm(LocalDateTime.now(clock));
         return visitaRepository.save(visitaAgendada);

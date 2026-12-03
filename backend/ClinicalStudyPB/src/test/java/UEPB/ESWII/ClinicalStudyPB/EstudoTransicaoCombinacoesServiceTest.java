@@ -8,6 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -32,6 +35,7 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.ConflitoRegraException;
 import UEPB.ESWII.ClinicalStudyPB.service.EstudoAcesso;
 import UEPB.ESWII.ClinicalStudyPB.service.EstudoTransicaoService;
+import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
 
 /**
@@ -41,8 +45,12 @@ import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
  */
 class EstudoTransicaoCombinacoesServiceTest {
 
+    private static final ZoneId FUSO = ZoneId.of("America/Recife");
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 26, 14, 0);
+
     private EstudoRepository estudoRepository;
     private HistoricoStatusEstudoRepository historicoRepository;
+    private FechamentoDeSolicitacoes fechamentoDeSolicitacoes;
     private EstudoTransicaoService service;
     private Estudo estudo;
     private Usuario pesquisador;
@@ -54,8 +62,11 @@ class EstudoTransicaoCombinacoesServiceTest {
         VisitaPlanejadaRepository visitaRepository = mock(VisitaPlanejadaRepository.class);
         historicoRepository = mock(HistoricoStatusEstudoRepository.class);
         UsuarioRepository usuarioRepository = mock(UsuarioRepository.class);
+        fechamentoDeSolicitacoes = mock(FechamentoDeSolicitacoes.class);
+        Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
         service = new EstudoTransicaoService(new EstudoAcesso(estudoRepository), estudoRepository,
-                criterioRepository, visitaRepository, historicoRepository, new UsuarioAutenticado(usuarioRepository));
+                criterioRepository, visitaRepository, historicoRepository, new UsuarioAutenticado(usuarioRepository),
+                fechamentoDeSolicitacoes, relogio);
 
         pesquisador = new Usuario();
         pesquisador.setId(UUID.randomUUID());
@@ -92,6 +103,11 @@ class EstudoTransicaoCombinacoesServiceTest {
             assertThat(captor.getValue().getEstadoAnterior()).isEqualTo(origem);
             assertThat(captor.getValue().getEstadoNovo()).isEqualTo(destino);
             assertThat(captor.getValue().getUsuario()).isSameAs(pesquisador);
+            if (destino == StatusEstudo.ENCERRADO) {
+                verify(fechamentoDeSolicitacoes).recusarReagendamentosDoEstudo(estudo, pesquisador, AGORA);
+            } else {
+                verify(fechamentoDeSolicitacoes, never()).recusarReagendamentosDoEstudo(any(), any(), any());
+            }
         } else {
             assertThatThrownBy(() -> service.avancar(estudo.getId(), destino, pesquisador.getId()))
                     .isInstanceOf(ConflitoRegraException.class);
@@ -99,6 +115,7 @@ class EstudoTransicaoCombinacoesServiceTest {
             assertThat(estudo.getStatus()).isEqualTo(origem);
             verify(historicoRepository, never()).save(any());
             verify(estudoRepository, never()).save(any());
+            verify(fechamentoDeSolicitacoes, never()).recusarReagendamentosDoEstudo(any(), any(), any());
         }
     }
 }

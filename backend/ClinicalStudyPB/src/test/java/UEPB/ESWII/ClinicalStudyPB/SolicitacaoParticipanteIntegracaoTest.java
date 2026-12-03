@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -155,7 +156,10 @@ class SolicitacaoParticipanteIntegracaoTest {
 
         Map<String, Object> depois = cenario.linhaDaVisita(visita);
         LocalDateTime confirmadaEm = ((Timestamp) depois.get("presenca_confirmada_em")).toLocalDateTime();
-        assertThat(confirmadaEm).isBetween(antesDaChamada, LocalDateTime.now(clock));
+        // O banco persiste TIMESTAMP com precisão de microssegundos (6 dígitos), podendo arredondar os nanossegundos.
+        assertThat(confirmadaEm).isBetween(
+                antesDaChamada.truncatedTo(ChronoUnit.MICROS),
+                LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.MICROS));
         assertThat(depois.get("situacao")).isEqualTo(antes.get("situacao")).isEqualTo("AGENDADA");
         assertThat(depois.get("data_hora_agendada")).isEqualTo(antes.get("data_hora_agendada"));
         assertThat(((Number) depois.get("versao")).longValue()).isEqualTo(((Number) antes.get("versao")).longValue() + 1);

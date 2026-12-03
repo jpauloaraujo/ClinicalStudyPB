@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { agendamentoApi } from '../../../../api/agendamento'
 import type { SituacaoVisita } from '../../../../api/tipos'
 import { Campo } from '../../../../components/ui/Campo'
@@ -21,13 +21,15 @@ const TAMANHO_PAGINA = 20
 // participante (AgendamentoParticipantePage) não pode ser cortado.
 export function AbaAgenda() {
   const { estudo } = useEstudoDetalhe()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   const [situacao, setSituacao] = useState<SituacaoVisita | ''>('')
   const [pagina, setPagina] = useState(0)
 
+  const somenteConfirmadas = searchParams.get('confirmada') === 'true'
   const periodoInvalido = de !== '' && ate !== '' && de > ate
-  const filtrando = de !== '' || ate !== '' || situacao !== ''
+  const filtrando = de !== '' || ate !== '' || situacao !== '' || somenteConfirmadas
 
   const carregar = useCallback(
     () =>
@@ -35,20 +37,34 @@ export function AbaAgenda() {
       periodoInvalido
         ? Promise.resolve(null)
         : agendamentoApi.agenda(estudo.id, {
-            de: de || undefined,
-            ate: ate || undefined,
-            situacao: situacao || undefined,
-            pagina,
-            tamanho: TAMANHO_PAGINA,
-          }),
-    [estudo.id, de, ate, situacao, pagina, periodoInvalido],
+          de: de || undefined,
+          ate: ate || undefined,
+          situacao: situacao || undefined,
+          confirmada: somenteConfirmadas ? true : undefined,
+          pagina,
+          tamanho: TAMANHO_PAGINA,
+        }),
+    [estudo.id, de, ate, situacao, somenteConfirmadas, pagina, periodoInvalido],
   )
   const { dados: lista, erro, carregando, recarregar } = useCarregamento(carregar)
+
+  function alternarConfirmadas(marcado: boolean) {
+    const proximos = new URLSearchParams(searchParams)
+    if (marcado) proximos.set('confirmada', 'true')
+    else proximos.delete('confirmada')
+    setSearchParams(proximos, { replace: true })
+    setPagina(0)
+  }
 
   function limparFiltros() {
     setDe('')
     setAte('')
     setSituacao('')
+    if (searchParams.has('confirmada')) {
+      const proximos = new URLSearchParams(searchParams)
+      proximos.delete('confirmada')
+      setSearchParams(proximos, { replace: true })
+    }
     setPagina(0)
   }
 
@@ -94,6 +110,14 @@ export function AbaAgenda() {
               ))}
             </select>
           </Campo>
+          <label className="filtro-checkbox">
+            <input
+              type="checkbox"
+              checked={somenteConfirmadas}
+              onChange={(e) => alternarConfirmadas(e.target.checked)}
+            />
+            Somente confirmadas
+          </label>
           <button
             type="button"
             className="botao botao--secundario botao--pequeno"
@@ -168,6 +192,7 @@ export function AbaAgenda() {
                             dataHora: item.dataHora,
                             visitaNome: item.visitaNome,
                             participanteNome: item.participanteNome,
+                            presencaConfirmadaEm: item.presencaConfirmadaEm,
                           }}
                           aoAlterar={recarregar}
                         />

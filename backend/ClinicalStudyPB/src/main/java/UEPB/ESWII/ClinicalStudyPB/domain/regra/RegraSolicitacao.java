@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.StatusEstudo;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.model.SolicitacaoParticipante;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaAgendada;
 import UEPB.ESWII.ClinicalStudyPB.service.ConflitoRegraException;
 import UEPB.ESWII.ClinicalStudyPB.service.ValidacaoRegraException;
@@ -46,11 +48,19 @@ public final class RegraSolicitacao {
     public static final String MOTIVO_OBRIGATORIO = MaquinaEstadosVisita.MOTIVO_OBRIGATORIO;
     public static final String DATA_PREFERIDA_NO_PASSADO = "DATA_PREFERIDA_NO_PASSADO";
     public static final String VALIDACAO_CAMPOS = "VALIDACAO_CAMPOS";
+    public static final String SOLICITACAO_JA_RESPONDIDA = "SOLICITACAO_JA_RESPONDIDA";
+    public static final String RESPOSTA_OBRIGATORIA = "RESPOSTA_OBRIGATORIA";
+    public static final String TIPO_DE_SOLICITACAO_INCOMPATIVEL = "TIPO_DE_SOLICITACAO_INCOMPATIVEL";
+    public static final String RETIRADA_NAO_PODE_SER_RECUSADA = "RETIRADA_NAO_PODE_SER_RECUSADA";
 
-    /** Mínimo de caracteres do motivo, depois do {@code trim}. */
+    /** Mínimo de caracteres do motivo e da resposta, depois do {@code trim}. */
     public static final int MOTIVO_TAMANHO_MINIMO = MaquinaEstadosVisita.MOTIVO_TAMANHO_MINIMO;
     /** Máximo de caracteres do motivo (coluna {@code motivo} da solicitação). */
     public static final int MOTIVO_TAMANHO_MAXIMO = 500;
+    /** Mínimo de caracteres da resposta na recusa, depois do {@code trim}. */
+    public static final int RESPOSTA_TAMANHO_MINIMO = MOTIVO_TAMANHO_MINIMO;
+    /** Máximo de caracteres da resposta (coluna {@code resposta} da solicitação). */
+    public static final int RESPOSTA_TAMANHO_MAXIMO = 500;
 
     /** Natureza do impedimento: define a exceção (e, na API, o 409 ou o 400). */
     private enum Natureza {
@@ -141,6 +151,66 @@ public final class RegraSolicitacao {
             boolean participacaoRetirada, boolean retiradaPendente, LocalDateTime agora, boolean haPedidoPendente) {
         return impedimentoDoPedido(visita, estudoStatus, participacaoRetirada, retiradaPendente, agora,
                 haPedidoPendente).isEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Atendimento e recusa pelo coordenador (RF19; T130)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * Garante que a solicitação é de {@link TipoSolicitacao#REAGENDAMENTO} antes do atendimento de reagendamento
+     * (T130, RQ-T130-02).
+     *
+     * @throws ConflitoRegraException 409 {@code TIPO_DE_SOLICITACAO_INCOMPATIVEL}
+     */
+    public static void validarTipoParaAtendimentoReagendamento(TipoSolicitacao tipo) {
+        if (tipo != TipoSolicitacao.REAGENDAMENTO) {
+            throw new ConflitoRegraException(TIPO_DE_SOLICITACAO_INCOMPATIVEL,
+                    "Apenas pedidos de reagendamento podem ser atendidos por esta operação.");
+        }
+    }
+
+    /**
+     * Garante que a solicitação pode ser recusada: pedidos de retirada não podem ser recusados (regra 5; T130,
+     * RQ-T130-07).
+     *
+     * @throws ConflitoRegraException 409 {@code RETIRADA_NAO_PODE_SER_RECUSADA}
+     */
+    public static void validarTipoParaRecusa(TipoSolicitacao tipo) {
+        if (tipo == TipoSolicitacao.RETIRADA) {
+            throw new ConflitoRegraException(RETIRADA_NAO_PODE_SER_RECUSADA,
+                    "Pedidos de retirada não podem ser recusados.");
+        }
+    }
+
+    /**
+     * Garante que a solicitação ainda está {@code PENDENTE} (T130, RQ-T130-02 e RQ-T130-07).
+     *
+     * @throws ConflitoRegraException 409 {@code SOLICITACAO_JA_RESPONDIDA}
+     */
+    public static void validarPendente(SolicitacaoParticipante solicitacao) {
+        if (!solicitacao.pendente()) {
+            throw new ConflitoRegraException(SOLICITACAO_JA_RESPONDIDA, "Esta solicitação já foi respondida.");
+        }
+    }
+
+    /**
+     * Valida e apara a resposta obrigatória da recusa (5 a 500 caracteres após {@code trim}; T130, RQ-T130-07).
+     *
+     * @return resposta aparada
+     * @throws ValidacaoRegraException 400 {@code RESPOSTA_OBRIGATORIA} ou {@code VALIDACAO_CAMPOS}
+     */
+    public static String validarRespostaRecusa(String resposta) {
+        String aparada = resposta == null ? "" : resposta.trim();
+        if (aparada.length() < RESPOSTA_TAMANHO_MINIMO) {
+            throw new ValidacaoRegraException(RESPOSTA_OBRIGATORIA,
+                    "A resposta deve ter ao menos " + RESPOSTA_TAMANHO_MINIMO + " caracteres.");
+        }
+        if (aparada.length() > RESPOSTA_TAMANHO_MAXIMO) {
+            throw new ValidacaoRegraException(VALIDACAO_CAMPOS,
+                    "resposta: A resposta deve ter no máximo " + RESPOSTA_TAMANHO_MAXIMO + " caracteres.");
+        }
+        return aparada;
     }
 
     // ---------------------------------------------------------------------------------------------------------

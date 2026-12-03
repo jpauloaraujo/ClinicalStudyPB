@@ -18,17 +18,20 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.P
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.ResultadoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.ResumoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.RetiradaDoHistorico;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.SolicitacaoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.VisitaDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoNoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Candidato;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.ResultadoAtividade;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.RetiradaParticipacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.model.SolicitacaoParticipante;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaAgendada;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaPlanejada;
 import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.ResultadoAtividadeRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.RetiradaParticipacaoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.SolicitacaoParticipanteRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
 
@@ -39,9 +42,10 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
  * atividades e devolve uma linha para cada visita prevista, inclusive as ainda não agendadas
  * ({@link SituacaoNoHistorico#NAO_AGENDADA}), ordenadas pelo dia previsto. O resumo é calculado aqui, no servidor.</p>
  *
- * <p><b>Sem N+1:</b> além de carregar a participação (com o candidato), são apenas 3 consultas por requisição,
- * qualquer que seja o número de visitas: previstas do estudo, agendamentos da participação e resultados da
- * participação. A junção é em memória, por id da visita prevista e da visita agendada.</p>
+ * <p><b>Sem N+1:</b> além de carregar a participação (com o candidato), são apenas 4 consultas por requisição,
+ * qualquer que seja o número de visitas: previstas do estudo, agendamentos da participação, resultados da
+ * participação e solicitações da participação (T133, RQ-T133-03). A junção é em memória, por id da visita prevista
+ * e da visita agendada.</p>
  *
  * <p><b>Somente leitura:</b> este serviço não grava nada e funciona com o estudo em qualquer estado. A permissão por
  * perfil (pesquisador e coordenador) é do controller.</p>
@@ -59,16 +63,19 @@ public class HistoricoParticipanteService {
     private final VisitaAgendadaRepository visitasAgendadas;
     private final ResultadoAtividadeRepository resultados;
     private final RetiradaParticipacaoRepository retiradas;
+    private final SolicitacaoParticipanteRepository solicitacoes;
     private final Clock clock;
 
     public HistoricoParticipanteService(ParticipacaoRepository participacoes,
             VisitaPlanejadaRepository visitasPlanejadas, VisitaAgendadaRepository visitasAgendadas,
-            ResultadoAtividadeRepository resultados, RetiradaParticipacaoRepository retiradas, Clock clock) {
+            ResultadoAtividadeRepository resultados, RetiradaParticipacaoRepository retiradas,
+            SolicitacaoParticipanteRepository solicitacoes, Clock clock) {
         this.participacoes = participacoes;
         this.visitasPlanejadas = visitasPlanejadas;
         this.visitasAgendadas = visitasAgendadas;
         this.resultados = resultados;
         this.retiradas = retiradas;
+        this.solicitacoes = solicitacoes;
         this.clock = clock;
     }
 
@@ -82,7 +89,7 @@ public class HistoricoParticipanteService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Participação não encontrada."));
         UUID estudoId = participacao.getEstudo().getId();
 
-        // As 3 consultas do histórico (RQ-T96-01); a junção é em memória, sem consulta por visita.
+        // As 4 consultas do histórico (RQ-T96-01 + RQ-T133-03); a junção é em memória, sem consulta por visita.
         List<VisitaPlanejada> previstas = visitasPlanejadas.findByEstudoIdOrderByDiaPrevistoAscOrdemAsc(estudoId);
         Map<UUID, VisitaAgendada> agendamentoPorVisita = new HashMap<>();
         for (VisitaAgendada agendada : visitasAgendadas.listarComVisitaPlanejada(participacaoId)) {
@@ -93,14 +100,24 @@ public class HistoricoParticipanteService {
             resultadoPorAgendamento.computeIfAbsent(resultado.getVisitaAgendada().getId(), id -> new ArrayList<>())
                     .add(paraResultado(resultado));
         }
+        List<SolicitacaoParticipante> solicitacoesDaParticipacao = solicitacoes
+                .listarDaParticipacaoEmOrdemCronologica(participacaoId);
+        Map<UUID, List<SolicitacaoDoHistorico>> solicitacoesPorAgendamento = new HashMap<>();
+        for (SolicitacaoParticipante solicitacao : solicitacoesDaParticipacao) {
+            if (solicitacao.getVisitaAgendada() != null) {
+                solicitacoesPorAgendamento
+                        .computeIfAbsent(solicitacao.getVisitaAgendada().getId(), id -> new ArrayList<>())
+                        .add(paraSolicitacao(solicitacao));
+            }
+        }
 
         List<VisitaDoHistorico> visitas = previstas.stream()
                 .map(prevista -> paraVisita(prevista, participacao, agendamentoPorVisita.get(prevista.getId()),
-                        resultadoPorAgendamento))
+                        resultadoPorAgendamento, solicitacoesPorAgendamento))
                 .toList();
 
         // T104 (RQ-T104-09): só consulta a tabela de retiradas quando a participação já está retirada, mantendo o
-        // histórico de participantes ativos em no máximo 4 consultas (sem N+1).
+        // histórico de participantes ativos em no máximo 5 consultas (sem N+1).
         RetiradaDoHistorico retirada = participacao.estaRetirada()
                 ? retiradas.findByParticipacaoId(participacaoId).map(HistoricoParticipanteService::paraRetirada)
                         .orElse(null)
@@ -120,21 +137,31 @@ public class HistoricoParticipanteService {
     }
 
     private VisitaDoHistorico paraVisita(VisitaPlanejada prevista, Participacao participacao,
-            VisitaAgendada agendada, Map<UUID, List<ResultadoDoHistorico>> resultadoPorAgendamento) {
+            VisitaAgendada agendada, Map<UUID, List<ResultadoDoHistorico>> resultadoPorAgendamento,
+            Map<UUID, List<SolicitacaoDoHistorico>> solicitacoesPorAgendamento) {
         var dataSugerida = participacao.getDataInclusao().plusDays(prevista.getDiaPrevisto());
         if (agendada == null) {
             return new VisitaDoHistorico(prevista.getId(), prevista.getNome(), prevista.getOrdem(),
                     prevista.getDiaPrevisto(), prevista.getTolerancia(), dataSugerida,
-                    SituacaoNoHistorico.NAO_AGENDADA, null, null, null, null, null, List.of());
+                    SituacaoNoHistorico.NAO_AGENDADA, null, null, null, null, null, List.of(), null, List.of());
         }
         List<ResultadoDoHistorico> doAgendamento = new ArrayList<>(
                 resultadoPorAgendamento.getOrDefault(agendada.getId(), List.of()));
         doAgendamento.sort(POR_NOME_DA_ATIVIDADE);
+        List<SolicitacaoDoHistorico> pedidosDaVisita = solicitacoesPorAgendamento.getOrDefault(agendada.getId(),
+                List.of());
         return new VisitaDoHistorico(prevista.getId(), prevista.getNome(), prevista.getOrdem(),
                 prevista.getDiaPrevisto(), prevista.getTolerancia(), dataSugerida,
                 SituacaoNoHistorico.de(agendada.getSituacao()), agendada.getId(),
                 comFuso(agendada.getDataHoraAgendada()), comFuso(agendada.getDataHoraRealizada()),
-                agendada.getMotivo(), agendada.getObservacao(), List.copyOf(doAgendamento));
+                agendada.getMotivo(), agendada.getObservacao(), List.copyOf(doAgendamento),
+                comFuso(agendada.getPresencaConfirmadaEm()), List.copyOf(pedidosDaVisita));
+    }
+
+    private SolicitacaoDoHistorico paraSolicitacao(SolicitacaoParticipante solicitacao) {
+        return new SolicitacaoDoHistorico(solicitacao.getId(), solicitacao.getTipo(), solicitacao.getSituacao(),
+                solicitacao.getMotivo(), solicitacao.getResposta(), comFuso(solicitacao.getCriadoEm()),
+                comFuso(solicitacao.getRespondidoEm()));
     }
 
     private static ResultadoDoHistorico paraResultado(ResultadoAtividade resultado) {

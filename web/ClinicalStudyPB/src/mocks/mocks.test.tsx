@@ -6,6 +6,7 @@ import { criteriosApi } from '../api/criterios'
 import { candidatosApi } from '../api/candidatos'
 import { estadoEstudoApi } from '../api/estadoEstudo'
 import { participantesApi } from '../api/participantes'
+import { solicitacoesApi } from '../api/solicitacoes'
 import { visitasApi } from '../api/visitas'
 import { AbaCandidatos } from '../pages/estudos/detalhe/abas/AbaCandidatos'
 import { AbaCriterios } from '../pages/estudos/detalhe/abas/AbaCriterios'
@@ -101,6 +102,8 @@ describe('Mock Service Worker (T40)', () => {
     expect(await participantesApi.vagas(ESTUDO_RECRUTAMENTO)).toEqual({ incluidos: 1, limite: 2, restantes: 1 })
     expect((await participantesApi.listar(ESTUDO_RECRUTAMENTO)).length).toBe(1)
     expect((await estadoEstudoApi.historico(ESTUDO_RECRUTAMENTO)).length).toBe(1)
+    expect(await solicitacoesApi.pendentes(ESTUDO_RECRUTAMENTO)).toEqual({ total: 2, reagendamento: 1, retirada: 1 })
+    expect((await solicitacoesApi.listar(ESTUDO_RECRUTAMENTO, { situacao: 'PENDENTE' })).totalElementos).toBe(2)
   })
 
   it('o fluxo de recrutamento completo funciona no mock: avaliar, consentir e incluir até esgotar as vagas', async () => {
@@ -143,6 +146,22 @@ describe('Mock Service Worker (T40)', () => {
     const avancado = await estadoEstudoApi.avancar(ESTUDO_PLANEJAMENTO, 'RECRUTAMENTO')
     expect(avancado.status).toBe('RECRUTAMENTO')
     expect((await estadoEstudoApi.historico(ESTUDO_PLANEJAMENTO)).at(-1)?.estadoNovo).toBe('RECRUTAMENTO')
+  })
+
+  it('atende e valida solicitações no mock (T132)', async () => {
+    salvarToken(tokenMock('COORDENADOR'))
+    const pagina = await solicitacoesApi.listar(ESTUDO_RECRUTAMENTO, { situacao: 'PENDENTE' })
+    const reagendamento = pagina.conteudo.find((s) => s.tipo === 'REAGENDAMENTO')!
+    const retirada = pagina.conteudo.find((s) => s.tipo === 'RETIRADA')!
+
+    await expect(solicitacoesApi.recusar(retirada.id, { resposta: 'Motivo qualquer' }).catch(converterErro)).resolves.toMatchObject({
+      codigo: 'RETIRADA_NAO_PODE_SER_RECUSADA',
+      status: 409,
+    })
+
+    const atendida = await solicitacoesApi.atender(reagendamento.id, { dataHora: '2027-02-12T10:00' })
+    expect(atendida.situacao).toBe('ATENDIDA')
+    expect(await solicitacoesApi.pendentes(ESTUDO_RECRUTAMENTO)).toEqual({ total: 1, reagendamento: 0, retirada: 1 })
   })
 })
 
