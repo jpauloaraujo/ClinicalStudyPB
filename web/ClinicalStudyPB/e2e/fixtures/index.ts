@@ -10,6 +10,7 @@ import { FichaCandidatoPage } from '../pages/FichaCandidatoPage'
 import { InicioPage } from '../pages/InicioPage'
 import { LoginPage } from '../pages/LoginPage'
 import { ParticipantesPage } from '../pages/ParticipantesPage'
+import { SolicitacoesPage } from '../pages/SolicitacoesPage'
 import { UsuariosPage } from '../pages/UsuariosPage'
 import { VisitaAgendadaPage } from '../pages/VisitaAgendadaPage'
 import { VisitasPage } from '../pages/VisitasPage'
@@ -34,6 +35,7 @@ type Fixtures = {
   paginaVisitaAgendada: VisitaAgendadaPage
   paginaAgendamento: AgendamentoParticipantePage
   paginaAgenda: AgendaPage
+  paginaSolicitacoes: SolicitacoesPage
 }
 
 // `test` da aplicação: acrescenta os page objects. Novos page objects entram aqui.
@@ -79,6 +81,9 @@ export const test = base.extend<Fixtures>({
   },
   paginaVisitaAgendada: async ({ page }, usar) => {
     await usar(new VisitaAgendadaPage(page))
+  },
+  paginaSolicitacoes: async ({ page }, usar) => {
+    await usar(new SolicitacoesPage(page))
   },
 })
 

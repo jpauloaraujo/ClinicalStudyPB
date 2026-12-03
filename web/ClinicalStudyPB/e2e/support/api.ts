@@ -2,12 +2,40 @@ import fs from 'node:fs/promises'
 import { expect, request, type APIRequestContext } from '@playwright/test'
 import { urlApi, type PerfilE2E } from './env'
 import { caminhoSessao, CHAVE_TOKEN } from './sessao'
+import { sufixoUnico } from './unico'
 
 // Helpers que PREPARAM estado pela API usando a sessão de cada perfil salva no setup (T65). Servem para montar
 // o cenário de um teste (por exemplo, um estudo já em recrutamento), nunca para substituir o passo que o teste
 // quer provar pela interface.
 
 type Corpo = Record<string, unknown>
+
+let sequenciaContaParticipante = 0
+
+export type ContaParticipanteE2E = {
+  participacaoId: string
+  codigo: string
+  nome: string
+  usuarioId: string
+  email: string
+  senha: string
+}
+
+export type MinhaSolicitacaoApi = {
+  id: string
+  tipo: 'REAGENDAMENTO' | 'RETIRADA'
+  estudoId: string
+  estudoTitulo: string
+  visitaAgendadaId: string | null
+  visitaNome: string | null
+  dataHoraVisita: string | null
+  motivo: string | null
+  dataPreferida: string | null
+  situacao: 'PENDENTE' | 'ATENDIDA' | 'RECUSADA'
+  resposta: string | null
+  criadoEm: string
+  respondidoEm: string | null
+}
 
 async function lerToken(perfil: PerfilE2E): Promise<string> {
   const estado = JSON.parse(await fs.readFile(caminhoSessao(perfil), 'utf-8')) as {
@@ -36,6 +64,30 @@ export class ApiE2E {
     })
     const eu = await contexto.get('/api/auth/me')
     expect(eu.ok(), `não foi possível identificar o usuário ${perfil} (HTTP ${eu.status()})`).toBeTruthy()
+    return new ApiE2E(contexto, ((await eu.json()) as { id: string }).id)
+  }
+
+  /**
+   * Autentica uma conta de participante pela API (T135, RQ-T135-03): o participante usa o app mobile e nunca
+   * entra na web, então a suíte E2E web interage como participante somente pela API.
+   */
+  static async comoParticipante(email: string, senha: string): Promise<ApiE2E> {
+    const anonimo = await request.newContext({ baseURL: urlApi() })
+    let token: string
+    try {
+      const login = await anonimo.post('/api/auth/login', { data: { email, senha } })
+      expect(login.ok(), `login por API do participante ${email} falhou (HTTP ${login.status()})`).toBeTruthy()
+      token = ((await login.json()) as { token: string }).token
+    } finally {
+      await anonimo.dispose()
+    }
+
+    const contexto = await request.newContext({
+      baseURL: urlApi(),
+      extraHTTPHeaders: { Authorization: `Bearer ${token}` },
+    })
+    const eu = await contexto.get('/api/auth/me')
+    expect(eu.ok(), `não foi possível identificar o participante ${email} (HTTP ${eu.status()})`).toBeTruthy()
     return new ApiE2E(contexto, ((await eu.json()) as { id: string }).id)
   }
 
@@ -258,8 +310,69 @@ export class ApiE2E {
       visitaPlanejadaId: string
       nome: string
       dataSugerida: string
+      janelaInicio: string
+      janelaFim: string
       agendamento: { id: string; situacao: string } | null
     }[]
+  }
+
+  /** (Como administrador) cria uma conta fictícia de perfil PARTICIPANTE. */
+  async criarUsuarioParticipante(nome: string, email: string, senha: string): Promise<string> {
+    const resposta = await this.chamar('post', '/api/usuarios', {
+      nome,
+      email,
+      senha,
+      perfil: 'PARTICIPANTE',
+    })
+    return ((await resposta.json()) as { id: string }).id
+  }
+
+  /** (Como coordenador) vincula uma conta de perfil PARTICIPANTE à participação do estudo (RF17). */
+  async vincularConta(participacaoId: string, usuarioId: string) {
+    await this.chamar('put', `/api/participacoes/${participacaoId}/conta`, { usuarioId })
+  }
+
+  /**
+   * (Como coordenador) inclui um participante no estudo e vincula a ele uma nova conta fictícia de perfil
+   * PARTICIPANTE criada pelo administrador (RQ-T135-03).
+   */
+  async participanteComConta(
+    estudoId: string,
+    nomeFicticio: string,
+    adminExterno?: ApiE2E,
+  ): Promise<ContaParticipanteE2E> {
+    const admin = adminExterno ?? (await ApiE2E.como('ADMINISTRADOR'))
+    try {
+      sequenciaContaParticipante += 1
+      const email = `e2e.participante.${sufixoUnico()}.${sequenciaContaParticipante}@clinicalstudy.test`
+      const senha = `senha-e2e-${sufixoUnico()}`
+      const usuarioId = await admin.criarUsuarioParticipante(nomeFicticio, email, senha)
+      const { participacaoId, codigo } = await this.participanteIncluido(estudoId, nomeFicticio)
+      await this.vincularConta(participacaoId, usuarioId)
+      return { participacaoId, codigo, nome: nomeFicticio, usuarioId, email, senha }
+    } finally {
+      if (!adminExterno) {
+        await admin.encerrar()
+      }
+    }
+  }
+
+  /** (Como participante) solicita o reagendamento de uma visita agendada (RF19). */
+  async pedirReagendamento(
+    visitaAgendadaId: string,
+    dados: { motivo: string; dataPreferida?: string },
+  ): Promise<MinhaSolicitacaoApi> {
+    const corpo: Corpo = dados.dataPreferida
+      ? { motivo: dados.motivo, dataPreferida: dados.dataPreferida }
+      : { motivo: dados.motivo }
+    const resposta = await this.chamar('post', `/api/me/visitas/${visitaAgendadaId}/pedidos-reagendamento`, corpo)
+    return (await resposta.json()) as MinhaSolicitacaoApi
+  }
+
+  /** (Como participante) consulta os próprios pedidos com a situação e a resposta do coordenador (RF19). */
+  async meusPedidos(): Promise<MinhaSolicitacaoApi[]> {
+    const resposta = await this.chamar('get', '/api/me/pedidos')
+    return (await resposta.json()) as MinhaSolicitacaoApi[]
   }
 
   /** (Como coordenador) registra a retirada do participante (RF16). */
