@@ -295,4 +295,61 @@ describe('AbaSolicitacoes (T132)', () => {
 
     expect(await screen.findByText('Nenhuma solicitação pendente neste estudo.')).toBeInTheDocument()
   })
+
+  it('T134: filtra por tipo, mostra estado vazio filtrado e desabilita Limpar filtros no padrão', async () => {
+    renderizar()
+    await screen.findByRole('row', { name: /CAND-002/ })
+
+    expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeDisabled()
+
+    listar.mockResolvedValueOnce(pagina([]))
+    await userEvent.selectOptions(screen.getByLabelText('Tipo'), 'RETIRADA')
+
+    expect(listar).toHaveBeenLastCalledWith(estudoExecucao.id, {
+      tipo: 'RETIRADA',
+      situacao: 'PENDENTE',
+      pagina: 0,
+      tamanho: 20,
+    })
+    expect(await screen.findByText('Nenhuma solicitação encontrada para os filtros selecionados.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeEnabled()
+  })
+
+  it('T134: exibe resposta e metadados em solicitações respondidas sem botões de ação mesmo para coordenador', async () => {
+    listar.mockResolvedValue(
+      pagina([
+        solicitacaoReagendamento({
+          situacao: 'RECUSADA',
+          resposta: 'Sem agenda no período solicitado.',
+          respondidoPor: 'Coordenador Demo',
+          respondidoEm: '2026-12-02T11:30:00-03:00',
+        }),
+      ]),
+    )
+    renderizar('COORDENADOR', '/solicitacoes?situacao=RECUSADA')
+
+    const linha = await screen.findByRole('row', { name: /CAND-002/ })
+    expect(within(linha).getByText('Recusada')).toBeInTheDocument()
+    expect(within(linha).getByText('Sem agenda no período solicitado.')).toBeInTheDocument()
+    expect(within(linha).getByText('Coordenador Demo · 02/12/2026 11:30')).toBeInTheDocument()
+    expect(within(linha).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('T134: SOLICITACAO_JA_RESPONDIDA na recusa exibe alerta e recarrega lista e contagem', async () => {
+    recusar.mockRejectedValueOnce(erroHttp(409, 'Já respondida', 'SOLICITACAO_JA_RESPONDIDA'))
+    const { atualizarPendentes } = renderizar()
+
+    const linha = await screen.findByRole('row', { name: /CAND-002/ })
+    await userEvent.click(within(linha).getByRole('button', { name: 'Recusar' }))
+    await userEvent.type(screen.getByLabelText('Resposta ao participante'), 'Sem disponibilidade')
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    const chamadasAntes = listar.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta solicitação já foi respondida')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(listar.mock.calls.length).toBeGreaterThan(chamadasAntes)
+    expect(atualizarPendentes).toHaveBeenCalled()
+  })
 })
