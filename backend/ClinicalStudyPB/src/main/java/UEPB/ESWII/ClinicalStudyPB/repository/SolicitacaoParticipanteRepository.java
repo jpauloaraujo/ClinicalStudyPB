@@ -68,6 +68,13 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
     List<SolicitacaoParticipante> findByParticipacaoIdAndSituacao(UUID participacaoId, SituacaoSolicitacao situacao);
 
     /**
+     * O pedido mais recente de um tipo e situação da participação. Para o pedido de retirada pendente (T137) devolve
+     * no máximo um, pela regra do serviço; o {@code First} evita um erro 500 na leitura se o banco tiver uma duplicata.
+     */
+    Optional<SolicitacaoParticipante> findFirstByParticipacaoIdAndTipoAndSituacaoOrderByCriadoEmDesc(
+            UUID participacaoId, TipoSolicitacao tipo, SituacaoSolicitacao situacao);
+
+    /**
      * Solicitações das participações informadas, da mais recente para a mais antiga, com participação, estudo, visita
      * e visita prevista na mesma consulta. A visita é {@code left join}: o pedido de retirada não tem visita e sumiria
      * com uma junção interna. {@code participacoes} não pode ser vazio (quem chama devolve a lista vazia antes).

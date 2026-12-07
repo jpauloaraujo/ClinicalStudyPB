@@ -46,6 +46,9 @@ describe('modo de mocks (respostas no formato do contrato)', () => {
 
     expect(detalhe.retirada).toEqual({ dataRetirada: expect.any(String) });
     expect(detalhe.retirada).not.toHaveProperty('motivo');
+    // T137 (RF20): o detalhe diz se o botão pode aparecer e o pedido pendente (nulo no estudo de demonstração)
+    expect(detalhe.podeSolicitarRetirada).toEqual(expect.any(Boolean));
+    expect(detalhe.pedidoRetiradaPendente ?? null).toBeNull();
   });
 
   it('responde 404 para estudo que não é do participante', async () => {

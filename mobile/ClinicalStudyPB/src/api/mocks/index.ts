@@ -58,7 +58,10 @@ export async function responderMock<T>(
       if (conta.semEstudos) {
         return [] as T;
       }
-      return estudosMock.map(({ objetivo, dataInicio, dataFim, responsavelNome, retirada, ...resumo }) => resumo) as T;
+      return estudosMock.map(
+        ({ objetivo, dataInicio, dataFim, responsavelNome, retirada, pedidoRetiradaPendente, podeSolicitarRetirada, ...resumo }) =>
+          resumo,
+      ) as T;
     }
     const detalhe = rota.match(/^\/api\/me\/estudos\/([^/]+)$/);
     if (metodo === 'GET' && detalhe) {

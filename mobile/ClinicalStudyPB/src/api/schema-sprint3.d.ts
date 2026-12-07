@@ -958,6 +958,19 @@ export interface components {
             /** Format: date */
             dataRetirada: string;
         };
+        /**
+         * @description Pedido de retirada pendente da participação (RF20): só o identificador e quando foi feito. O motivo não é
+         *     repetido aqui: o app o conhece do pedido (`GET /api/me/pedidos`, contrato da Sprint 4).
+         */
+        PedidoRetiradaPendenteDoMeuEstudo: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-08T09:30:00-03:00
+             */
+            criadoEm: string;
+        };
         /** @description Detalhe de um estudo do participante logado (os campos de `MeuEstudoResponse` mais os abaixo). */
         MeuEstudoDetalheResponse: {
             /** Format: uuid */
@@ -980,6 +993,14 @@ export interface components {
             /** @description Nome do responsável pelo estudo. */
             responsavelNome: string;
             retirada?: components["schemas"]["RetiradaDoMeuEstudo"] | null;
+            /** @description Pedido de retirada pendente da participação; nulo se não houver (T137, RF20). */
+            pedidoRetiradaPendente?: components["schemas"]["PedidoRetiradaPendenteDoMeuEstudo"] | null;
+            /**
+             * @description O app pode mostrar o botão **Solicitar retirada**: estudo não encerrado, participação ativa e sem pedido de
+             *     retirada pendente. É a mesma regra que o servidor aplica ao pedido (`POST /api/me/estudos/{estudoId}/pedido-retirada`),
+             *     então o botão e o 409 não divergem.
+             */
+            podeSolicitarRetirada: boolean;
         };
         /**
          * @description Visita do participante logado, para o app (RF18). Traz só os **nomes** das atividades previstas e **nenhum

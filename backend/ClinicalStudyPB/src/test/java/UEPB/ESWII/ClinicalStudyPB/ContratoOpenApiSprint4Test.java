@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.AtendimentoRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.ContagemPendentesResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PaginaResponse;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.RecusaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.SolicitacaoResponse;
 import UEPB.ESWII.ClinicalStudyPB.support.ContratoOpenApi;
@@ -113,7 +114,7 @@ class ContratoOpenApiSprint4Test {
                     "PedidoRetiradaRequest", Set.of("400", "401", "403", "404", "409"),
                     List.of("ESTUDO_ENCERRADO", "PARTICIPANTE_JA_RETIRADO", "PEDIDO_RETIRADA_PENDENTE",
                             "CIENCIA_OBRIGATORIA"),
-                    "T137"),
+                    null),
             new Operacao("POST /api/solicitacoes/{solicitacaoId}/retirada", "201", "RetiradaResponse",
                     "EfetivacaoRetiradaRequest", Set.of("400", "401", "403", "404", "409"),
                     List.of("TIPO_DE_SOLICITACAO_INCOMPATIVEL", "SOLICITACAO_JA_RESPONDIDA",
@@ -356,14 +357,13 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T136 RQ-08: o contrato soma 9 operações e as duas da retirada ficam pendentes até as T137 e T138")
-    void contratoSoma9OperacoesEAsDaRetiradaFicamPendentes() {
+    @DisplayName("T136/T137 RQ-08: o contrato soma 9 operações e só a efetivação da retirada segue pendente (T138)")
+    void contratoSoma9OperacoesEFaltaSoAEfetivacao() {
         assertThat(CATALOGO).hasSize(9);
         assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
-                .containsExactlyInAnyOrder("POST /api/me/estudos/{estudoId}/pedido-retirada",
-                        "POST /api/solicitacoes/{solicitacaoId}/retirada");
+                .containsExactly("POST /api/solicitacoes/{solicitacaoId}/retirada");
         assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::pendenteAte)
-                .containsExactlyInAnyOrder("T137", "T138");
+                .containsExactly("T138");
     }
 
     @Test
@@ -371,6 +371,9 @@ class ContratoOpenApiSprint4Test {
     void pedidoDeRetirada() {
         Map<String, Map<String, Object>> campos = CONTRATO.campos("PedidoRetiradaRequest");
 
+        // T137: o schema bate com o record que a API recebe (nomes e ordem)
+        assertThat(campos.keySet()).containsExactlyElementsOf(
+                Arrays.stream(PedidoRetiradaRequest.class.getRecordComponents()).map(RecordComponent::getName).toList());
         assertThat(campos.keySet()).containsExactly("cienteDosEfeitos", "motivo");
         assertThat(CONTRATO.obrigatorios("PedidoRetiradaRequest")).containsExactly("cienteDosEfeitos");
         assertThat(campos.get("cienteDosEfeitos")).containsEntry("type", "boolean");
@@ -404,6 +407,12 @@ class ContratoOpenApiSprint4Test {
                 .contains("participante retirado").contains("retirada do estudo");
         assertThat((String) CONTRATO.operacao("POST /api/me/estudos/{estudoId}/pedido-retirada").get("description"))
                 .contains("não muda a participação nem as visitas").contains("opcional");
+    }
+
+    @Test
+    @DisplayName("T137 RQ-06: o pedido de retirada está publicado na API, com o Swagger igual ao contrato")
+    void pedidoDeRetiradaPublicadoNaApi() throws Exception {
+        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).contains("POST /api/me/estudos/{estudoId}/pedido-retirada");
     }
 
     @Test

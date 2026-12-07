@@ -66,6 +66,9 @@ export type MeuEstudoDetalheMock = MeuEstudoMock & {
   dataFim: string;
   responsavelNome: string;
   retirada: { dataRetirada: string } | null;
+  // T137 (RF20): pedido de retirada pendente (só id e data) e se o botão Solicitar retirada pode aparecer
+  pedidoRetiradaPendente: { id: string; criadoEm: string } | null;
+  podeSolicitarRetirada: boolean;
 };
 
 export type MinhaVisitaMock = {
@@ -104,6 +107,8 @@ export const estudosMock: MeuEstudoDetalheMock[] = [
     dataFim: '2027-05-01',
     responsavelNome: 'Coordenador de Demonstração',
     retirada: null,
+    pedidoRetiradaPendente: null,
+    podeSolicitarRetirada: true,
   },
   {
     participacaoId: 'd6300000-0000-4000-8000-000000002412',
@@ -118,6 +123,8 @@ export const estudosMock: MeuEstudoDetalheMock[] = [
     dataFim: '2027-03-01',
     responsavelNome: 'Coordenador de Demonstração',
     retirada: { dataRetirada: '2026-11-10' },
+    pedidoRetiradaPendente: null,
+    podeSolicitarRetirada: false,
   },
 ];
 
