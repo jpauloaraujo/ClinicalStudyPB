@@ -117,7 +117,12 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
     /**
      * Visitas futuras de uma participação em uma situação específica (usada na retirada de participante, T102,
      * para cancelar em cascata apenas as visitas {@code AGENDADA} com {@code dataHoraAgendada > agora}).
+     *
+     * <p>Bloqueia as linhas (T141, RQ-T141-05): sem isso, um desfecho que confirma no meio da retirada faz o
+     * {@code UPDATE} da retirada falhar por versão (500). Com o bloqueio, a retirada espera o desfecho e relê a visita já
+     * cancelada, que então nem entra na lista. Ordem de bloqueio: participação, visita, solicitação.</p>
      */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select va from VisitaAgendada va
             where va.participacao.id = :participacaoId

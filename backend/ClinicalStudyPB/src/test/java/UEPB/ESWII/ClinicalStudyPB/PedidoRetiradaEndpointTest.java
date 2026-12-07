@@ -240,6 +240,16 @@ class PedidoRetiradaEndpointTest {
     }
 
     @Test
+    @DisplayName("T141 RQ-01: com o pedido pendente, o pedido de reagendamento (RF19) também dá 409 RETIRADA_PENDENTE e nada é criado")
+    void reagendamentoBloqueadoComRetiradaPendente() throws Exception {
+        pedir(CIENTE).andExpect(status().isCreated());
+
+        FormatoDeErro.conferir(enviar(mvc, "POST", "/api/me/visitas/" + visita + "/pedidos-reagendamento", token,
+                "{\"motivo\":\"Compromisso de trabalho\"}"), 409, "RETIRADA_PENDENTE");
+        assertThat(cenario.contarSolicitacoesDaVisita(visita)).isZero();
+    }
+
+    @Test
     @DisplayName("T137 RQ-05: estudo encerrado dá 409 ESTUDO_ENCERRADO e participação retirada dá 409 PARTICIPANTE_JA_RETIRADO")
     void conflitosDeEstudoEDeParticipacao() throws Exception {
         cenario.mudarStatusDoEstudo(estudo, "ENCERRADO");
