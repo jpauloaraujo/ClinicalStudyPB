@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ErroApi, mensagemDoErro } from '@/api/cliente';
@@ -16,6 +16,8 @@ import {
   tomSituacaoParticipacao,
   tomStatusEstudo,
 } from '@/utils/estudos';
+import { consumirAviso } from '@/utils/avisos';
+import { textoRetiradaSolicitada } from '@/utils/solicitacoes';
 
 export const TEXTO_ESTUDO_NAO_ENCONTRADO = 'Estudo não encontrado.';
 
@@ -31,17 +33,20 @@ export default function DetalheEstudoScreen() {
   const { estudoId } = useLocalSearchParams<{ estudoId: string }>();
   const router = useRouter();
   const [situacao, setSituacao] = useState<Situacao>({ tipo: 'carregando' });
+  const [aviso, setAviso] = useState<string | null>(null);
   const ativo = useRef(true);
+  const primeiroFoco = useRef(true);
 
-  // Só atualiza o estado em callbacks assíncronos e só com a tela montada
-  const buscar = useCallback(() => {
+  // Só atualiza o estado em callbacks assíncronos e só com a tela montada. Ao recarregar por foco (`silencioso`) a
+  // tela fica como está se a consulta falhar: o participante não perde o que já estava vendo.
+  const buscar = useCallback((silencioso = false) => {
     estudosApi
       .buscar(String(estudoId))
       .then((estudo) => {
         if (ativo.current) setSituacao({ tipo: 'pronto', estudo });
       })
       .catch((falha) => {
-        if (!ativo.current) return;
+        if (!ativo.current || silencioso) return;
         if (falha instanceof ErroApi && falha.status === 404) {
           setSituacao({ tipo: 'nao-encontrado' });
         } else {
@@ -58,9 +63,27 @@ export default function DetalheEstudoScreen() {
     };
   }, [buscar]);
 
+  // RQ-T139-09: ao voltar da tela de retirada, mostra o aviso deixado por ela e recarrega o detalhe (a primeira vez não conta)
+  useFocusEffect(
+    useCallback(() => {
+      if (primeiroFoco.current) {
+        primeiroFoco.current = false;
+        return;
+      }
+      const recebido = consumirAviso();
+      if (recebido) setAviso(recebido);
+      buscar(true);
+    }, [buscar]),
+  );
+
   function tentarDeNovo() {
     setSituacao({ tipo: 'carregando' });
     buscar();
+  }
+
+  function solicitarRetirada(id: string, titulo: string) {
+    setAviso(null);
+    router.push({ pathname: '/estudos/retirada', params: { estudoId: id, titulo } });
   }
 
   function voltar() {
@@ -110,6 +133,22 @@ export default function DetalheEstudoScreen() {
         />
       </View>
 
+      {aviso ? (
+        <Text style={local.aviso} accessibilityRole="alert" testID="aviso-estudo">
+          {aviso}
+        </Text>
+      ) : null}
+
+      {estudo.pedidoRetiradaPendente && !retirado ? (
+        <Cartao>
+          <Text style={estilos.etiqueta}>Retirada solicitada</Text>
+          <Text style={estilos.texto} testID="texto-retirada-solicitada">
+            {textoRetiradaSolicitada(estudo.pedidoRetiradaPendente)}
+          </Text>
+          <Text style={estilos.textoSuave}>O coordenador do estudo vai analisar o pedido e efetivar a retirada.</Text>
+        </Cartao>
+      ) : null}
+
       {retirado && estudo.retirada ? (
         <Cartao>
           <Text style={estilos.etiqueta}>Retirado</Text>
@@ -132,6 +171,15 @@ export default function DetalheEstudoScreen() {
         rotulo="Ver visitas deste estudo"
         onPress={() => router.push({ pathname: '/visitas', params: { estudoId: estudo.estudoId } })}
       />
+
+      {estudo.podeSolicitarRetirada ? (
+        <Botao
+          rotulo="Solicitar retirada"
+          testID="botao-solicitar-retirada"
+          variante="secundario"
+          onPress={() => solicitarRetirada(estudo.estudoId, estudo.titulo)}
+        />
+      ) : null}
     </Tela>
   );
 }
@@ -139,4 +187,13 @@ export default function DetalheEstudoScreen() {
 const local = StyleSheet.create({
   selos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco[2] },
   rotulo: { fontSize: 13, fontWeight: '600', color: cores.textoSuave, marginTop: espaco[2] },
+  aviso: {
+    color: cores.sucesso,
+    backgroundColor: cores.sucessoFundo,
+    borderColor: cores.sucesso,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: espaco[3],
+    fontSize: 15,
+  },
 });

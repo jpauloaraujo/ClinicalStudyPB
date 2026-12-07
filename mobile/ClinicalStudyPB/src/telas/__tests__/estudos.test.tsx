@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ErroApi } from '@/api/erro';
+import { simularFoco } from '@/test/expo-router';
+import { consumirAviso, publicarAviso } from '@/utils/avisos';
+import { MSG_RETIRADA_ENVIADA } from '@/utils/solicitacoes';
 import { estudosApi, type MeuEstudo, type MeuEstudoDetalhe } from '@/api/estudos';
 import DetalheEstudoScreen, { TEXTO_ESTUDO_NAO_ENCONTRADO } from '@/app/estudos/[estudoId]';
 import EstudosScreen, { descricaoDoEstudo, TEXTO_SEM_ESTUDOS } from '@/app/(tabs)/estudos';
@@ -13,6 +16,7 @@ let mockEstudoId = 'e-1';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace, canGoBack: () => mockPodeVoltar }),
   useLocalSearchParams: () => ({ estudoId: mockEstudoId }),
+  useFocusEffect: (efeito: () => void) => jest.requireActual('@/test/expo-router').useFocusEffect(efeito),
 }));
 
 // O primeiro render carrega react-native e o roteador; com as suítes em paralelo passa dos 5 s padrão (F-T110-03)
@@ -289,5 +293,104 @@ describe('Detalhe do estudo (T112, RQ-T112-05 a 07)', () => {
 
     expect(mockBack).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/estudos');
+  });
+});
+
+describe('Detalhe do estudo: retirada voluntária (T139, RQ-01, 06, 08 e 09)', () => {
+  const pendente: MeuEstudoDetalhe = {
+    ...detalheAtivo,
+    pedidoRetiradaPendente: { id: 's-1', criadoEm: '2026-12-08T12:00:00-03:00' },
+    podeSolicitarRetirada: false,
+  };
+
+  beforeEach(() => {
+    consumirAviso();
+  });
+
+  it('RQ-01: com podeSolicitarRetirada mostra o botão, que abre a tela de retirada com o estudo', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue(detalheAtivo);
+
+    await render(<DetalheEstudoScreen />);
+    await fireEvent.press(await screen.findByTestId('botao-solicitar-retirada'));
+
+    expect(screen.getByText('Solicitar retirada')).toBeTruthy();
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/estudos/retirada',
+      params: { estudoId: 'e-1', titulo: 'Estudo de pressão arterial' },
+    });
+    expect(screen.queryByTestId('texto-retirada-solicitada')).toBeNull();
+  });
+
+  it('RQ-01: sem podeSolicitarRetirada o botão não existe (o app não repete a regra)', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue({ ...detalheAtivo, podeSolicitarRetirada: false });
+
+    await render(<DetalheEstudoScreen />);
+    await screen.findByText('Estudo de pressão arterial');
+
+    expect(screen.queryByTestId('botao-solicitar-retirada')).toBeNull();
+  });
+
+  it('RQ-06: com pedido pendente mostra "Retirada solicitada em dd/mm/aaaa" e não há mais o botão', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue(pendente);
+
+    await render(<DetalheEstudoScreen />);
+
+    expect(await screen.findByTestId('texto-retirada-solicitada')).toHaveTextContent('Retirada solicitada em 08/12/2026');
+    expect(screen.queryByTestId('botao-solicitar-retirada')).toBeNull();
+    expect(screen.queryByText(/Retirado em/)).toBeNull();
+  });
+
+  it('RQ-08: depois da efetivação mostra a marca Retirado e a data, sem pedido pendente nem botão', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue({
+      ...detalheAtivo,
+      situacaoParticipacao: 'RETIRADO',
+      retirada: { dataRetirada: '2026-12-10' },
+      pedidoRetiradaPendente: null,
+      podeSolicitarRetirada: false,
+    });
+
+    await render(<DetalheEstudoScreen />);
+
+    expect(await screen.findByText('Retirado em 10/12/2026')).toBeTruthy();
+    expect(screen.queryByTestId('texto-retirada-solicitada')).toBeNull();
+    expect(screen.queryByTestId('botao-solicitar-retirada')).toBeNull();
+  });
+
+  it('RQ-09: ao ganhar foco de novo recarrega o detalhe e mostra o aviso deixado pela tela de retirada', async () => {
+    const buscar = jest.spyOn(estudosApi, 'buscar').mockResolvedValueOnce(detalheAtivo).mockResolvedValue(pendente);
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('botao-solicitar-retirada');
+    expect(buscar).toHaveBeenCalledTimes(1);
+
+    publicarAviso(MSG_RETIRADA_ENVIADA);
+    await act(async () => simularFoco());
+
+    expect(await screen.findByTestId('texto-retirada-solicitada')).toBeTruthy();
+    expect(buscar).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('aviso-estudo')).toHaveTextContent(MSG_RETIRADA_ENVIADA);
+    expect(screen.queryByTestId('botao-solicitar-retirada')).toBeNull();
+  });
+
+  it('RQ-09: se a recarga por foco falhar, a tela segue mostrando o que já tinha', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValueOnce(detalheAtivo).mockRejectedValue(new ErroApi('x', { status: 500 }));
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('botao-solicitar-retirada');
+
+    await act(async () => simularFoco());
+
+    expect(screen.getByTestId('botao-solicitar-retirada')).toBeTruthy();
+    expect(screen.queryByText('Tentar de novo')).toBeNull();
+  });
+
+  it('nunca mostra o motivo registrado (o servidor não o envia e a tela só usa a data do pedido)', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue({
+      ...pendente,
+      pedidoRetiradaPendente: { id: 's-1', criadoEm: '2026-12-08T12:00:00-03:00', motivo: 'Segredo' } as never,
+    });
+
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('texto-retirada-solicitada');
+
+    expect(screen.queryByText(/Segredo/)).toBeNull();
   });
 });

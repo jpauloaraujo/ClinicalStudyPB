@@ -4,6 +4,8 @@ import type { MinhaVisita } from '@/api/visitas';
 import { consumirAviso, publicarAviso } from '@/utils/avisos';
 import { MSG_FALHA_GENERICA } from '@/utils/erros';
 import {
+  EFEITOS_DA_RETIRADA,
+  textoRetiradaSolicitada,
   MENSAGEM_POR_CODIGO,
   MSG_DATA_NO_PASSADO,
   MSG_MOTIVO_OBRIGATORIO,
@@ -47,9 +49,13 @@ describe('mensagens por código de regra (T126, RQ-08)', () => {
     expect(texto.length).toBeGreaterThan(10);
   });
 
-  it('o mapa cobre os 7 códigos de 409 da confirmação e do pedido', () => {
+  it('o mapa cobre os 7 códigos do RF19 e os 4 do pedido de retirada (RF20, T139)', () => {
     expect(Object.keys(MENSAGEM_POR_CODIGO).sort()).toEqual(
       [
+        'CIENCIA_OBRIGATORIA',
+        'ESTUDO_ENCERRADO',
+        'PARTICIPANTE_JA_RETIRADO',
+        'PEDIDO_RETIRADA_PENDENTE',
         'ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO',
         'PARTICIPANTE_RETIRADO',
         'PEDIDO_REAGENDAMENTO_PENDENTE',
@@ -191,5 +197,30 @@ describe('aviso entre telas (T126)', () => {
     publicarAviso('Pedido enviado.');
     expect(consumirAviso()).toBe('Pedido enviado.');
     expect(consumirAviso()).toBeNull();
+  });
+});
+
+describe('retirada voluntária no app (T139)', () => {
+  it('textoRetiradaSolicitada mostra só a data do pedido, no formato dd/mm/aaaa', () => {
+    expect(textoRetiradaSolicitada({ criadoEm: '2026-12-08T12:00:00-03:00' })).toBe('Retirada solicitada em 08/12/2026');
+  });
+
+  it('data inválida não quebra a tela', () => {
+    expect(textoRetiradaSolicitada({ criadoEm: 'ontem' })).toBe('Retirada solicitada em —');
+  });
+
+  it('os efeitos citam visitas canceladas, participação encerrada, histórico mantido e efetivação pelo coordenador', () => {
+    const texto = EFEITOS_DA_RETIRADA.join(' ');
+    expect(EFEITOS_DA_RETIRADA).toHaveLength(4);
+    expect(texto).toMatch(/visitas futuras.*canceladas/);
+    expect(texto).toMatch(/participação.*encerrada/);
+    expect(texto).toMatch(/histórico/);
+    expect(texto).toMatch(/coordenador.*efetivar/);
+  });
+
+  it('as mensagens de retirada não pressionam o participante nem repetem o texto do servidor', () => {
+    for (const codigo of ['ESTUDO_ENCERRADO', 'PARTICIPANTE_JA_RETIRADO', 'PEDIDO_RETIRADA_PENDENTE', 'CIENCIA_OBRIGATORIA']) {
+      expect(mensagemDaSolicitacao(conflito(codigo))).toBe(MENSAGEM_POR_CODIGO[codigo]);
+    }
   });
 });
