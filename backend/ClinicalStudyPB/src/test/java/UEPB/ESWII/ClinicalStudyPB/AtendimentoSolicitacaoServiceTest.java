@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -28,6 +29,7 @@ import org.mockito.InOrder;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SolicitanteRetirada;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.StatusEstudo;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoDesfecho;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
@@ -48,6 +50,9 @@ import UEPB.ESWII.ClinicalStudyPB.service.DesfechoVisitaService;
 import UEPB.ESWII.ClinicalStudyPB.service.DesfechoVisitaService.ComandoDesfecho;
 import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
+import UEPB.ESWII.ClinicalStudyPB.service.RetiradaService;
+import UEPB.ESWII.ClinicalStudyPB.service.RetiradaService.ComandoRetirada;
+import UEPB.ESWII.ClinicalStudyPB.service.RetiradaService.ResultadoRetirada;
 import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
 import UEPB.ESWII.ClinicalStudyPB.service.ValidacaoRegraException;
 
@@ -65,6 +70,7 @@ class AtendimentoSolicitacaoServiceTest {
     private ParticipacaoRepository participacoes;
     private VisitaAgendadaRepository visitas;
     private AgendamentoService agendamentoService;
+    private RetiradaService retiradaService;
     private UsuarioAutenticado usuarios;
     private AtendimentoSolicitacaoService service;
     private FechamentoDeSolicitacoes fechamento;
@@ -86,8 +92,9 @@ class AtendimentoSolicitacaoServiceTest {
         usuarios = mock(UsuarioAutenticado.class);
         Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
 
+        retiradaService = mock(RetiradaService.class);
         service = new AtendimentoSolicitacaoService(solicitacoes, participacoes, visitas, agendamentoService,
-                usuarios, relogio);
+                retiradaService, usuarios, relogio);
         fechamento = new FechamentoDeSolicitacoes(solicitacoes);
 
         participacaoId = UUID.randomUUID();
@@ -490,5 +497,88 @@ class AtendimentoSolicitacaoServiceTest {
         s.setMotivo("Motivo de teste");
         s.setCriadoEm(AGORA.minusDays(1));
         return s;
+    }
+
+    // ---- T138 (RF20, regra 5): efetivação da retirada ----
+
+    private void pedidoDeRetirada() {
+        pedido.setTipo(TipoSolicitacao.RETIRADA);
+        pedido.setVisitaAgendada(null);
+        when(solicitacoes.identificadores(solicitacaoId))
+                .thenReturn(Optional.of(ids(participacaoId, null, TipoSolicitacao.RETIRADA)));
+    }
+
+    @Test
+    @DisplayName("T138 RQ-01/02: efetiva chamando o RF16 com solicitante PARTICIPANTE e devolve o resultado, bloqueando participação e depois o pedido")
+    void efetivaComSolicitanteParticipante() {
+        pedidoDeRetirada();
+        LocalDate data = LocalDate.of(2026, 11, 26);
+        ResultadoRetirada esperado = new ResultadoRetirada(null, 2);
+        ComandoRetirada comando = new ComandoRetirada("Mudança de cidade", SolicitanteRetirada.PARTICIPANTE, data);
+        when(retiradaService.registrar(participacaoId, comando, coordenador.getId())).thenReturn(esperado);
+
+        ResultadoRetirada resultado = service.efetivarRetirada(solicitacaoId, "Mudança de cidade", data,
+                coordenador.getId());
+
+        assertThat(resultado).isSameAs(esperado);
+        InOrder ordem = inOrder(participacoes, solicitacoes, retiradaService);
+        ordem.verify(participacoes).buscarComBloqueio(participacaoId);
+        ordem.verify(solicitacoes).buscarComBloqueio(solicitacaoId);
+        ordem.verify(retiradaService).registrar(participacaoId, comando, coordenador.getId());
+        verifyNoInteractions(visitas, agendamentoService);
+    }
+
+    @Test
+    @DisplayName("T138 RQ-01: pedido de reagendamento não se efetiva (TIPO_DE_SOLICITACAO_INCOMPATIVEL) e nada é bloqueado")
+    void reagendamentoNaoSeEfetiva() {
+        assertThatThrownBy(() -> service.efetivarRetirada(solicitacaoId, "Mudança de cidade",
+                LocalDate.of(2026, 11, 26), coordenador.getId()))
+                .isInstanceOfSatisfying(ConflitoRegraException.class,
+                        erro -> assertThat(erro.getCodigo()).isEqualTo(RegraSolicitacao.TIPO_DE_SOLICITACAO_INCOMPATIVEL));
+
+        verifyNoInteractions(retiradaService);
+        verify(participacoes, never()).buscarComBloqueio(any());
+        verify(solicitacoes, never()).buscarComBloqueio(any());
+    }
+
+    @Test
+    @DisplayName("T138 RQ-01: solicitação inexistente é 404 e não chama o RF16")
+    void inexistente() {
+        when(solicitacoes.identificadores(solicitacaoId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.efetivarRetirada(solicitacaoId, "Mudança de cidade",
+                LocalDate.of(2026, 11, 26), coordenador.getId()))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        verifyNoInteractions(retiradaService);
+    }
+
+    @Test
+    @DisplayName("T138 RQ-01: pedido já respondido é SOLICITACAO_JA_RESPONDIDA e não chama o RF16")
+    void jaRespondido() {
+        pedidoDeRetirada();
+        pedido.atender(coordenador, AGORA.minusHours(1));
+
+        assertThatThrownBy(() -> service.efetivarRetirada(solicitacaoId, "Mudança de cidade",
+                LocalDate.of(2026, 11, 26), coordenador.getId()))
+                .isInstanceOfSatisfying(ConflitoRegraException.class,
+                        erro -> assertThat(erro.getCodigo()).isEqualTo(RegraSolicitacao.SOLICITACAO_JA_RESPONDIDA));
+
+        verifyNoInteractions(retiradaService);
+    }
+
+    @Test
+    @DisplayName("T138 RQ-03/09: a falha do RF16 (motivo, data, estudo encerrado) propaga sem tocar o pedido")
+    void falhaDoRf16Propaga() {
+        pedidoDeRetirada();
+        LocalDate data = LocalDate.of(2026, 11, 26);
+        when(retiradaService.registrar(any(), any(), any()))
+                .thenThrow(new ValidacaoRegraException(RetiradaService.MOTIVO_OBRIGATORIO, "Informe o motivo"));
+
+        assertThatThrownBy(() -> service.efetivarRetirada(solicitacaoId, "abc", data, coordenador.getId()))
+                .isInstanceOf(ValidacaoRegraException.class);
+
+        assertThat(pedido.getSituacao()).isEqualTo(SituacaoSolicitacao.PENDENTE);
+        verify(solicitacoes, never()).saveAndFlush(any());
     }
 }

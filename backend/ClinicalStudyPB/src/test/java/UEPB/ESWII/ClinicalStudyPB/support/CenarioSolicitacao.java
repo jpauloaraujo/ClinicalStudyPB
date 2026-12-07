@@ -184,6 +184,7 @@ public final class CenarioSolicitacao {
         for (UUID participacao : participacoes) {
             String p = participacao.toString();
             jdbc.update("DELETE FROM solicitacoes_participante WHERE participacao_id = CAST(? AS UUID)", p);
+            jdbc.update("DELETE FROM retiradas_participacao WHERE participacao_id = CAST(? AS UUID)", p);
             jdbc.update("DELETE FROM visitas_agendadas WHERE participacao_id = CAST(? AS UUID)", p);
             jdbc.update("DELETE FROM participacoes WHERE id = CAST(? AS UUID)", p);
         }
