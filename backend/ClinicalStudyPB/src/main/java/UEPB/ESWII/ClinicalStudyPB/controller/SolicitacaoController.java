@@ -1,8 +1,11 @@
 package UEPB.ESWII.ClinicalStudyPB.controller;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,11 +21,14 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.ContagemPendentesResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.ErroResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PaginaResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.RecusaRequest;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.RetiradaResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.SolicitacaoResponse;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SolicitanteRetirada;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.security.Permissoes;
 import UEPB.ESWII.ClinicalStudyPB.service.AtendimentoSolicitacaoService;
+import UEPB.ESWII.ClinicalStudyPB.service.RetiradaService.ResultadoRetirada;
 import UEPB.ESWII.ClinicalStudyPB.service.SolicitacaoConsultaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,15 +41,18 @@ import jakarta.validation.Valid;
 
 /**
  * Endpoints web das solicitações dos participantes (RF19/RF20; T131): listagem paginada e contagem de pendentes por
- * estudo (leitura para coordenador e pesquisador) e atendimento/recusa de reagendamento (escrita somente para
- * coordenador). As rotas têm bases diferentes ({@code /api/estudos/{estudoId}/solicitacoes...} e
- * {@code /api/solicitacoes/{solicitacaoId}/...}), por isso não há {@code @RequestMapping} de classe.
+ * estudo (leitura para coordenador e pesquisador) e atendimento/recusa de reagendamento e efetivação de retirada
+ * (escrita somente para coordenador). As rotas têm bases diferentes ({@code /api/estudos/{estudoId}/solicitacoes...}
+ * e {@code /api/solicitacoes/{solicitacaoId}/...}), por isso não há {@code @RequestMapping} de classe.
  */
 @RestController
 @Tag(name = "Solicitações",
         description = "RF19/RF20 — Consulta e atendimento de solicitações dos participantes na web; leitura para "
                 + "coordenador e pesquisador, escrita somente para coordenador")
 public class SolicitacaoController {
+
+    public record EfetivacaoRetiradaRequest(String motivo, SolicitanteRetirada solicitante, LocalDate dataRetirada) {
+    }
 
     private final SolicitacaoConsultaService consultaService;
     private final AtendimentoSolicitacaoService atendimentoService;
@@ -171,5 +180,40 @@ public class SolicitacaoController {
             @AuthenticationPrincipal Jwt jwt) {
         return SolicitacaoResponse.de(
                 atendimentoService.recusar(solicitacaoId, corpo.resposta(), Autenticacao.idDe(jwt)), clock);
+    }
+
+    @PostMapping("/api/solicitacoes/{solicitacaoId}/retirada")
+    @PreAuthorize(Permissoes.ESCRITA_RECRUTAMENTO)
+    @Operation(summary = "Efetivar pedido de retirada do participante",
+            description = "Efetiva um pedido de retirada PENDENTE pelo coordenador (T138), marcando a solicitação "
+                    + "como ATENDIDA, encerrando a participação como RETIRADO e cancelando visitas futuras agendadas. "
+                    + "Pedidos de retirada não podem ser recusados. Perfis: só COORDENADOR; PESQUISADOR, "
+                    + "ADMINISTRADOR e PARTICIPANTE recebem 403.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Retirada efetivada com sucesso",
+                    content = @Content(schema = @Schema(implementation = RetiradaResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Dados inválidos",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Perfil sem permissão",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Solicitação não encontrada",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Regra de negócio violada; o código identifica a regra",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class)))
+    })
+    public ResponseEntity<RetiradaResponse> efetivarRetirada(
+            @Parameter(description = "UUID da solicitação do participante") @PathVariable UUID solicitacaoId,
+            @RequestBody(required = false) EfetivacaoRetiradaRequest corpo,
+            @AuthenticationPrincipal Jwt jwt) {
+        ResultadoRetirada resultado = atendimentoService.efetivarRetirada(
+                solicitacaoId,
+                corpo == null ? null : corpo.motivo(),
+                corpo == null ? null : corpo.solicitante(),
+                corpo == null ? null : corpo.dataRetirada(),
+                Autenticacao.idDe(jwt));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(RetiradaResponse.de(resultado.retirada(), resultado.visitasCanceladas(), clock.getZone()));
     }
 }
