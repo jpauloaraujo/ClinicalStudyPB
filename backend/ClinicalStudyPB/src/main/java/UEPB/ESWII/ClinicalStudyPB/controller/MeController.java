@@ -28,6 +28,7 @@ import UEPB.ESWII.ClinicalStudyPB.security.Permissoes;
 import UEPB.ESWII.ClinicalStudyPB.service.MeusEstudosService;
 import UEPB.ESWII.ClinicalStudyPB.service.MinhasVisitasService;
 import UEPB.ESWII.ClinicalStudyPB.service.SolicitacaoParticipanteService;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -175,5 +176,33 @@ public class MeController {
                     + "motivo da retirada nunca é exposto. Perfis: só PARTICIPANTE; os demais recebem 403.")
     public MeuEstudoDetalheResponse estudo(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID estudoId) {
         return meusEstudos.detalhar(Autenticacao.idDe(jwt), estudoId);
+    }
+
+    @PostMapping("/estudos/{estudoId}/pedido-retirada")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Solicitar retirada voluntária de um estudo",
+            description = "Registra um pedido de retirada PENDENTE do participante logado no estudo informado. "
+                    + "Não altera a participação, não cancela visitas e não altera pedidos de reagendamento já "
+                    + "pendentes até a efetivação. Perfis: só PARTICIPANTE; os demais recebem 403.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Pedido de retirada criado com situação PENDENTE"),
+            @ApiResponse(responseCode = "400", description = "Ciência obrigatória ou motivo fora do limite",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Perfil sem permissão",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Estudo inexistente ou sem participação da conta",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Regra de negócio violada; o código identifica a regra",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class)))
+    })
+    public MinhaSolicitacaoResponse pedirRetirada(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID estudoId, @RequestBody PedidoRetiradaRequest corpo) {
+        return MinhaSolicitacaoResponse.de(
+                solicitacoes.pedirRetirada(Autenticacao.idDe(jwt), estudoId,
+                        corpo == null ? null : corpo.cienteDosEfeitos(),
+                        corpo == null ? null : corpo.motivo()),
+                clock);
     }
 }
