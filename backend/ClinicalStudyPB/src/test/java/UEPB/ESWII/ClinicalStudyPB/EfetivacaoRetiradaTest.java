@@ -388,6 +388,18 @@ class EfetivacaoRetiradaTest {
     }
 
     @Test
+    @DisplayName("T141 RQ-04: se o fechamento do próprio pedido falhar na efetivação, a retirada e o cancelamento das visitas são desfeitos")
+    void falhaAoAtenderOPedidoDesfazTudo() throws Exception {
+        tx.executeWithoutResult(status -> doThrow(new IllegalStateException("Falha simulada ao atender o pedido"))
+                .when(fechamento).atenderPedidoDeRetirada(any(Participacao.class), any(), any()));
+
+        assertThatThrownBy(() -> efetivar(corpo("Mudança de cidade", hoje())))
+                .hasRootCauseInstanceOf(IllegalStateException.class);
+
+        nadaFoiGravado();
+    }
+
+    @Test
     @DisplayName("T138 RQ-09: na retirada direta, uma falha no fechamento também desfaz a retirada e o cancelamento das visitas")
     void falhaNaRetiradaDiretaDesfazTudo() throws Exception {
         tx.executeWithoutResult(status -> doThrow(new IllegalStateException("Falha simulada ao atender o pedido de retirada"))
