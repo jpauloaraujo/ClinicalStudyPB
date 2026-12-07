@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.AtendimentoRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.ContagemPendentesResponse;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.EfetivacaoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PaginaResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.RecusaRequest;
@@ -120,7 +121,7 @@ class ContratoOpenApiSprint4Test {
                     List.of("TIPO_DE_SOLICITACAO_INCOMPATIVEL", "SOLICITACAO_JA_RESPONDIDA",
                             "PARTICIPANTE_JA_RETIRADO", "ESTUDO_ENCERRADO", "MOTIVO_OBRIGATORIO",
                             "DATA_RETIRADA_FUTURA"),
-                    "T138"));
+                    null));
 
     @Autowired
     private MockMvc mockMvc;
@@ -357,13 +358,10 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T136/T137 RQ-08: o contrato soma 9 operações e só a efetivação da retirada segue pendente (T138)")
-    void contratoSoma9OperacoesEFaltaSoAEfetivacao() {
+    @DisplayName("T136/T138 RQ-08: o contrato soma 9 operações e todas já estão publicadas pela API")
+    void contratoSoma9OperacoesTodasPublicadas() {
         assertThat(CATALOGO).hasSize(9);
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
-                .containsExactly("POST /api/solicitacoes/{solicitacaoId}/retirada");
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::pendenteAte)
-                .containsExactly("T138");
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).isEmpty();
     }
 
     @Test
@@ -413,6 +411,22 @@ class ContratoOpenApiSprint4Test {
     @DisplayName("T137 RQ-06: o pedido de retirada está publicado na API, com o Swagger igual ao contrato")
     void pedidoDeRetiradaPublicadoNaApi() throws Exception {
         assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).contains("POST /api/me/estudos/{estudoId}/pedido-retirada");
+    }
+
+    @Test
+    @DisplayName("T138 RQ-10: a efetivação da retirada está publicada na API, com o Swagger igual ao contrato")
+    void efetivacaoDaRetiradaPublicadaNaApi() throws Exception {
+        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).contains("POST /api/solicitacoes/{solicitacaoId}/retirada");
+    }
+
+    @Test
+    @DisplayName("T138 RQ-02/03: o schema EfetivacaoRetiradaRequest bate com o record da API, que não tem solicitante")
+    void efetivacaoDaRetiradaBateComORecord() {
+        assertThat(CONTRATO.campos("EfetivacaoRetiradaRequest").keySet()).containsExactlyElementsOf(
+                Arrays.stream(EfetivacaoRetiradaRequest.class.getRecordComponents()).map(RecordComponent::getName)
+                        .toList());
+        assertThat(EfetivacaoRetiradaRequest.class.getRecordComponents()).extracting(RecordComponent::getName)
+                .doesNotContain("solicitante");
     }
 
     @Test

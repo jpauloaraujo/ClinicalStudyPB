@@ -49,8 +49,27 @@ public class FechamentoDeSolicitacoes {
     }
 
     /**
-     * Recusa todos os pedidos de reagendamento pendentes da participação na retirada do participante (RQ-T130-09;
-     * ligado ao RF16 na T138). Não toca pedidos de retirada.
+     * Marca como {@code ATENDIDA} o pedido de retirada pendente da participação, com quem efetivou a retirada e
+     * quando (RQ-T138-04 e 06). Vale para a efetivação a partir do pedido e para a retirada direta do RF16, qualquer
+     * que seja o solicitante informado. Sem pedido pendente, não faz nada. Só há um pedido de retirada pendente por
+     * participação (regra 4), mas a lista é tratada por inteiro por segurança.
+     */
+    public int atenderPedidoDeRetirada(Participacao participacao, Usuario usuario, LocalDateTime agora) {
+        List<SolicitacaoParticipante> pendentes = solicitacoes.buscarDaParticipacaoComBloqueio(
+                participacao.getId(), TipoSolicitacao.RETIRADA, SituacaoSolicitacao.PENDENTE);
+        if (pendentes.isEmpty()) {
+            return 0;
+        }
+        for (SolicitacaoParticipante pedido : pendentes) {
+            pedido.atender(usuario, agora);
+        }
+        solicitacoes.saveAllAndFlush(pendentes);
+        return pendentes.size();
+    }
+
+    /**
+     * Recusa todos os pedidos de reagendamento pendentes da participação na retirada do participante (RQ-T130-09 e
+     * RQ-T138-04), com a resposta {@value #RESPOSTA_RETIRADA}. Não toca pedidos de retirada.
      */
     public int recusarReagendamentosDaParticipacao(Participacao participacao, Usuario usuario, LocalDateTime agora) {
         List<SolicitacaoParticipante> pendentes = solicitacoes.buscarDaParticipacaoComBloqueio(

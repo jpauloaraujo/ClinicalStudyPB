@@ -160,7 +160,7 @@ public final class RegraSolicitacao {
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Atendimento e recusa pelo coordenador (RF19; T130)
+    // Atendimento e recusa pelo coordenador (RF19; T130) e efetivação de retirada (RF20; T138)
     // ---------------------------------------------------------------------------------------------------------
 
     /**
@@ -173,6 +173,18 @@ public final class RegraSolicitacao {
         if (tipo != TipoSolicitacao.REAGENDAMENTO) {
             throw new ConflitoRegraException(TIPO_DE_SOLICITACAO_INCOMPATIVEL,
                     "Apenas pedidos de reagendamento podem ser atendidos por esta operação.");
+        }
+    }
+
+    /**
+     * Garante que a solicitação é de {@link TipoSolicitacao#RETIRADA} antes da efetivação de retirada (T138).
+     *
+     * @throws ConflitoRegraException 409 {@code TIPO_DE_SOLICITACAO_INCOMPATIVEL}
+     */
+    public static void validarTipoParaEfetivacaoRetirada(TipoSolicitacao tipo) {
+        if (tipo != TipoSolicitacao.RETIRADA) {
+            throw new ConflitoRegraException(TIPO_DE_SOLICITACAO_INCOMPATIVEL,
+                    "Apenas pedidos de retirada podem ser efetivados por esta operação.");
         }
     }
 
@@ -190,7 +202,7 @@ public final class RegraSolicitacao {
     }
 
     /**
-     * Garante que a solicitação ainda está {@code PENDENTE} (T130, RQ-T130-02 e RQ-T130-07).
+     * Garante que a solicitação ainda está {@code PENDENTE} (T130, RQ-T130-02 e RQ-T130-07; T138).
      *
      * @throws ConflitoRegraException 409 {@code SOLICITACAO_JA_RESPONDIDA}
      */
