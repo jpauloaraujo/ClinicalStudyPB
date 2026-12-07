@@ -1,8 +1,8 @@
 import { ErroApi } from '../erro';
 import { estudosMock, proximasVisitasMock, type MinhaVisitaMock } from './dados';
 
-// Mocks do RF19 (T126): as três rotas respondem como a API real, com estado em memória. `reiniciarMocks()` volta ao
-// ponto de partida (usado pelos testes). Rota nova de solicitação (ex.: retirada, T139) entra na tabela de `rotas`.
+// Mocks do RF19 (T126) e do RF20 (T139): as rotas respondem como a API real, com estado em memória. `reiniciarMocks()`
+// volta ao ponto de partida (usado pelos testes). Rota nova de solicitação entra na tabela de `rotas`.
 
 type PedidoMock = {
   id: string;
@@ -77,10 +77,24 @@ let visitas: MinhaVisitaMock[] = [];
 let pedidos: PedidoMock[] = [];
 let sequencia = 0;
 
+// Os campos do detalhe do estudo que o pedido de retirada muda (T139); guardados para `reiniciarMocks` restaurar
+const camposDoEstudo = estudosMock.map((estudo) => ({
+  estudoId: estudo.estudoId,
+  pedidoRetiradaPendente: estudo.pedidoRetiradaPendente,
+  podeSolicitarRetirada: estudo.podeSolicitarRetirada,
+}));
+
 export function reiniciarMocks(): void {
   visitas = [...proximasVisitasMock, visitaQueJaOcorreu()].map((v) => ({ ...v }));
   pedidos = pedidosIniciais();
   sequencia = 0;
+  for (const original of camposDoEstudo) {
+    const estudo = estudosMock.find((item) => item.estudoId === original.estudoId);
+    if (estudo) {
+      estudo.pedidoRetiradaPendente = original.pedidoRetiradaPendente;
+      estudo.podeSolicitarRetirada = original.podeSolicitarRetirada;
+    }
+  }
 }
 reiniciarMocks();
 
@@ -152,6 +166,63 @@ function pedirReagendamento(visitaId: string, corpo: unknown): PedidoMock {
   return pedido;
 }
 
+const MOTIVO_MAXIMO = 500;
+
+// RF20 (T139): mesma ordem de verificações do servidor (T137): 404, estudo encerrado, já retirado, pedido pendente, ciência
+function pedirRetirada(estudoId: string, corpo: unknown): PedidoMock {
+  const estudo = estudosMock.find((item) => item.estudoId === estudoId);
+  if (!estudo) throw erro(404, 'RECURSO_NAO_ENCONTRADO', 'Estudo não encontrado.');
+  const { cienteDosEfeitos, motivo } = (corpo ?? {}) as { cienteDosEfeitos?: boolean; motivo?: string | null };
+  if (motivo && motivo.length > MOTIVO_MAXIMO) {
+    throw new ErroApi('motivo: O motivo deve ter no máximo 500 caracteres', {
+      status: 400,
+      codigo: 'VALIDACAO_CAMPOS',
+      errosCampo: [{ campo: 'motivo', erro: 'O motivo deve ter no máximo 500 caracteres' }],
+    });
+  }
+  if (estudo.statusEstudo === 'ENCERRADO') {
+    throw erro(409, 'ESTUDO_ENCERRADO', 'O estudo está encerrado.');
+  }
+  if (estudo.situacaoParticipacao === 'RETIRADO') {
+    throw erro(409, 'PARTICIPANTE_JA_RETIRADO', 'O participante já foi retirado do estudo.');
+  }
+  if (estudo.pedidoRetiradaPendente) {
+    throw erro(409, 'PEDIDO_RETIRADA_PENDENTE', 'Já há um pedido de retirada pendente para esta participação.');
+  }
+  if (cienteDosEfeitos !== true) {
+    throw erro(400, 'CIENCIA_OBRIGATORIA', 'É obrigatório confirmar ciência dos efeitos da retirada do estudo.');
+  }
+  sequencia += 1;
+  const criadoEm = new Date().toISOString();
+  const pedido: PedidoMock = {
+    id: `d6300000-0000-4000-8000-0000000026${String(60 + sequencia).padStart(2, '0')}`,
+    tipo: 'RETIRADA',
+    estudoId: estudo.estudoId,
+    estudoTitulo: estudo.titulo,
+    visitaAgendadaId: null,
+    visitaNome: null,
+    dataHoraVisita: null,
+    motivo: motivo?.trim() ? motivo.trim() : null,
+    dataPreferida: null,
+    situacao: 'PENDENTE',
+    resposta: null,
+    criadoEm,
+    respondidoEm: null,
+  };
+  pedidos = [pedido, ...pedidos];
+  estudo.pedidoRetiradaPendente = { id: pedido.id, criadoEm };
+  estudo.podeSolicitarRetirada = false;
+  // enquanto o pedido está pendente, o servidor bloqueia as ações do RF19 nas visitas do estudo (regra 4)
+  for (const visita of visitas) {
+    if (visita.estudoId === estudo.estudoId) {
+      visita.retiradaPendente = true;
+      visita.podeConfirmar = false;
+      visita.podePedirReagendamento = false;
+    }
+  }
+  return pedido;
+}
+
 type Rota = { metodo: string; padrao: RegExp; tratar: (partes: RegExpMatchArray, corpo: unknown) => unknown };
 
 const rotas: Rota[] = [
@@ -161,10 +232,15 @@ const rotas: Rota[] = [
     padrao: /^\/api\/me\/visitas\/([^/]+)\/pedidos-reagendamento$/,
     tratar: (p, corpo) => pedirReagendamento(p[1], corpo),
   },
+  {
+    metodo: 'POST',
+    padrao: /^\/api\/me\/estudos\/([^/]+)\/pedido-retirada$/,
+    tratar: (p, corpo) => pedirRetirada(decodeURIComponent(p[1]), corpo),
+  },
   { metodo: 'GET', padrao: /^\/api\/me\/pedidos$/, tratar: () => pedidos.map((p) => ({ ...p })) },
 ];
 
-/** Responde a rota do RF19, ou `undefined` quando a rota não é deste módulo. */
+/** Responde a rota do RF19 ou do RF20, ou `undefined` quando a rota não é deste módulo. */
 export function responderSolicitacao(metodo: string, rota: string, corpo: unknown): unknown {
   for (const item of rotas) {
     const partes = item.metodo === metodo ? rota.match(item.padrao) : null;

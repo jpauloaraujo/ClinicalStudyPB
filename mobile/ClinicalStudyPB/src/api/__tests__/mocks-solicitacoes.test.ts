@@ -119,3 +119,91 @@ describe('modo de mocks: RF19 confirmar presença e pedir reagendamento (T126, R
     expect(visita?.podeConfirmar).toBe(true);
   });
 });
+
+type EstudoDetalhe = {
+  estudoId: string;
+  pedidoRetiradaPendente: { id: string; criadoEm: string } | null;
+  podeSolicitarRetirada: boolean;
+};
+
+describe('modo de mocks: RF20 pedido de retirada (T139, RQ-10)', () => {
+  const ID = 'd6300000-0000-4000-8000-000000002431';
+  const ATIVO = 'd6300000-0000-4000-8000-000000002421';
+  const RETIRADO = 'd6300000-0000-4000-8000-000000002422';
+  const ciente = { cienteDosEfeitos: true };
+  const pedir = (estudoId: string, corpo: unknown) =>
+    responderMock<Pedido>('POST', `/api/me/estudos/${estudoId}/pedido-retirada`, corpo, TOKEN_MOCK);
+  const detalhe = (estudoId: string) => responderMock<EstudoDetalhe>('GET', `/api/me/estudos/${estudoId}`, undefined, TOKEN_MOCK);
+  const proximas = () =>
+    responderMock<(Visita & { retiradaPendente: boolean })[]>('GET', '/api/me/visitas/proximas', undefined, TOKEN_MOCK);
+
+  beforeEach(() => {
+    reiniciarMocks();
+    delete process.env.EXPO_PUBLIC_MOCK_ERRO;
+  });
+
+  afterEach(() => {
+    reiniciarMocks();
+  });
+
+  it('o pedido cria o pendente, esconde o botão no detalhe e bloqueia as ações do RF19 nas visitas', async () => {
+    expect((await detalhe(ATIVO)).podeSolicitarRetirada).toBe(true);
+
+    const pedido = await pedir(ATIVO, { cienteDosEfeitos: true, motivo: '  Mudança de cidade  ' });
+
+    expect(pedido).toMatchObject({ tipo: 'RETIRADA', situacao: 'PENDENTE', motivo: 'Mudança de cidade', visitaAgendadaId: null });
+    const depois = await detalhe(ATIVO);
+    expect(depois.pedidoRetiradaPendente?.id).toBe(pedido.id);
+    expect(depois.podeSolicitarRetirada).toBe(false);
+    const visita = (await proximas()).find((v) => v.id === ID)!;
+    expect(visita).toMatchObject({ retiradaPendente: true, podeConfirmar: false, podePedirReagendamento: false });
+    const meus = await responderMock<Pedido[]>('GET', '/api/me/pedidos', undefined, TOKEN_MOCK);
+    expect(meus[0].id).toBe(pedido.id);
+  });
+
+  it('o motivo é opcional: sem ele o pedido fica sem motivo', async () => {
+    expect((await pedir(ATIVO, ciente)).motivo).toBeNull();
+  });
+
+  it('segundo pedido dá 409 PEDIDO_RETIRADA_PENDENTE', async () => {
+    await pedir(ATIVO, ciente);
+
+    const falha = await falhaDe(pedir(ATIVO, ciente));
+
+    expect(falha).toMatchObject({ status: 409, codigo: 'PEDIDO_RETIRADA_PENDENTE' });
+  });
+
+  it('participante já retirado dá 409 PARTICIPANTE_JA_RETIRADO', async () => {
+    expect(await falhaDe(pedir(RETIRADO, ciente))).toMatchObject({ status: 409, codigo: 'PARTICIPANTE_JA_RETIRADO' });
+  });
+
+  it('sem a ciência dá 400 CIENCIA_OBRIGATORIA e nada é criado', async () => {
+    for (const corpo of [{}, { cienteDosEfeitos: false }, undefined]) {
+      expect(await falhaDe(pedir(ATIVO, corpo))).toMatchObject({ status: 400, codigo: 'CIENCIA_OBRIGATORIA' });
+    }
+    expect((await detalhe(ATIVO)).pedidoRetiradaPendente).toBeNull();
+  });
+
+  it('motivo acima de 500 caracteres dá 400 no campo motivo', async () => {
+    const falha = await falhaDe(pedir(ATIVO, { cienteDosEfeitos: true, motivo: 'm'.repeat(501) }));
+
+    expect(falha.status).toBe(400);
+    expect(falha.errosCampo[0].campo).toBe('motivo');
+  });
+
+  it('estudo inexistente dá 404 e erro simulado dá 500', async () => {
+    expect((await falhaDe(pedir('inexistente', ciente))).status).toBe(404);
+    process.env.EXPO_PUBLIC_MOCK_ERRO = 'true';
+    expect((await falhaDe(pedir(ATIVO, ciente))).status).toBe(500);
+  });
+
+  it('reiniciarMocks desfaz o pedido: botão de volta, sem pedido pendente e visitas liberadas', async () => {
+    await pedir(ATIVO, ciente);
+    reiniciarMocks();
+
+    const estudo = await detalhe(ATIVO);
+    expect(estudo.pedidoRetiradaPendente).toBeNull();
+    expect(estudo.podeSolicitarRetirada).toBe(true);
+    expect((await proximas()).find((v) => v.id === ID)).toMatchObject({ retiradaPendente: false, podeConfirmar: true });
+  });
+});

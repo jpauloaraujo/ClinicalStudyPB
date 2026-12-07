@@ -89,4 +89,29 @@ describe('solicitacoesApi com a API real (T126)', () => {
     expect(aoExpirar).toHaveBeenCalledTimes(1);
     expect(aoRecusar).toHaveBeenCalledTimes(1);
   });
+
+  it('pedirRetirada faz POST em /pedido-retirada do estudo com a ciência no corpo e sem id de participante (T139)', async () => {
+    fetchSimulado.mockResolvedValue(respostaJson(201, { id: 's-1', tipo: 'RETIRADA' }));
+
+    const pedido = await solicitacoesApi.pedirRetirada('e-1', { cienteDosEfeitos: true, motivo: 'Mudança de cidade' });
+
+    const [url, opcoes] = fetchSimulado.mock.calls[0];
+    expect(String(url)).toMatch(/\/api\/me\/estudos\/e-1\/pedido-retirada$/);
+    expect(opcoes.method).toBe('POST');
+    expect(opcoes.headers.Authorization).toBe('Bearer token-de-teste');
+    expect(JSON.parse(opcoes.body)).toEqual({ cienteDosEfeitos: true, motivo: 'Mudança de cidade' });
+    expect(opcoes.body).not.toMatch(/participa/i);
+    expect(pedido.tipo).toBe('RETIRADA');
+  });
+
+  it('pedirRetirada devolve o código do 409 como ErroApi', async () => {
+    fetchSimulado.mockResolvedValue(
+      respostaJson(409, { status: 409, codigo: 'PEDIDO_RETIRADA_PENDENTE', erro: 'Já há um pedido de retirada pendente.' }),
+    );
+
+    await expect(solicitacoesApi.pedirRetirada('e-1', { cienteDosEfeitos: true })).rejects.toMatchObject({
+      status: 409,
+      codigo: 'PEDIDO_RETIRADA_PENDENTE',
+    });
+  });
 });
