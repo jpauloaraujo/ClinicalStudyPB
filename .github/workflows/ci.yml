@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # só PRs cancelam a execução anterior; push em main/develop sempre termina
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -223,7 +224,13 @@ jobs:
 
       - name: Instala o Chromium
         working-directory: web/ClinicalStudyPB
-        run: npx playwright install --with-deps chromium
+        # O download dos pacotes apt às vezes falha ou é cancelado; tenta de novo até 3 vezes
+        run: |
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "Tentativa $i falhou"; sleep 10
+          done
+          exit 1
 
       - name: Testes E2E
         working-directory: web/ClinicalStudyPB
