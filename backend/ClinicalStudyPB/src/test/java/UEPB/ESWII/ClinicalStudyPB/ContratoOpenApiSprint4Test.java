@@ -107,7 +107,17 @@ class ContratoOpenApiSprint4Test {
             new Operacao("POST /api/solicitacoes/{solicitacaoId}/recusa", "200", "SolicitacaoResponse", "RecusaRequest",
                     Set.of("400", "401", "403", "404", "409"),
                     List.of("RETIRADA_NAO_PODE_SER_RECUSADA", "SOLICITACAO_JA_RESPONDIDA", "RESPOSTA_OBRIGATORIA"),
-                    null));
+                    null),
+                // PBI-28 (T136; publicados na T137 e T138)
+            new Operacao("POST /api/me/estudos/{estudoId}/pedido-retirada", "201", "MinhaSolicitacaoResponse",
+                    "PedidoRetiradaRequest", Set.of("400", "401", "403", "404", "409"),
+                    List.of("ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO", "PARTICIPANTE_RETIRADO",
+                            "RETIRADA_PENDENTE", "CIENCIA_OBRIGATORIA", "VALIDACAO_CAMPOS"),
+                    "T137"),
+            new Operacao("POST /api/solicitacoes/{solicitacaoId}/retirada", "201", "RetiradaResponse",
+                    "EfetivacaoRetiradaRequest", Set.of("400", "401", "403", "404", "409"),
+                    List.of("SOLICITACAO_JA_RESPONDIDA"),
+                    "T138"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -274,7 +284,7 @@ class ContratoOpenApiSprint4Test {
     @Test
     @DisplayName("T129 RQ-01/08: o contrato soma 7 operações e a listagem declara filtros e paginação")
     void listagemDoEstudoDeclaraFiltrosEPaginacao() {
-        assertThat(CATALOGO).hasSize(7);
+        assertThat(CATALOGO).hasSize(9);
         List<?> parametros = (List<?>) CONTRATO.operacao("GET /api/estudos/{estudoId}/solicitacoes").get("parameters");
         Map<String, Map<String, Object>> porNome = parametros.stream()
                 .map(p -> CONTRATO.resolver(mapa(p)))

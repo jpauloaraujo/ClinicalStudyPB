@@ -52,6 +52,8 @@ public final class RegraSolicitacao {
     public static final String RESPOSTA_OBRIGATORIA = "RESPOSTA_OBRIGATORIA";
     public static final String TIPO_DE_SOLICITACAO_INCOMPATIVEL = "TIPO_DE_SOLICITACAO_INCOMPATIVEL";
     public static final String RETIRADA_NAO_PODE_SER_RECUSADA = "RETIRADA_NAO_PODE_SER_RECUSADA";
+    public static final String RETIRADA_NAO_PODE_SER_EFETIVADA = "RETIRADA_NAO_PODE_SER_EFETIVADA";
+    public static final String CIENCIA_OBRIGATORIA = "CIENCIA_OBRIGATORIA";
 
     /** Mínimo de caracteres do motivo e da resposta, depois do {@code trim}. */
     public static final int MOTIVO_TAMANHO_MINIMO = MaquinaEstadosVisita.MOTIVO_TAMANHO_MINIMO;
@@ -284,6 +286,69 @@ public final class RegraSolicitacao {
         if (dataPreferida != null && dataPreferida.isBefore(hoje)) {
             return Optional.of(Violacao.validacao(DATA_PREFERIDA_NO_PASSADO,
                     "A data preferida não pode ser anterior a hoje."));
+        }
+        return Optional.empty();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Pedido de retirada (RF20; T136)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * {@code true} quando a participação pode abrir um pedido de retirada (sem olhar ciência nem motivo).
+     */
+    public static boolean podeSolicitarRetirada(StatusEstudo estudoStatus, boolean participacaoRetirada,
+            boolean retiradaPendente) {
+        return impedimentoDoPedidoRetirada(estudoStatus, participacaoRetirada, retiradaPendente).isEmpty();
+    }
+
+    /**
+     * Valida a abertura do pedido de retirada na ordem do RQ-T136-02 e normaliza o motivo opcional.
+     * Motivo é aparado; vazio ou em branco vira {@code null}; máximo de {@link #MOTIVO_TAMANHO_MAXIMO} caracteres.
+     *
+     * @return motivo normalizado (aparado ou {@code null} se vazio)
+     */
+    public static String validarPedidoRetirada(StatusEstudo estudoStatus, boolean participacaoRetirada,
+            boolean retiradaPendente, Boolean cienteDosEfeitos, String motivo) {
+        impedimentoDoPedidoRetirada(estudoStatus, participacaoRetirada, retiradaPendente)
+                .ifPresent(v -> {
+                    throw v.comoExcecao();
+                });
+
+        if (!Boolean.TRUE.equals(cienteDosEfeitos)) {
+            throw Violacao.validacao(CIENCIA_OBRIGATORIA,
+                    "É obrigatório confirmar ciência dos efeitos da retirada do estudo.")
+                    .comoExcecao();
+        }
+
+        if (motivo == null) {
+            return null;
+        }
+        String aparado = motivo.trim();
+        if (aparado.isEmpty()) {
+            return null;
+        }
+        if (aparado.length() > MOTIVO_TAMANHO_MAXIMO) {
+            throw Violacao.validacao(VALIDACAO_CAMPOS,
+                    "motivo: O motivo deve ter no máximo " + MOTIVO_TAMANHO_MAXIMO + " caracteres.")
+                    .comoExcecao();
+        }
+        return aparado;
+    }
+
+    private static Optional<Violacao> impedimentoDoPedidoRetirada(StatusEstudo estudoStatus,
+            boolean participacaoRetirada, boolean retiradaPendente) {
+        if (estudoStatus != StatusEstudo.RECRUTAMENTO && estudoStatus != StatusEstudo.EXECUCAO) {
+            return Optional.of(Violacao.conflito(ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO,
+                    "O estudo não está em recrutamento ou execução."));
+        }
+        if (participacaoRetirada) {
+            return Optional.of(Violacao.conflito(PARTICIPANTE_RETIRADO,
+                    "A sua participação neste estudo foi encerrada pela retirada."));
+        }
+        if (retiradaPendente) {
+            return Optional.of(Violacao.conflito(RETIRADA_PENDENTE,
+                    "Já há um pedido de retirada pendente para esta participação."));
         }
         return Optional.empty();
     }

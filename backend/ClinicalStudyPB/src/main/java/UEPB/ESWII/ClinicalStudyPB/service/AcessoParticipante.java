@@ -77,4 +77,16 @@ public class AcessoParticipante {
     private static RecursoNaoEncontradoException naoEncontrada() {
         return new RecursoNaoEncontradoException("Recurso não encontrado");
     }
+
+    /**
+     * Apenas o id da participação da conta no estudo (projeção), sem carregar a entidade;
+     * 404 se o estudo não existe ou a conta não participa dele.
+     */
+    public UUID idDaParticipacaoNoEstudo(UUID usuarioId, UUID estudoId) {
+        if (usuarioId == null || estudoId == null) {
+            throw naoEncontrada();
+        }
+        return participacoes.buscarIdPorUsuarioIdEEstudoId(usuarioId, estudoId)
+                .orElseThrow(AcessoParticipante::naoEncontrada);
+    }
 }
