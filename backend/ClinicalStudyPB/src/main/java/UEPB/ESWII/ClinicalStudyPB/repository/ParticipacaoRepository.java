@@ -46,4 +46,7 @@ public interface ParticipacaoRepository extends JpaRepository<Participacao, UUID
     long countByEstudoId(UUID estudoId);
 
     boolean existsByCandidatoId(UUID candidatoId);
+
+    @Query("select p.id from Participacao p where p.candidato.usuario.id = :usuarioId and p.estudo.id = :estudoId")
+    Optional<UUID> buscarIdPorUsuarioIdEEstudoId(@Param("usuarioId") UUID usuarioId, @Param("estudoId") UUID estudoId);
 }

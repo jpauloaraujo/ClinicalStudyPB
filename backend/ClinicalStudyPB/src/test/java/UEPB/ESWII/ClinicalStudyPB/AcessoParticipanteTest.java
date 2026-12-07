@@ -2,7 +2,10 @@ package UEPB.ESWII.ClinicalStudyPB;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -145,5 +148,35 @@ class AcessoParticipanteTest {
         assertThatThrownBy(() -> acesso.idsDaVisita(USUARIO, null))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
         verifyNoInteractions(visitas, repositorio);
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01: idDaParticipacaoNoEstudo devolve só o id da participação da conta no estudo")
+    void idDaParticipacaoNoEstudoDaConta() {
+        when(repositorio.buscarIdPorUsuarioIdEEstudoId(USUARIO, ESTUDO)).thenReturn(Optional.of(PARTICIPACAO));
+
+        assertThat(acesso.idDaParticipacaoNoEstudo(USUARIO, ESTUDO)).isEqualTo(PARTICIPACAO);
+        // só a projeção: a participação não é carregada antes do bloqueio
+        verify(repositorio, never()).findByCandidatoUsuarioIdAndEstudoId(any(), any());
+        verify(repositorio, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01: estudo de outra conta ou inexistente lança 404")
+    void idDaParticipacaoDeOutroEstudoLanca404() {
+        when(repositorio.buscarIdPorUsuarioIdEEstudoId(USUARIO, ESTUDO)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> acesso.idDaParticipacaoNoEstudo(USUARIO, ESTUDO))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01: ids nulos lançam 404 sem consultar o banco")
+    void idDaParticipacaoComIdsNulosLanca404() {
+        assertThatThrownBy(() -> acesso.idDaParticipacaoNoEstudo(null, ESTUDO))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> acesso.idDaParticipacaoNoEstudo(USUARIO, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        verifyNoInteractions(repositorio);
     }
 }

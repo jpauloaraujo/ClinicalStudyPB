@@ -188,4 +188,36 @@ public class SolicitacaoParticipanteService {
     private static RecursoNaoEncontradoException visitaNaoEncontrada(UUID visitaAgendadaId) {
         return new RecursoNaoEncontradoException("Visita agendada não encontrada: " + visitaAgendadaId);
     }
+
+    /**
+     * Registra o pedido de retirada do participante no estudo, {@code PENDENTE}.
+     * Não altera a participação, não cancela visitas e não altera reagendamentos pendentes.
+     */
+    @Transactional
+    public SolicitacaoParticipante pedirRetirada(UUID usuarioId, UUID estudoId, Boolean cienteDosEfeitos,
+            String motivo) {
+        UUID participacaoId = acesso.idDaParticipacaoNoEstudo(usuarioId, estudoId);
+        Participacao participacao = participacoes.buscarComBloqueio(participacaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Participação não encontrada para o estudo: " + estudoId));
+
+        LocalDateTime agora = LocalDateTime.now(clock);
+        boolean haRetiradaPendente = retiradaPendente(participacao);
+        String motivoNormalizado = RegraSolicitacao.validarPedidoRetirada(
+                participacao.getEstudo().getStatus(),
+                participacao.estaRetirada(),
+                haRetiradaPendente,
+                cienteDosEfeitos,
+                motivo);
+
+        SolicitacaoParticipante pedido = new SolicitacaoParticipante();
+        pedido.setParticipacao(participacao);
+        pedido.setTipo(TipoSolicitacao.RETIRADA);
+        pedido.setMotivo(motivoNormalizado);
+        pedido.setCriadoEm(agora);
+
+        SolicitacaoParticipante salva = solicitacoes.saveAndFlush(pedido);
+        Hibernate.initialize(salva.getParticipacao().getEstudo());
+        return salva;
+    }
 }

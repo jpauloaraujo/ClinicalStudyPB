@@ -221,6 +221,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/estudos/{estudoId}/pedido-retirada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir a retirada voluntária de um estudo
+         * @description Cria um pedido de retirada `PENDENTE`. O pedido **não muda a participação nem as visitas**: quem efetiva a
+         *     retirada é o coordenador (`POST /api/solicitacoes/{solicitacaoId}/retirada`), e um pedido de retirada nunca é
+         *     recusado. Enquanto o pedido estiver pendente, confirmar presença e pedir reagendamento passam a responder 409
+         *     com o código de bloqueio do RF19 (visita) e os reagendamentos que já estavam pendentes continuam pendentes até
+         *     a efetivação. O motivo é **opcional**.
+         *
+         *     **Antes** de qualquer verificação abaixo, responde 400 o corpo malformado (`CORPO_INVALIDO`) e o `motivo`
+         *     acima de 500 caracteres (`VALIDACAO_CAMPOS`).
+         *
+         *     As verificações param no primeiro erro, nesta ordem:
+         *
+         *     1. 404 `RECURSO_NAO_ENCONTRADO`: o estudo não existe ou a conta não participa dele (nunca 403).
+         *     2. 409 `ESTUDO_ENCERRADO`: o estudo está encerrado.
+         *     3. 409 `PARTICIPANTE_JA_RETIRADO`: a participação já está retirada.
+         *     4. 409 `PEDIDO_RETIRADA_PENDENTE`: já há um pedido de retirada pendente nesta participação.
+         *     5. 400 `CIENCIA_OBRIGATORIA`: `cienteDosEfeitos` ausente ou falso.
+         *
+         *     Perfis: só PARTICIPANTE; ADMINISTRADOR, PESQUISADOR e COORDENADOR recebem 403.
+         */
+        post: operations["pedirRetirada"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/solicitacoes/{solicitacaoId}/retirada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Efetivar um pedido de retirada
+         * @description Efetiva a retirada pedida pelo participante, chamando o registro de retirada do RF16 com o solicitante
+         *     **sempre `PARTICIPANTE`** (definido pelo servidor, o corpo não o aceita). Em **uma única transação**: o pedido
+         *     vira `ATENDIDA`, a participação passa a `RETIRADO`, as visitas futuras `AGENDADA` são canceladas com o motivo
+         *     "retirada do estudo" e os pedidos de reagendamento pendentes da participação são recusados com a resposta
+         *     "participante retirado". A vaga continua ocupada. Se qualquer regra falhar, nada é gravado.
+         *
+         *     **Antes** de qualquer verificação abaixo, responde 400 o corpo malformado ou com data fora do formato
+         *     (`CORPO_INVALIDO`) e `dataRetirada` ausente ou `motivo` acima de 500 caracteres (`VALIDACAO_CAMPOS`).
+         *
+         *     As verificações param no primeiro erro, nesta ordem:
+         *
+         *     1. 404 `RECURSO_NAO_ENCONTRADO`: a solicitação não existe.
+         *     2. 409 `TIPO_DE_SOLICITACAO_INCOMPATIVEL`: o pedido é de reagendamento e não pode ser efetivado como retirada.
+         *     3. 409 `SOLICITACAO_JA_RESPONDIDA`: a solicitação não está mais `PENDENTE`.
+         *     4. Regras da retirada (RF16): 409 `PARTICIPANTE_JA_RETIRADO`, 409 `ESTUDO_ENCERRADO`, 400 `MOTIVO_OBRIGATORIO`
+         *        (motivo com menos de 5 caracteres, sem contar os espaços das pontas) e 400 `DATA_RETIRADA_FUTURA`.
+         *
+         *     O diálogo do coordenador já vem preenchido com o motivo do pedido; se ele tiver menos de 5 caracteres, vem com
+         *     "Retirada solicitada pelo participante pelo aplicativo".
+         *
+         *     Perfis: só COORDENADOR; PESQUISADOR, ADMINISTRADOR e PARTICIPANTE recebem 403.
+         */
+        post: operations["efetivarRetirada"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -410,6 +487,40 @@ export interface components {
             /** @description Resposta exibida ao participante. O mínimo vale sem contar os espaços das pontas. */
             resposta: string;
         };
+        /**
+         * @description Pedido de retirada voluntária de um estudo. A ciência dos efeitos é obrigatória (sem ela, 400
+         *     `CIENCIA_OBRIGATORIA`); o motivo é opcional.
+         * @example {
+         *       "cienteDosEfeitos": true,
+         *       "motivo": "Mudança de cidade"
+         *     }
+         */
+        PedidoRetiradaRequest: {
+            /**
+             * @description O participante declara que entende os efeitos: visitas futuras canceladas e participação encerrada.
+             *     Ausente ou falso responde 400 `CIENCIA_OBRIGATORIA`.
+             */
+            cienteDosEfeitos: boolean;
+            /** @description Por que o participante pede a retirada (opcional). Em branco vale como não informado. */
+            motivo?: string | null;
+        };
+        /**
+         * @description Dados para efetivar um pedido de retirada. O solicitante não é enviado: é sempre `PARTICIPANTE`. O motivo
+         *     segue o registro de retirada do RF16.
+         * @example {
+         *       "motivo": "Mudança de cidade",
+         *       "dataRetirada": "2026-12-10"
+         *     }
+         */
+        EfetivacaoRetiradaRequest: {
+            /** @description Motivo da retirada. O mínimo vale sem contar os espaços das pontas. */
+            motivo: string;
+            /**
+             * Format: date
+             * @description Data da retirada, de hoje para trás (não pode estar no futuro).
+             */
+            dataRetirada: string;
+        };
         /** @description Formato único de erro da API. O status HTTP identifica a classe do erro: 400 validação ou regra de formato, 401 sem token, 403 perfil sem permissão, 404 recurso inexistente, 409 regra de negócio violada (sempre com "codigo"). */
         Erro: {
             /** @description Mensagem em português. Em erro de validação (400) vem no formato "campo: mensagem". */
@@ -499,6 +610,38 @@ export interface components {
             podePedirReagendamento: boolean;
             /** @description Há pedido de retirada pendente na participação da visita; o app esconde as ações do RF19. */
             retiradaPendente: boolean;
+        };
+        /**
+         * @description Quem solicitou a retirada do participante do estudo.
+         * @enum {string}
+         */
+        SolicitanteRetirada: "PARTICIPANTE" | "PESQUISADOR" | "COORDENACAO";
+        /** @description Registro formal da retirada de um participante do estudo. */
+        RetiradaResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            participacaoId: string;
+            /** @example Mudança de cidade */
+            motivo: string;
+            solicitante: components["schemas"]["SolicitanteRetirada"];
+            /**
+             * Format: date
+             * @example 2026-11-18
+             */
+            dataRetirada: string;
+            /** @example Coordenador Demo (Ficticio) */
+            registradoPor: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-18T14:30:00-03:00
+             */
+            registradoEm: string;
+            /**
+             * @description Quantidade de visitas futuras AGENDADA canceladas com o motivo "retirada do estudo".
+             * @example 2
+             */
+            visitasCanceladas: number;
         };
     };
     responses: {
@@ -929,6 +1072,154 @@ export interface operations {
                      * @example {
                      *       "erro": "Pedidos de retirada não podem ser recusados.",
                      *       "codigo": "RETIRADA_NAO_PODE_SER_RECUSADA"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    pedirRetirada: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID do estudo. */
+                estudoId: components["parameters"]["EstudoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoRetiradaRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido criado, com a situação PENDENTE e sem visita. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaSolicitacaoResponse"];
+                };
+            };
+            /** @description Corpo inválido, ciência dos efeitos ausente ou motivo acima de 500 caracteres. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "É obrigatório confirmar ciência dos efeitos da retirada do estudo.",
+                     *       "codigo": "CIENCIA_OBRIGATORIA"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Estudo inexistente ou de outra conta. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Recurso não encontrado",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            /** @description Regra de negócio violada; "codigo" identifica a regra (ordem na descrição da operação). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Já há um pedido de retirada pendente para esta participação.",
+                     *       "codigo": "PEDIDO_RETIRADA_PENDENTE"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    efetivarRetirada: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID da solicitação do participante. */
+                solicitacaoId: components["parameters"]["SolicitacaoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EfetivacaoRetiradaRequest"];
+            };
+        };
+        responses: {
+            /** @description Retirada registrada, com a quantidade de visitas canceladas. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetiradaResponse"];
+                };
+            };
+            /** @description Corpo inválido, motivo curto demais ou data da retirada no futuro. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "A data da retirada não pode estar no futuro.",
+                     *       "codigo": "DATA_RETIRADA_FUTURA"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Solicitação não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Solicitação não encontrada: d7300000-0000-4000-8000-000000002691",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+            /** @description Regra de negócio violada; "codigo" identifica a regra (ordem na descrição da operação). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Esta solicitação já foi respondida.",
+                     *       "codigo": "SOLICITACAO_JA_RESPONDIDA"
                      *     }
                      */
                     "application/json": components["schemas"]["Erro"];

@@ -1,7 +1,7 @@
 # Contrato OpenAPI da Sprint 4 (RF19 a RF22). Mantido pela equipe: edite-o diretamente quando houver divergência com o
 # código, no mesmo Pull Request. Este arquivo cresce a cada PBI e cada PBI acrescenta só os seus caminhos, para evitar
 # conflito de merge. A T123 trouxe as três operações do RF19 no app (PBI-26); a T129 trouxe as quatro operações do
-# atendimento na web (PBI-27).
+# atendimento na web (PBI-27); a T136 trouxe as duas operações da retirada voluntária (PBI-28).
 #
 # Para estender: acrescente os caminhos aqui e uma entrada no catálogo do ContratoOpenApiSprint4Test (o Javadoc da
 # classe traz o roteiro).
@@ -409,6 +409,151 @@ paths:
               example:
                 erro: Pedidos de retirada não podem ser recusados.
                 codigo: RETIRADA_NAO_PODE_SER_RECUSADA
+  /api/me/estudos/{estudoId}/pedido-retirada:
+    post:
+      tags:
+      - Participante (me)
+      summary: Pedir a retirada voluntária de um estudo
+      operationId: pedirRetirada
+      description: |-
+        Cria um pedido de retirada `PENDENTE`. O pedido **não muda a participação nem as visitas**: quem efetiva a
+        retirada é o coordenador (`POST /api/solicitacoes/{solicitacaoId}/retirada`), e um pedido de retirada nunca é
+        recusado. Enquanto o pedido estiver pendente, confirmar presença e pedir reagendamento passam a responder 409
+        com o código de bloqueio do RF19 (visita) e os reagendamentos que já estavam pendentes continuam pendentes até
+        a efetivação. O motivo é **opcional**.
+
+        **Antes** de qualquer verificação abaixo, responde 400 o corpo malformado (`CORPO_INVALIDO`) e o `motivo`
+        acima de 500 caracteres (`VALIDACAO_CAMPOS`).
+
+        As verificações param no primeiro erro, nesta ordem:
+
+        1. 404 `RECURSO_NAO_ENCONTRADO`: o estudo não existe ou a conta não participa dele (nunca 403).
+        2. 409 `ESTUDO_ENCERRADO`: o estudo está encerrado.
+        3. 409 `PARTICIPANTE_JA_RETIRADO`: a participação já está retirada.
+        4. 409 `PEDIDO_RETIRADA_PENDENTE`: já há um pedido de retirada pendente nesta participação.
+        5. 400 `CIENCIA_OBRIGATORIA`: `cienteDosEfeitos` ausente ou falso.
+
+        Perfis: só PARTICIPANTE; ADMINISTRADOR, PESQUISADOR e COORDENADOR recebem 403.
+      parameters:
+      - $ref: '#/components/parameters/EstudoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoRetiradaRequest'
+      responses:
+        '201':
+          description: Pedido criado, com a situação PENDENTE e sem visita.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MinhaSolicitacaoResponse'
+        '400':
+          description: Corpo inválido, ciência dos efeitos ausente ou motivo acima de 500 caracteres.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: É obrigatório confirmar ciência dos efeitos da retirada do estudo.
+                codigo: CIENCIA_OBRIGATORIA
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '404':
+          description: Estudo inexistente ou de outra conta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: Recurso não encontrado
+                codigo: RECURSO_NAO_ENCONTRADO
+        '409':
+          description: Regra de negócio violada; "codigo" identifica a regra (ordem na descrição da operação).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: Já há um pedido de retirada pendente para esta participação.
+                codigo: PEDIDO_RETIRADA_PENDENTE
+  /api/solicitacoes/{solicitacaoId}/retirada:
+    post:
+      tags:
+      - Solicitações
+      summary: Efetivar um pedido de retirada
+      operationId: efetivarRetirada
+      description: |-
+        Efetiva a retirada pedida pelo participante, chamando o registro de retirada do RF16 com o solicitante
+        **sempre `PARTICIPANTE`** (definido pelo servidor, o corpo não o aceita). Em **uma única transação**: o pedido
+        vira `ATENDIDA`, a participação passa a `RETIRADO`, as visitas futuras `AGENDADA` são canceladas com o motivo
+        "retirada do estudo" e os pedidos de reagendamento pendentes da participação são recusados com a resposta
+        "participante retirado". A vaga continua ocupada. Se qualquer regra falhar, nada é gravado.
+
+        **Antes** de qualquer verificação abaixo, responde 400 o corpo malformado ou com data fora do formato
+        (`CORPO_INVALIDO`) e `dataRetirada` ausente ou `motivo` acima de 500 caracteres (`VALIDACAO_CAMPOS`).
+
+        As verificações param no primeiro erro, nesta ordem:
+
+        1. 404 `RECURSO_NAO_ENCONTRADO`: a solicitação não existe.
+        2. 409 `TIPO_DE_SOLICITACAO_INCOMPATIVEL`: o pedido é de reagendamento e não pode ser efetivado como retirada.
+        3. 409 `SOLICITACAO_JA_RESPONDIDA`: a solicitação não está mais `PENDENTE`.
+        4. Regras da retirada (RF16): 409 `PARTICIPANTE_JA_RETIRADO`, 409 `ESTUDO_ENCERRADO`, 400 `MOTIVO_OBRIGATORIO`
+           (motivo com menos de 5 caracteres, sem contar os espaços das pontas) e 400 `DATA_RETIRADA_FUTURA`.
+
+        O diálogo do coordenador já vem preenchido com o motivo do pedido; se ele tiver menos de 5 caracteres, vem com
+        "Retirada solicitada pelo participante pelo aplicativo".
+
+        Perfis: só COORDENADOR; PESQUISADOR, ADMINISTRADOR e PARTICIPANTE recebem 403.
+      parameters:
+      - $ref: '#/components/parameters/SolicitacaoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EfetivacaoRetiradaRequest'
+      responses:
+        '201':
+          description: Retirada registrada, com a quantidade de visitas canceladas.
+          content:
+            application/json:
+              schema:
+                $ref: './openapi-sprint3.yaml#/components/schemas/RetiradaResponse'
+        '400':
+          description: Corpo inválido, motivo curto demais ou data da retirada no futuro.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: A data da retirada não pode estar no futuro.
+                codigo: DATA_RETIRADA_FUTURA
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '404':
+          description: Solicitação não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: 'Solicitação não encontrada: d7300000-0000-4000-8000-000000002691'
+                codigo: RECURSO_NAO_ENCONTRADO
+        '409':
+          description: Regra de negócio violada; "codigo" identifica a regra (ordem na descrição da operação).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: Esta solicitação já foi respondida.
+                codigo: SOLICITACAO_JA_RESPONDIDA
 components:
   securitySchemes:
     bearerAuth:
@@ -726,6 +871,48 @@ components:
       - resposta
       example:
         resposta: Sem horário nessa semana
+    PedidoRetiradaRequest:
+      type: object
+      description: |-
+        Pedido de retirada voluntária de um estudo. A ciência dos efeitos é obrigatória (sem ela, 400
+        `CIENCIA_OBRIGATORIA`); o motivo é opcional.
+      properties:
+        cienteDosEfeitos:
+          type: boolean
+          description: |-
+            O participante declara que entende os efeitos: visitas futuras canceladas e participação encerrada.
+            Ausente ou falso responde 400 `CIENCIA_OBRIGATORIA`.
+        motivo:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Por que o participante pede a retirada (opcional). Em branco vale como não informado.
+      required:
+      - cienteDosEfeitos
+      example:
+        cienteDosEfeitos: true
+        motivo: Mudança de cidade
+    EfetivacaoRetiradaRequest:
+      type: object
+      description: |-
+        Dados para efetivar um pedido de retirada. O solicitante não é enviado: é sempre `PARTICIPANTE`. O motivo
+        segue o registro de retirada do RF16.
+      properties:
+        motivo:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Motivo da retirada. O mínimo vale sem contar os espaços das pontas.
+        dataRetirada:
+          type: string
+          format: date
+          description: Data da retirada, de hoje para trás (não pode estar no futuro).
+      required:
+      - motivo
+      - dataRetirada
+      example:
+        motivo: Mudança de cidade
+        dataRetirada: '2026-12-10'
     Erro:
       type: object
       description: 'Formato único de erro da API. O status HTTP identifica a classe do erro: 400 validação ou regra

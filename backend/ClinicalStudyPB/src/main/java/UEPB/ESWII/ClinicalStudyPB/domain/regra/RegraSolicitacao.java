@@ -29,6 +29,8 @@ import UEPB.ESWII.ClinicalStudyPB.service.ValidacaoRegraException;
  *   <li>pedido: sem outro pedido pendente na visita (409); depois, os dados digitados: motivo de ao menos 5
  *       caracteres e data preferida não anterior a hoje (400).</li>
  * </ol>
+ * O pedido de retirada (RF20; T136) tem sequência própria: estudo encerrado, participação já retirada e pedido de
+ * retirada já pendente (409); depois a ciência dos efeitos (400) e o tamanho do motivo, que é opcional (400).
  *
  * <h2>Como estender</h2>
  * Uma verificação nova entra como uma linha em {@link #impedimentoDaVisita}, {@link #impedimentoDaConfirmacao} ou
@@ -52,6 +54,10 @@ public final class RegraSolicitacao {
     public static final String RESPOSTA_OBRIGATORIA = "RESPOSTA_OBRIGATORIA";
     public static final String TIPO_DE_SOLICITACAO_INCOMPATIVEL = "TIPO_DE_SOLICITACAO_INCOMPATIVEL";
     public static final String RETIRADA_NAO_PODE_SER_RECUSADA = "RETIRADA_NAO_PODE_SER_RECUSADA";
+    public static final String ESTUDO_ENCERRADO = "ESTUDO_ENCERRADO";
+    public static final String PARTICIPANTE_JA_RETIRADO = "PARTICIPANTE_JA_RETIRADO";
+    public static final String PEDIDO_RETIRADA_PENDENTE = "PEDIDO_RETIRADA_PENDENTE";
+    public static final String CIENCIA_OBRIGATORIA = "CIENCIA_OBRIGATORIA";
 
     /** Mínimo de caracteres do motivo e da resposta, depois do {@code trim}. */
     public static final int MOTIVO_TAMANHO_MINIMO = MaquinaEstadosVisita.MOTIVO_TAMANHO_MINIMO;
@@ -284,6 +290,75 @@ public final class RegraSolicitacao {
         if (dataPreferida != null && dataPreferida.isBefore(hoje)) {
             return Optional.of(Violacao.validacao(DATA_PREFERIDA_NO_PASSADO,
                     "A data preferida não pode ser anterior a hoje."));
+        }
+        return Optional.empty();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Pedido de retirada (RF20; T136)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * {@code true} quando a participação pode abrir um pedido de retirada (sem olhar ciência nem motivo).
+     */
+    public static boolean podeSolicitarRetirada(StatusEstudo estudoStatus, boolean participacaoRetirada,
+            boolean retiradaPendente) {
+        return impedimentoDoPedidoRetirada(estudoStatus, participacaoRetirada, retiradaPendente).isEmpty();
+    }
+
+    /**
+     * Valida a abertura do pedido de retirada na ordem do RQ-T136-02 e normaliza o motivo opcional.
+     * Motivo é aparado; vazio ou em branco vira {@code null}; máximo de {@link #MOTIVO_TAMANHO_MAXIMO} caracteres.
+     *
+     * @return motivo normalizado (aparado ou {@code null} se vazio)
+     */
+    public static String validarPedidoRetirada(StatusEstudo estudoStatus, boolean participacaoRetirada,
+            boolean retiradaPendente, Boolean cienteDosEfeitos, String motivo) {
+        impedimentoDoPedidoRetirada(estudoStatus, participacaoRetirada, retiradaPendente)
+                .ifPresent(v -> {
+                    throw v.comoExcecao();
+                });
+
+        if (!Boolean.TRUE.equals(cienteDosEfeitos)) {
+            throw Violacao.validacao(CIENCIA_OBRIGATORIA,
+                    "É obrigatório confirmar ciência dos efeitos da retirada do estudo.")
+                    .comoExcecao();
+        }
+
+        if (motivo == null) {
+            return null;
+        }
+        String aparado = motivo.trim();
+        if (aparado.isEmpty()) {
+            return null;
+        }
+        if (aparado.length() > MOTIVO_TAMANHO_MAXIMO) {
+            throw Violacao.validacao(VALIDACAO_CAMPOS,
+                    "motivo: O motivo deve ter no máximo " + MOTIVO_TAMANHO_MAXIMO + " caracteres.")
+                    .comoExcecao();
+        }
+        return aparado;
+    }
+
+    /**
+     * Sequência do pedido de retirada (convenções, seção 4): estudo encerrado, participação já retirada e pedido de
+     * retirada já pendente. Diferente da sequência da visita: aqui o estudo só é impedimento quando encerrado, e o
+     * segundo pedido tem código próprio ({@link #PEDIDO_RETIRADA_PENDENTE}), que não se confunde com
+     * {@link #RETIRADA_PENDENTE}, o bloqueio do RF19.
+     */
+    private static Optional<Violacao> impedimentoDoPedidoRetirada(StatusEstudo estudoStatus,
+            boolean participacaoRetirada, boolean retiradaPendente) {
+        if (estudoStatus == StatusEstudo.ENCERRADO) {
+            return Optional.of(Violacao.conflito(ESTUDO_ENCERRADO,
+                    "O estudo está encerrado: não é possível pedir a retirada."));
+        }
+        if (participacaoRetirada) {
+            return Optional.of(Violacao.conflito(PARTICIPANTE_JA_RETIRADO,
+                    "A sua participação neste estudo já foi encerrada pela retirada."));
+        }
+        if (retiradaPendente) {
+            return Optional.of(Violacao.conflito(PEDIDO_RETIRADA_PENDENTE,
+                    "Já há um pedido de retirada pendente para esta participação."));
         }
         return Optional.empty();
     }

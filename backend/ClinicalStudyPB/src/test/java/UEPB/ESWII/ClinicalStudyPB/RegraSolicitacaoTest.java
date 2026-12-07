@@ -563,4 +563,103 @@ class RegraSolicitacaoTest {
         assertThatThrownBy(() -> RegraSolicitacao.validarConfirmacao(null, StatusEstudo.EXECUCAO, false, false, AGORA))
                 .isInstanceOf(NullPointerException.class);
     }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // T136 (RF20): pedido de retirada e bloqueio do RF19 com retirada pendente
+    // ---------------------------------------------------------------------------------------------------------
+
+    private static String codigoDoPedidoRetirada(StatusEstudo estudo, boolean retirado, boolean retiradaPendente,
+            Boolean cienteDosEfeitos, String motivo) {
+        try {
+            RegraSolicitacao.validarPedidoRetirada(estudo, retirado, retiradaPendente, cienteDosEfeitos, motivo);
+            return null;
+        } catch (ConflitoRegraException ex) {
+            return ex.getCodigo();
+        } catch (ValidacaoRegraException ex) {
+            return ex.getCodigo();
+        }
+    }
+
+    @Test
+    @DisplayName("T136: pedido de retirada válido aceita motivo opcional nulo, em branco ou até 500 caracteres")
+    void pedidoDeRetiradaValidoENormalizacaoDoMotivo() {
+        assertThat(RegraSolicitacao.validarPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true, null))
+                .isNull();
+        assertThat(RegraSolicitacao.validarPedidoRetirada(StatusEstudo.RECRUTAMENTO, false, false, true, ""))
+                .isNull();
+        assertThat(RegraSolicitacao.validarPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true, "   "))
+                .isNull();
+        assertThat(RegraSolicitacao.validarPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true,
+                "  Mudança de cidade  ")).isEqualTo("Mudança de cidade");
+
+        String quinhentos = "m".repeat(500);
+        assertThat(RegraSolicitacao.validarPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true, quinhentos))
+                .hasSize(500);
+        assertThat(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true, quinhentos + "x"))
+                .isEqualTo("VALIDACAO_CAMPOS");
+    }
+
+    @Test
+    @DisplayName("T136: pedido de retirada percorre os códigos na ordem definida")
+    void ordemDoPedidoDeRetirada() {
+        List<String> observados = new ArrayList<>();
+
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.ENCERRADO, true, true, false, "x".repeat(501)));
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, true, true, false, "x".repeat(501)));
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, true, false, "x".repeat(501)));
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, false, false, "x".repeat(501)));
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, false, null, "x".repeat(501)));
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true, "x".repeat(501)));
+        observados.add(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, false, true, "Motivo válido"));
+
+        assertThat(observados).containsExactly(
+                "ESTUDO_ENCERRADO",
+                "PARTICIPANTE_JA_RETIRADO",
+                "PEDIDO_RETIRADA_PENDENTE",
+                "CIENCIA_OBRIGATORIA",
+                "CIENCIA_OBRIGATORIA",
+                "VALIDACAO_CAMPOS",
+                null);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = StatusEstudo.class, names = "ENCERRADO", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("T136 RQ-02: só o estudo encerrado impede o pedido de retirada; os outros estados não")
+    void soOEstudoEncerradoImpedeOPedidoDeRetirada(StatusEstudo estudo) {
+        assertThat(codigoDoPedidoRetirada(estudo, false, false, true, null)).isNull();
+        assertThat(RegraSolicitacao.podeSolicitarRetirada(estudo, false, false)).isTrue();
+        assertThat(RegraSolicitacao.podeSolicitarRetirada(StatusEstudo.ENCERRADO, false, false)).isFalse();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02: o segundo pedido pendente tem código próprio, diferente do bloqueio do RF19")
+    void segundoPedidoDeRetiradaTemCodigoProprio() {
+        assertThat(codigoDoPedidoRetirada(StatusEstudo.EXECUCAO, false, true, true, null))
+                .isEqualTo("PEDIDO_RETIRADA_PENDENTE")
+                .isNotEqualTo(RegraSolicitacao.RETIRADA_PENDENTE);
+        assertThat(RegraSolicitacao.podeSolicitarRetirada(StatusEstudo.EXECUCAO, false, true)).isFalse();
+        assertThat(RegraSolicitacao.podeSolicitarRetirada(StatusEstudo.EXECUCAO, true, false)).isFalse();
+        assertThat(RegraSolicitacao.podeSolicitarRetirada(StatusEstudo.EXECUCAO, false, false)).isTrue();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02: o 409 do pedido de retirada é conflito e a ciência ausente é erro 400, com código")
+    void naturezaDosErrosDoPedidoDeRetirada() {
+        assertThatThrownBy(() -> RegraSolicitacao.validarPedidoRetirada(StatusEstudo.ENCERRADO, false, false, true, null))
+                .isInstanceOf(ConflitoRegraException.class).hasMessageContaining("encerrado");
+        assertThatThrownBy(() -> RegraSolicitacao.validarPedidoRetirada(StatusEstudo.EXECUCAO, false, false, false, null))
+                .isInstanceOf(ValidacaoRegraException.class)
+                .extracting(e -> ((ValidacaoRegraException) e).getCodigo()).isEqualTo("CIENCIA_OBRIGATORIA");
+    }
+
+    @Test
+    @DisplayName("T136: retirada pendente bloqueia confirmação e pedido de reagendamento no RF19")
+    void retiradaPendenteBloqueiaConfirmacaoEReagendamento() {
+        Entrada e = Entrada.valida().comRetiradaPendente(true);
+
+        assertThat(codigoDaConfirmacao(e)).isEqualTo("RETIRADA_PENDENTE");
+        assertThat(e.podeConfirmar()).isFalse();
+        assertThat(codigoDoPedido(e)).isEqualTo("RETIRADA_PENDENTE");
+        assertThat(e.podePedir()).isFalse();
+    }
 }

@@ -615,4 +615,197 @@ class SolicitacaoParticipanteServiceTest {
         assertThat(servico.listar(null)).isEmpty();
         verifyNoMoreInteractions(solicitacoes);
     }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // T136 (RF20): pedido de retirada
+    // ---------------------------------------------------------------------------------------------------------
+
+    private final UUID estudoId = UUID.randomUUID();
+
+    private void nadaFoiGravadoNoPedidoDeRetirada() {
+        verify(solicitacoes, never()).saveAndFlush(any());
+        verify(solicitacoes, never()).save(any());
+        verify(participacoes, never()).saveAndFlush(any());
+        verify(participacoes, never()).save(any());
+        verify(visitas, never()).saveAndFlush(any());
+        verify(visitas, never()).save(any());
+    }
+
+    private void contaTemAParticipacaoNoEstudo() {
+        when(acesso.idDaParticipacaoNoEstudo(usuarioId, estudoId)).thenReturn(participacaoId);
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01/03/04: o pedido de retirada pega só o id, bloqueia a participação e grava PENDENTE sem visita")
+    void pedirRetiradaGravaOPedido() {
+        contaTemAParticipacaoNoEstudo();
+
+        SolicitacaoParticipante pedido = servico.pedirRetirada(usuarioId, estudoId, true, "  Mudança de cidade  ");
+
+        assertThat(pedido.getTipo()).isEqualTo(TipoSolicitacao.RETIRADA);
+        assertThat(pedido.getSituacao()).isEqualTo(SituacaoSolicitacao.PENDENTE);
+        assertThat(pedido.getMotivo()).isEqualTo("Mudança de cidade");
+        assertThat(pedido.getVisitaAgendada()).isNull();
+        assertThat(pedido.getDataPreferida()).isNull();
+        assertThat(pedido.getParticipacao()).isSameAs(participacao);
+        assertThat(pedido.getCriadoEm()).isEqualTo(AGORA);
+
+        InOrder ordem = inOrder(acesso, participacoes, solicitacoes);
+        ordem.verify(acesso).idDaParticipacaoNoEstudo(usuarioId, estudoId);
+        ordem.verify(participacoes).buscarComBloqueio(participacaoId);
+        ordem.verify(solicitacoes).saveAndFlush(any(SolicitacaoParticipante.class));
+        // não carrega a participação por outro caminho antes do bloqueio
+        verify(acesso, never()).participacaoDoEstudo(any(), any());
+        verify(acesso, never()).participacoesDe(any());
+        verify(participacoes, never()).findById(any());
+        verify(participacoes, never()).getReferenceById(any());
+    }
+
+    @Test
+    @DisplayName("T136 RQ-04: o pedido não muda a participação nem as visitas")
+    void pedirRetiradaNaoMudaNada() {
+        contaTemAParticipacaoNoEstudo();
+
+        servico.pedirRetirada(usuarioId, estudoId, true, null);
+
+        assertThat(participacao.estaRetirada()).isFalse();
+        assertThat(visita.getSituacao()).isEqualTo(SituacaoVisita.AGENDADA);
+        verify(participacoes, never()).saveAndFlush(any());
+        verify(visitas, never()).saveAndFlush(any());
+        verify(visitas, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", "   "})
+    @DisplayName("T136 RQ-03: motivo vazio ou em branco vira nulo, sem erro")
+    void motivoVazioViraNulo(String motivo) {
+        contaTemAParticipacaoNoEstudo();
+
+        assertThat(servico.pedirRetirada(usuarioId, estudoId, true, motivo).getMotivo()).isNull();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-03: motivo com 500 caracteres passa; com 501 dá 400 VALIDACAO_CAMPOS e não grava")
+    void motivoNoLimiteEAcima() {
+        contaTemAParticipacaoNoEstudo();
+
+        assertThat(servico.pedirRetirada(usuarioId, estudoId, true, "m".repeat(500)).getMotivo()).hasSize(500);
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, true, "m".repeat(501)))
+                .isInstanceOf(ValidacaoRegraException.class)
+                .extracting(e -> codigoDe(e)).isEqualTo("VALIDACAO_CAMPOS");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.NullSource
+    @org.junit.jupiter.params.provider.ValueSource(booleans = false)
+    @DisplayName("T136 RQ-02: sem ciência dos efeitos (nula ou falsa) dá 400 CIENCIA_OBRIGATORIA e não grava")
+    void semCiencia(Boolean ciencia) {
+        contaTemAParticipacaoNoEstudo();
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, ciencia, "Mudança de cidade"))
+                .isInstanceOf(ValidacaoRegraException.class)
+                .extracting(e -> codigoDe(e)).isEqualTo("CIENCIA_OBRIGATORIA");
+
+        nadaFoiGravadoNoPedidoDeRetirada();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02: estudo encerrado dá 409 ESTUDO_ENCERRADO e não grava")
+    void estudoEncerrado() {
+        contaTemAParticipacaoNoEstudo();
+        participacao.getEstudo().setStatus(StatusEstudo.ENCERRADO);
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, true, null))
+                .isInstanceOf(ConflitoRegraException.class)
+                .extracting(e -> codigoDe(e)).isEqualTo("ESTUDO_ENCERRADO");
+
+        nadaFoiGravadoNoPedidoDeRetirada();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02: participação já retirada dá 409 PARTICIPANTE_JA_RETIRADO e não grava")
+    void participanteJaRetirado() {
+        contaTemAParticipacaoNoEstudo();
+        participacao.retirar();
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, true, null))
+                .isInstanceOf(ConflitoRegraException.class)
+                .extracting(e -> codigoDe(e)).isEqualTo("PARTICIPANTE_JA_RETIRADO");
+
+        nadaFoiGravadoNoPedidoDeRetirada();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02: segundo pedido pendente dá 409 PEDIDO_RETIRADA_PENDENTE e não grava")
+    void pedidoDeRetiradaDuplicado() {
+        contaTemAParticipacaoNoEstudo();
+        when(solicitacoes.existsByParticipacaoIdAndTipoAndSituacao(participacaoId, TipoSolicitacao.RETIRADA,
+                SituacaoSolicitacao.PENDENTE)).thenReturn(true);
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, true, null))
+                .isInstanceOf(ConflitoRegraException.class)
+                .extracting(e -> codigoDe(e)).isEqualTo("PEDIDO_RETIRADA_PENDENTE");
+
+        nadaFoiGravadoNoPedidoDeRetirada();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02: com tudo errado, o primeiro código da ordem é o devolvido (encerrado antes de retirado, retirado antes de duplicado)")
+    void ordemDosCodigosNoServico() {
+        contaTemAParticipacaoNoEstudo();
+        participacao.getEstudo().setStatus(StatusEstudo.ENCERRADO);
+        participacao.retirar();
+        when(solicitacoes.existsByParticipacaoIdAndTipoAndSituacao(participacaoId, TipoSolicitacao.RETIRADA,
+                SituacaoSolicitacao.PENDENTE)).thenReturn(true);
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, false, "m".repeat(501)))
+                .extracting(e -> codigoDe(e)).isEqualTo("ESTUDO_ENCERRADO");
+
+        participacao.getEstudo().setStatus(StatusEstudo.EXECUCAO);
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, false, "m".repeat(501)))
+                .extracting(e -> codigoDe(e)).isEqualTo("PARTICIPANTE_JA_RETIRADO");
+    }
+
+    @Test
+    @DisplayName("T136 RQ-06: reagendamento pendente não impede o pedido de retirada e continua pendente")
+    void reagendamentoPendenteContinuaPendente() {
+        contaTemAParticipacaoNoEstudo();
+        when(solicitacoes.existsByParticipacaoIdAndTipoAndSituacao(participacaoId, TipoSolicitacao.REAGENDAMENTO,
+                SituacaoSolicitacao.PENDENTE)).thenReturn(true);
+
+        assertThat(servico.pedirRetirada(usuarioId, estudoId, true, null).getTipo()).isEqualTo(TipoSolicitacao.RETIRADA);
+
+        // só a consulta da retirada pendente; nenhum pedido de reagendamento é lido nem alterado
+        verify(solicitacoes).existsByParticipacaoIdAndTipoAndSituacao(participacaoId, TipoSolicitacao.RETIRADA,
+                SituacaoSolicitacao.PENDENTE);
+        verify(solicitacoes, never()).existsByParticipacaoIdAndTipoAndSituacao(participacaoId,
+                TipoSolicitacao.REAGENDAMENTO, SituacaoSolicitacao.PENDENTE);
+        verify(solicitacoes, never()).findByParticipacaoIdAndSituacao(any(), any());
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01: estudo de outra conta (ou inexistente) dá 404 e nada é bloqueado nem gravado")
+    void estudoDeOutraContaDa404() {
+        when(acesso.idDaParticipacaoNoEstudo(usuarioId, estudoId))
+                .thenThrow(new RecursoNaoEncontradoException("Recurso não encontrado"));
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, true, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        verifyNoInteractions(participacoes);
+        nadaFoiGravadoNoPedidoDeRetirada();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01: participação que sumiu entre a consulta do id e o bloqueio dá 404")
+    void participacaoSumiuNoPedidoDeRetirada() {
+        contaTemAParticipacaoNoEstudo();
+        when(participacoes.buscarComBloqueio(participacaoId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuarioId, estudoId, true, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        nadaFoiGravadoNoPedidoDeRetirada();
+    }
 }

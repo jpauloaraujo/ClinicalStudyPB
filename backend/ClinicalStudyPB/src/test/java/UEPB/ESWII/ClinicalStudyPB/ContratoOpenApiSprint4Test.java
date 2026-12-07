@@ -107,7 +107,19 @@ class ContratoOpenApiSprint4Test {
             new Operacao("POST /api/solicitacoes/{solicitacaoId}/recusa", "200", "SolicitacaoResponse", "RecusaRequest",
                     Set.of("400", "401", "403", "404", "409"),
                     List.of("RETIRADA_NAO_PODE_SER_RECUSADA", "SOLICITACAO_JA_RESPONDIDA", "RESPOSTA_OBRIGATORIA"),
-                    null));
+                    null),
+            // PBI-28 (T136; publicados na T137 e na T138)
+            new Operacao("POST /api/me/estudos/{estudoId}/pedido-retirada", "201", "MinhaSolicitacaoResponse",
+                    "PedidoRetiradaRequest", Set.of("400", "401", "403", "404", "409"),
+                    List.of("ESTUDO_ENCERRADO", "PARTICIPANTE_JA_RETIRADO", "PEDIDO_RETIRADA_PENDENTE",
+                            "CIENCIA_OBRIGATORIA"),
+                    "T137"),
+            new Operacao("POST /api/solicitacoes/{solicitacaoId}/retirada", "201", "RetiradaResponse",
+                    "EfetivacaoRetiradaRequest", Set.of("400", "401", "403", "404", "409"),
+                    List.of("TIPO_DE_SOLICITACAO_INCOMPATIVEL", "SOLICITACAO_JA_RESPONDIDA",
+                            "PARTICIPANTE_JA_RETIRADO", "ESTUDO_ENCERRADO", "MOTIVO_OBRIGATORIO",
+                            "DATA_RETIRADA_FUTURA"),
+                    "T138"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -272,9 +284,8 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T129 RQ-01/08: o contrato soma 7 operações e a listagem declara filtros e paginação")
+    @DisplayName("T129 RQ-01/08: a listagem das solicitações declara filtros e paginação")
     void listagemDoEstudoDeclaraFiltrosEPaginacao() {
-        assertThat(CATALOGO).hasSize(7);
         List<?> parametros = (List<?>) CONTRATO.operacao("GET /api/estudos/{estudoId}/solicitacoes").get("parameters");
         Map<String, Map<String, Object>> porNome = parametros.stream()
                 .map(p -> CONTRATO.resolver(mapa(p)))
@@ -342,6 +353,57 @@ class ContratoOpenApiSprint4Test {
         assertThat(CONTRATO.obrigatorios("RecusaRequest")).containsExactly("resposta");
         assertThat(recusa.get("resposta")).containsEntry("minLength", 5).containsEntry("maxLength", 500);
         assertThat(mapa(CONTRATO.schema("RecusaRequest").get("example")).keySet()).containsExactly("resposta");
+    }
+
+    @Test
+    @DisplayName("T136 RQ-08: o contrato soma 9 operações e as duas da retirada ficam pendentes até as T137 e T138")
+    void contratoSoma9OperacoesEAsDaRetiradaFicamPendentes() {
+        assertThat(CATALOGO).hasSize(9);
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
+                .containsExactlyInAnyOrder("POST /api/me/estudos/{estudoId}/pedido-retirada",
+                        "POST /api/solicitacoes/{solicitacaoId}/retirada");
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::pendenteAte)
+                .containsExactlyInAnyOrder("T137", "T138");
+    }
+
+    @Test
+    @DisplayName("T136 RQ-07: PedidoRetiradaRequest tem ciência obrigatória, motivo opcional de até 500 e exemplo")
+    void pedidoDeRetirada() {
+        Map<String, Map<String, Object>> campos = CONTRATO.campos("PedidoRetiradaRequest");
+
+        assertThat(campos.keySet()).containsExactly("cienteDosEfeitos", "motivo");
+        assertThat(CONTRATO.obrigatorios("PedidoRetiradaRequest")).containsExactly("cienteDosEfeitos");
+        assertThat(campos.get("cienteDosEfeitos")).containsEntry("type", "boolean");
+        assertThat(campos.get("motivo")).containsEntry("maxLength", 500).containsEntry("nullable", true)
+                .doesNotContainKey("minLength");
+        assertThat(mapa(CONTRATO.schema("PedidoRetiradaRequest").get("example")).keySet())
+                .containsExactly("cienteDosEfeitos", "motivo");
+    }
+
+    @Test
+    @DisplayName("T136 RQ-07: EfetivacaoRetiradaRequest não aceita solicitante e exige motivo e data da retirada")
+    void efetivacaoDaRetirada() {
+        Map<String, Map<String, Object>> campos = CONTRATO.campos("EfetivacaoRetiradaRequest");
+
+        assertThat(campos.keySet()).containsExactly("motivo", "dataRetirada");
+        assertThat(CONTRATO.obrigatorios("EfetivacaoRetiradaRequest")).containsExactlyInAnyOrder("motivo", "dataRetirada");
+        assertThat(campos.get("motivo")).containsEntry("minLength", 5).containsEntry("maxLength", 500);
+        assertThat(campos.get("dataRetirada")).containsEntry("format", "date");
+        assertThat(mapa(CONTRATO.schema("EfetivacaoRetiradaRequest").get("example")).keySet())
+                .containsExactly("motivo", "dataRetirada");
+    }
+
+    @Test
+    @DisplayName("T136 RQ-07: a efetivação responde com o RetiradaResponse da Sprint 3 e só o coordenador a usa")
+    void efetivacaoResponde201ComARetiradaDaSprint3() {
+        Map<String, Object> operacao = CONTRATO.operacao("POST /api/solicitacoes/{solicitacaoId}/retirada");
+
+        assertThat((String) mapa(json(CONTRATO.resposta("POST /api/solicitacoes/{solicitacaoId}/retirada", "201"))
+                .get("schema")).get("$ref")).isEqualTo("./openapi-sprint3.yaml#/components/schemas/RetiradaResponse");
+        assertThat((String) operacao.get("description")).contains("PARTICIPANTE").contains("COORDENADOR")
+                .contains("participante retirado").contains("retirada do estudo");
+        assertThat((String) CONTRATO.operacao("POST /api/me/estudos/{estudoId}/pedido-retirada").get("description"))
+                .contains("não muda a participação nem as visitas").contains("opcional");
     }
 
     @Test
