@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ErroApi } from '@/api/erro';
+import { estudosApi, type MeuEstudo, type MeuEstudoDetalhe } from '@/api/estudos';
 import { solicitacoesApi, type MinhaSolicitacao } from '@/api/solicitacoes';
 import { visitasApi, type MinhaVisita } from '@/api/visitas';
+import EstudosScreen from '@/app/(tabs)/estudos';
+import DetalheEstudoScreen from '@/app/estudos/[estudoId]';
+import RetiradaScreen from '@/app/estudos/retirada';
 import PedidosScreen from '@/app/pedidos';
 import PerfilScreen from '@/app/(tabs)/perfil';
 import VisitasScreen from '@/app/(tabs)/visitas';
@@ -101,6 +105,25 @@ const retornoBComPedido = visita({
   podePedirReagendamento: false,
   pedidoPendente: { id: 's-1', motivo: 'Consulta no mesmo horário', dataPreferida: null, criadoEm: '2026-12-02T08:20:00-03:00' },
 });
+const estudo: MeuEstudo = {
+  participacaoId: 'p-1',
+  estudoId: 'e-1',
+  titulo: 'Demo - Solicitações do participante',
+  resumo: 'Demonstrar a confirmação de presença e o pedido de reagendamento.',
+  statusEstudo: 'EXECUCAO',
+  dataInclusao: '2026-12-02',
+  situacaoParticipacao: 'ATIVO',
+};
+const detalheDoEstudo: MeuEstudoDetalhe = {
+  ...estudo,
+  objetivo: 'Demonstrar o fluxo com dados fictícios.',
+  dataInicio: '2026-11-01',
+  dataFim: '2027-06-01',
+  retirada: null,
+  pedidoRetiradaPendente: null,
+  podeSolicitarRetirada: true,
+} as MeuEstudoDetalhe;
+const retornoAComRetiradaPendente = visita({ podeConfirmar: false, podePedirReagendamento: false, retiradaPendente: true });
 const pedido: MinhaSolicitacao = {
   id: 's-1',
   tipo: 'REAGENDAMENTO',
@@ -197,6 +220,51 @@ describe('Identificadores do fluxo E2E do RF19 (T128)', () => {
     await fireEvent.press(screen.getByTestId('botao-enviar-pedido'));
     await screen.findByTestId('erro-motivo');
     expect(screen.getByTestId('erro-motivo').props.children).toBe(MSG_MOTIVO_OBRIGATORIO);
+  });
+
+  it('RF20 · Estudos: o cartão do estudo que o fluxo abre', async () => {
+    jest.spyOn(estudosApi, 'listar').mockResolvedValue([estudo]);
+    await render(<EstudosScreen />);
+    await screen.findAllByTestId('cartao-estudo');
+    anotar();
+  });
+
+  it('RF20 · Detalhe do estudo: botão de solicitar retirada', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue(detalheDoEstudo);
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('botao-solicitar-retirada');
+    anotar();
+  });
+
+  it('RF20 · Detalhe do estudo: com o pedido pendente mostra o aviso e some o botão', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue({
+      ...detalheDoEstudo,
+      pedidoRetiradaPendente: { id: 's-9', criadoEm: '2026-12-08T12:00:00-03:00' },
+      podeSolicitarRetirada: false,
+    });
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('texto-retirada-solicitada');
+    anotar();
+    expect(screen.queryByTestId('botao-solicitar-retirada')).toBeNull();
+  });
+
+  it('RF20 · Retirada: ciência obrigatória, motivo, envio e confirmação', async () => {
+    definirParametros({ estudoId: 'e-1', titulo: 'Demo - Solicitações do participante' });
+    await render(<RetiradaScreen />);
+    expect(screen.getByTestId('botao-enviar-retirada').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('caixa-ciencia'));
+    await fireEvent.changeText(screen.getByTestId('campo-motivo-retirada'), 'Mudança de cidade');
+    anotar();
+    await fireEvent.press(screen.getByTestId('botao-enviar-retirada'));
+    await screen.findByTestId('botao-confirmar-retirada');
+    anotar();
+  });
+
+  it('RF20 · Detalhe da visita com retirada pendente: aviso e sem os botões do RF19', async () => {
+    await abrirDetalhe(retornoAComRetiradaPendente);
+    anotar();
+    expect(screen.queryByTestId('botao-pedir-reagendamento')).toBeNull();
+    expect(screen.queryByTestId('botao-confirmar-presenca')).toBeNull();
   });
 
   it('Meus pedidos: o cartão do pedido pendente', async () => {

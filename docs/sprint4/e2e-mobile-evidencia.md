@@ -38,3 +38,42 @@ Depois da execução: copie `rf19-confirmacao.png`, `rf19-erro-data-preferida.pn
 | `rf19-meus-pedidos` | Perfil > Meus pedidos | Cartão "Reagendamento", "Pendente" e o motivo |
 
 (As imagens **ainda não existem**; esta tabela só descreve o que o fluxo vai capturar.)
+
+---
+
+# Evidência do E2E mobile do RF20 (T142)
+
+> Guia: [T142](../design/sprint4/T142-e2e-mobile-e-web-capturas-e-passagem-de-bastao.md) · Fluxo: `mobile/ClinicalStudyPB/.maestro/fluxo-solicitacoes.yaml` (passos 8 e 9)
+
+## 1. Situação: fluxo escrito, **execução em emulador não realizada** (RQ-T142-07)
+
+| Item | Estado |
+|---|---|
+| Passos 8 e 9 do `.maestro/fluxo-solicitacoes.yaml`: aba Estudos, **Solicitar retirada**, envio desabilitado sem a ciência, ciência e motivo, confirmação em dois passos, aviso **Retirada solicitada**, botão sumido e, em Visitas > Retorno A, o aviso de retirada em análise sem os botões do RF19 | Escritos. **Não validados pelo Maestro** |
+| Identificadores e textos dos passos nas telas | **Conferidos automaticamente** por `identificadores-solicitacoes-e2e.test.tsx` (agora 16 testes), que lê o YAML e falha se um identificador ou texto do fluxo não existir em alguma tela |
+| Mesmo roteiro pela API | **Executado** no E2E Playwright `retirada-voluntaria.spec.ts` (participante pede a retirada pela API, o coordenador efetiva na web e a API confirma `RETIRADO`) e em `PedidoRetiradaEndpointTest` e `EfetivacaoRetiradaTest` |
+| **Execução em emulador e capturas `rf20-pedido-app` e `rf20-ciencia-obrigatoria`** | **Não executada. Nenhuma captura foi gerada** |
+
+**Por que não foi executada:** a máquina em que a task foi implementada (07/12/2026) não tem `adb`, `emulator` nem `maestro` (`command not found` nos três). Por isso **não há imagem do app do RF20** neste repositório e o README só referencia as capturas da web (`rf20-solicitacao-web` e `rf20-efetivada`, geradas pelo Playwright).
+
+## 2. Como executar
+
+Igual ao RF19 (seção 2 acima), com um **banco recém-criado**: o fluxo agora também cria um pedido de retirada, então repetir sobre o mesmo banco falha.
+
+```bash
+docker compose down -v && docker compose up --build -d --wait
+cd mobile/ClinicalStudyPB
+EXPO_PUBLIC_API_URL=http://10.0.2.2:8081 npm start        # terminal 1
+maestro test .maestro/fluxo-solicitacoes.yaml              # terminal 2
+```
+
+Depois: copie `rf20-ciencia-obrigatoria.png` e `rf20-pedido-app.png` (gerados no diretório de onde o `maestro` foi chamado) para `docs/imagens/sprint4/`, troque este quadro para "executado" com a data e o resultado e acrescente as duas imagens ao README (linha do RF20 em "Capturas").
+
+## 3. Capturas esperadas
+
+| Captura | Passo | O que mostra |
+|---|---|---|
+| `rf20-ciencia-obrigatoria` | Tela **Solicitar retirada** antes de marcar a ciência | Efeitos da retirada e **Enviar pedido de retirada** desabilitado |
+| `rf20-pedido-app` | Detalhe do estudo depois da confirmação | **Retirada solicitada** com a data; sem o botão **Solicitar retirada** |
+
+(As imagens **ainda não existem**; esta tabela só descreve o que o fluxo vai capturar.)
