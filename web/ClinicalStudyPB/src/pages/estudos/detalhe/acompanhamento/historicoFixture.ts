@@ -81,6 +81,7 @@ export const historicoBase: HistoricoParticipanteResponse = {
     dataInclusao: '2026-10-20',
     situacao: 'ATIVO',
     retirada: null,
+    pedidoRetirada: null,
   },
   resumo: { previstas: 3, realizadas: 1, ausentes: 0, canceladas: 0, agendadas: 1, naoAgendadas: 1, pendentes: 2 },
   visitas: [triagem, retorno30, retorno60],

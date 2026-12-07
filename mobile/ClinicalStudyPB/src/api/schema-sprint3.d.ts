@@ -762,6 +762,26 @@ export interface components {
             situacao: components["schemas"]["SituacaoParticipacao"];
             /** @description Dados da retirada; nulo enquanto o participante estiver ativo. */
             retirada?: components["schemas"]["RetiradaDoHistorico"] | null;
+            /** @description Pedido de retirada pendente feito pelo participante pelo app (RF20, T140); nulo se não há. Sai das solicitações que a consulta já carrega, sem consulta a mais. */
+            pedidoRetirada?: components["schemas"]["PedidoRetiradaDoHistorico"] | null;
+        };
+        /** @description Pedido de retirada pendente do participante, mostrado na ficha e usado para efetivar a retirada (T140). */
+        PedidoRetiradaDoHistorico: {
+            /**
+             * Format: uuid
+             * @description Id da solicitação, usado em POST /api/solicitacoes/{id}/retirada.
+             */
+            solicitacaoId: string;
+            /**
+             * @description Motivo informado no app; nulo quando o participante não o informou.
+             * @example Mudança de cidade
+             */
+            motivo?: string | null;
+            /**
+             * Format: date-time
+             * @description Quando o pedido foi feito.
+             */
+            criadoEm: string;
         };
         /** @description Resumo da retirada do participante exibido na ficha e no histórico. */
         RetiradaDoHistorico: {

@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { historicoApi } from '../../../../api/historico'
 import { solicitacoesApi } from '../../../../api/solicitacoes'
 import type { PaginaSolicitacoes, SolicitacaoResponse } from '../../../../api/tipos'
 import { erroHttp, estudoBase, renderizarAba } from '../../../../test/ambiente'
 import type { PerfilUsuario } from '../../../../types/usuario'
+import { historicoBase } from '../acompanhamento/historicoFixture'
 import { AbaSolicitacoes } from './AbaSolicitacoes'
 
 vi.mock('../../../../api/solicitacoes', () => ({
@@ -13,12 +15,16 @@ vi.mock('../../../../api/solicitacoes', () => ({
     pendentes: vi.fn(),
     atender: vi.fn(),
     recusar: vi.fn(),
+    efetivarRetirada: vi.fn(),
   },
 }))
+vi.mock('../../../../api/historico', () => ({ historicoApi: { buscar: vi.fn() } }))
 
 const listar = vi.mocked(solicitacoesApi.listar)
 const atender = vi.mocked(solicitacoesApi.atender)
 const recusar = vi.mocked(solicitacoesApi.recusar)
+const efetivarRetirada = vi.mocked(solicitacoesApi.efetivarRetirada)
+const buscarHistorico = vi.mocked(historicoApi.buscar)
 
 const estudoExecucao = { ...estudoBase, status: 'EXECUCAO' as const }
 
@@ -123,7 +129,8 @@ describe('AbaSolicitacoes (T132)', () => {
     const linhaRetirada = within(regiao).getByRole('row', { name: /CAND-004/ })
     expect(within(linhaRetirada).getByText('Retirada')).toBeInTheDocument()
     expect(within(linhaRetirada).getByText('Mudança de cidade')).toBeInTheDocument()
-    expect(within(linhaRetirada).queryByRole('button')).not.toBeInTheDocument()
+    // T140: o pedido de retirada pendente só tem a ação Registrar retirada, nunca Recusar
+    expect(within(linhaRetirada).getAllByRole('button').map((b) => b.textContent)).toEqual(['Registrar retirada'])
   })
 
   it('lê os filtros iniciais da URL e atualiza a consulta ao filtrar e limpar', async () => {
@@ -351,5 +358,108 @@ describe('AbaSolicitacoes (T132)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(listar.mock.calls.length).toBeGreaterThan(chamadasAntes)
     expect(atualizarPendentes).toHaveBeenCalled()
+  })
+  describe('pedido de retirada (T140)', () => {
+    const retornoComReagendamento = {
+      ...historicoBase.visitas[1],
+      solicitacoes: [
+        {
+          id: 'r-1',
+          tipo: 'REAGENDAMENTO' as const,
+          situacao: 'PENDENTE' as const,
+          motivo: 'Viagem',
+          resposta: null,
+          criadoEm: '2026-12-01T10:00:00-03:00',
+          respondidoEm: null,
+        },
+      ],
+    }
+
+    beforeEach(() => {
+      buscarHistorico.mockResolvedValue({
+        ...historicoBase,
+        visitas: [historicoBase.visitas[0], retornoComReagendamento, historicoBase.visitas[2]],
+      })
+    })
+
+    it('abre o diálogo preenchido com o pedido, solicitante fixo e a contagem de reagendamentos a recusar', async () => {
+      renderizar()
+
+      const linha = await screen.findByRole('row', { name: /CAND-004/ })
+      expect(within(linha).queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument()
+      await userEvent.click(within(linha).getByRole('button', { name: 'Registrar retirada' }))
+
+      expect(buscarHistorico).toHaveBeenCalledWith('part-2')
+      const dialogo = await screen.findByRole('dialog', { name: 'Registrar retirada' })
+      expect(within(dialogo).getByLabelText('Motivo da retirada')).toHaveValue('Mudança de cidade')
+      expect(within(dialogo).getByLabelText('Quem solicitou')).toHaveValue('PARTICIPANTE')
+      expect(within(dialogo).getByLabelText('Quem solicitou')).toBeDisabled()
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Continuar' }))
+      expect(screen.getByRole('dialog')).toHaveTextContent('1 pedido de reagendamento pendente será recusado')
+    })
+
+    it('efetiva pela operação 9, mostra o resultado e recarrega lista e contagem', async () => {
+      efetivarRetirada.mockResolvedValue({
+        id: 'ret-1',
+        participacaoId: 'part-2',
+        dataRetirada: '2026-12-03',
+        motivo: 'Mudança de cidade',
+        solicitante: 'PARTICIPANTE',
+        registradoPor: 'Coordenador',
+        registradoEm: '2026-12-03T10:00:00-03:00',
+        visitasCanceladas: 2,
+      })
+      const { atualizarPendentes } = renderizar()
+
+      const linha = await screen.findByRole('row', { name: /CAND-004/ })
+      await userEvent.click(within(linha).getByRole('button', { name: 'Registrar retirada' }))
+      const dialogo = await screen.findByRole('dialog', { name: 'Registrar retirada' })
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Continuar' }))
+      const chamadasAntes = listar.mock.calls.length
+      await userEvent.click(screen.getByRole('button', { name: 'Confirmar retirada' }))
+
+      expect(efetivarRetirada).toHaveBeenCalledWith('sol-ret-1', {
+        motivo: 'Mudança de cidade',
+        dataRetirada: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Retirada de CAND-004 registrada. 2 visitas futuras agendadas foram canceladas.',
+      )
+      expect(listar.mock.calls.length).toBeGreaterThan(chamadasAntes)
+      expect(atualizarPendentes).toHaveBeenCalled()
+    })
+
+    it('mostra erro e não abre o diálogo quando o histórico não carrega', async () => {
+      buscarHistorico.mockRejectedValueOnce(erroHttp(500, 'Falha'))
+      renderizar()
+
+      const linha = await screen.findByRole('row', { name: /CAND-004/ })
+      await userEvent.click(within(linha).getByRole('button', { name: 'Registrar retirada' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os dados do participante')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('com o estudo encerrado a ação fica desabilitada com explicação', async () => {
+      renderizarAba(<AbaSolicitacoes />, {
+        perfil: 'COORDENADOR',
+        estudo: { ...estudoExecucao, status: 'ENCERRADO' },
+        rota: '/solicitacoes',
+        caminho: '/solicitacoes',
+      })
+
+      const linha = await screen.findByRole('row', { name: /CAND-004/ })
+      const botao = within(linha).getByRole('button', { name: 'Registrar retirada' })
+      expect(botao).toBeDisabled()
+      expect(botao).toHaveAttribute('title', expect.stringMatching(/encerrado/))
+    })
+
+    it('o pesquisador não tem ação sobre o pedido', async () => {
+      renderizar('PESQUISADOR')
+
+      await screen.findByRole('row', { name: /CAND-004/ })
+      expect(screen.queryByRole('button', { name: 'Registrar retirada' })).not.toBeInTheDocument()
+    })
   })
 })

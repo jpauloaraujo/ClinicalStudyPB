@@ -7,12 +7,12 @@ import { mensagemDeAgendamento, type JanelaDaVisita } from '../acompanhamento/me
 export const RESPOSTA_RECUSA_MINIMO = 5
 export const RESPOSTA_RECUSA_MAXIMO = 500
 
-export type AcaoSolicitacao = 'ATENDER' | 'RECUSAR'
+export type AcaoSolicitacao = 'ATENDER' | 'RECUSAR' | 'REGISTRAR_RETIRADA'
 
 /**
  * Ponto de encaixe único (RQ-T132-10) que decide quais ações aparecem em cada linha da aba Solicitações.
  * O pesquisador só consulta (sempre retorna lista vazia); pedidos já respondidos também não têm ações.
- * Nesta task (T132), pedidos do tipo RETIRADA não recebem ação — a T140 acrescenta a ação de retirada aqui.
+ * Pedido pendente de RETIRADA só tem a ação "Registrar retirada" (T140): nunca "Recusar" (RETIRADA_NAO_PODE_SER_RECUSADA).
  */
 export function acoesDaSolicitacao(
   solicitacao: Pick<SolicitacaoResponse, 'tipo' | 'situacao'>,
@@ -24,7 +24,7 @@ export function acoesDaSolicitacao(
   if (solicitacao.tipo === 'REAGENDAMENTO') {
     return ['ATENDER', 'RECUSAR']
   }
-  return []
+  return ['REGISTRAR_RETIRADA']
 }
 
 export function janelaDaSolicitacao(

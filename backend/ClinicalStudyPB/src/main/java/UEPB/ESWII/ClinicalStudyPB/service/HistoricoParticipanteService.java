@@ -15,12 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.ParticipanteDoHistorico;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.PedidoRetiradaDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.ResultadoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.ResumoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.RetiradaDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.SolicitacaoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.VisitaDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoNoHistorico;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Candidato;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.ResultadoAtividade;
@@ -45,7 +48,8 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
  * <p><b>Sem N+1:</b> além de carregar a participação (com o candidato), são apenas 4 consultas por requisição,
  * qualquer que seja o número de visitas: previstas do estudo, agendamentos da participação, resultados da
  * participação e solicitações da participação (T133, RQ-T133-03). A junção é em memória, por id da visita prevista
- * e da visita agendada.</p>
+ * e da visita agendada. O pedido de retirada pendente (T140, RQ-T140-05) sai dessas mesmas solicitações: nenhuma
+ * consulta a mais.</p>
  *
  * <p><b>Somente leitura:</b> este serviço não grava nada e funciona com o estudo em qualquer estado. A permissão por
  * perfil (pesquisador e coordenador) é do controller.</p>
@@ -122,14 +126,26 @@ public class HistoricoParticipanteService {
                 ? retiradas.findByParticipacaoId(participacaoId).map(HistoricoParticipanteService::paraRetirada)
                         .orElse(null)
                 : null;
-        return new HistoricoParticipanteResponse(paraParticipante(participacao, retirada),
+        PedidoRetiradaDoHistorico pedidoRetirada = pedidoDeRetiradaPendente(solicitacoesDaParticipacao);
+        return new HistoricoParticipanteResponse(paraParticipante(participacao, retirada, pedidoRetirada),
                 ResumoDoHistorico.de(visitas), visitas);
     }
 
-    private static ParticipanteDoHistorico paraParticipante(Participacao participacao, RetiradaDoHistorico retirada) {
+    private static ParticipanteDoHistorico paraParticipante(Participacao participacao, RetiradaDoHistorico retirada,
+            PedidoRetiradaDoHistorico pedidoRetirada) {
         Candidato candidato = participacao.getCandidato();
         return new ParticipanteDoHistorico(participacao.getId(), candidato.getId(), candidato.getCodigo(),
-                candidato.getNomeFicticio(), participacao.getDataInclusao(), participacao.getSituacao(), retirada);
+                candidato.getNomeFicticio(), participacao.getDataInclusao(), participacao.getSituacao(), retirada,
+                pedidoRetirada);
+    }
+
+    /** O pedido de retirada {@code PENDENTE} da participação (há no máximo um, regra 4), ou nulo. */
+    private PedidoRetiradaDoHistorico pedidoDeRetiradaPendente(List<SolicitacaoParticipante> solicitacoesDaParticipacao) {
+        return solicitacoesDaParticipacao.stream()
+                .filter(s -> s.getTipo() == TipoSolicitacao.RETIRADA && s.getSituacao() == SituacaoSolicitacao.PENDENTE)
+                .findFirst()
+                .map(s -> new PedidoRetiradaDoHistorico(s.getId(), s.getMotivo(), comFuso(s.getCriadoEm())))
+                .orElse(null);
     }
 
     private static RetiradaDoHistorico paraRetirada(RetiradaParticipacao retirada) {

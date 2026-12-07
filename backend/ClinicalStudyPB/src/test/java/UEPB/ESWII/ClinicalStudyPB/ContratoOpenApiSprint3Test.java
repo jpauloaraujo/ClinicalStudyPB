@@ -568,7 +568,7 @@ class ContratoOpenApiSprint3Test {
     @SuppressWarnings("unchecked")
     @ParameterizedTest(name = "T95/T104/T133: o schema {0} tem os mesmos campos do DTO")
     @ValueSource(strings = {"HistoricoParticipanteResponse", "ParticipanteDoHistorico", "RetiradaDoHistorico",
-            "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico", "SolicitacaoDoHistorico"})
+            "PedidoRetiradaDoHistorico", "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico", "SolicitacaoDoHistorico"})
     void schemaTemOsCamposDoDto(String nome) throws Exception {
         Class<?> dto = nome.equals("HistoricoParticipanteResponse") ? HistoricoParticipanteResponse.class
                 : Arrays.stream(HistoricoParticipanteResponse.class.getDeclaredClasses())

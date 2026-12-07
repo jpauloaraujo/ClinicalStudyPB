@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -258,6 +259,52 @@ class HistoricoParticipanteServiceTest {
         assertThat(resultado.solicitacoes().get(1).id()).isEqualTo(segunda.getId());
         assertThat(resultado.solicitacoes().get(1).situacao()).isEqualTo(SituacaoSolicitacao.PENDENTE);
         assertThat(resultado.solicitacoes().get(1).respondidoEm()).isNull();
+    }
+
+    @Test
+    @DisplayName("T140 (RQ-T140-05): pedidoRetirada traz o pedido pendente da participação, sem consulta a mais")
+    void trazOPedidoDeRetiradaPendente() {
+        SolicitacaoParticipante reagendamento = new SolicitacaoParticipante();
+        reagendamento.setId(UUID.randomUUID());
+        reagendamento.setParticipacao(participacao);
+        reagendamento.setTipo(TipoSolicitacao.REAGENDAMENTO);
+        reagendamento.setCriadoEm(LocalDateTime.of(2026, 11, 18, 8, 0));
+
+        SolicitacaoParticipante pedido = new SolicitacaoParticipante();
+        pedido.setId(UUID.randomUUID());
+        pedido.setParticipacao(participacao);
+        pedido.setTipo(TipoSolicitacao.RETIRADA);
+        pedido.setMotivo("Mudança de cidade");
+        pedido.setCriadoEm(LocalDateTime.of(2026, 11, 19, 8, 0));
+
+        cadastrar(List.of(), List.of(), List.of());
+        when(solicitacoes.listarDaParticipacaoEmOrdemCronologica(participacao.getId()))
+                .thenReturn(List.of(reagendamento, pedido));
+
+        var resultado = service.historico(participacao.getId()).participante().pedidoRetirada();
+
+        assertThat(resultado).isNotNull();
+        assertThat(resultado.solicitacaoId()).isEqualTo(pedido.getId());
+        assertThat(resultado.motivo()).isEqualTo("Mudança de cidade");
+        assertThat(resultado.criadoEm().toString()).isEqualTo("2026-11-19T08:00-03:00");
+        verify(solicitacoes, times(1)).listarDaParticipacaoEmOrdemCronologica(participacao.getId());
+    }
+
+    @Test
+    @DisplayName("T140: pedidoRetirada é nulo sem pedido, com só reagendamentos ou com a retirada já atendida")
+    void pedidoDeRetiradaNuloQuandoNaoHaPendente() {
+        cadastrar(List.of(), List.of(), List.of());
+        assertThat(service.historico(participacao.getId()).participante().pedidoRetirada()).isNull();
+
+        SolicitacaoParticipante atendida = new SolicitacaoParticipante();
+        atendida.setId(UUID.randomUUID());
+        atendida.setParticipacao(participacao);
+        atendida.setTipo(TipoSolicitacao.RETIRADA);
+        atendida.setCriadoEm(LocalDateTime.of(2026, 11, 19, 8, 0));
+        atendida.atender(null, LocalDateTime.of(2026, 11, 20, 8, 0));
+        when(solicitacoes.listarDaParticipacaoEmOrdemCronologica(participacao.getId())).thenReturn(List.of(atendida));
+
+        assertThat(service.historico(participacao.getId()).participante().pedidoRetirada()).isNull();
     }
 
     @Test

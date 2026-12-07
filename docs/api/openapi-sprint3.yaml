@@ -1736,6 +1736,12 @@ components:
           description: Dados da retirada; nulo enquanto o participante estiver ativo.
           allOf:
           - $ref: '#/components/schemas/RetiradaDoHistorico'
+        pedidoRetirada:
+          nullable: true
+          description: Pedido de retirada pendente feito pelo participante pelo app (RF20, T140); nulo se não há. Sai
+            das solicitações que a consulta já carrega, sem consulta a mais.
+          allOf:
+          - $ref: '#/components/schemas/PedidoRetiradaDoHistorico'
       required:
       - participacaoId
       - candidatoId
@@ -1743,6 +1749,26 @@ components:
       - nomeFicticio
       - dataInclusao
       - situacao
+    PedidoRetiradaDoHistorico:
+      type: object
+      description: Pedido de retirada pendente do participante, mostrado na ficha e usado para efetivar a retirada (T140).
+      properties:
+        solicitacaoId:
+          type: string
+          format: uuid
+          description: Id da solicitação, usado em POST /api/solicitacoes/{id}/retirada.
+        motivo:
+          type: string
+          nullable: true
+          description: Motivo informado no app; nulo quando o participante não o informou.
+          example: Mudança de cidade
+        criadoEm:
+          type: string
+          format: date-time
+          description: Quando o pedido foi feito.
+      required:
+      - solicitacaoId
+      - criadoEm
     RetiradaDoHistorico:
       type: object
       description: Resumo da retirada do participante exibido na ficha e no histórico.
