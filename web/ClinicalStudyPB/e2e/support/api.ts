@@ -375,6 +375,24 @@ export class ApiE2E {
     return (await resposta.json()) as MinhaSolicitacaoApi[]
   }
 
+  /** (Como participante) pede a retirada voluntária do estudo, ciente dos efeitos (RF20, T137). */
+  async pedirRetirada(estudoId: string, motivo?: string): Promise<MinhaSolicitacaoApi> {
+    const corpo: Corpo = motivo ? { cienteDosEfeitos: true, motivo } : { cienteDosEfeitos: true }
+    const resposta = await this.chamar('post', `/api/me/estudos/${estudoId}/pedido-retirada`, corpo)
+    return (await resposta.json()) as MinhaSolicitacaoApi
+  }
+
+  /** (Como participante) detalhe do próprio estudo: situação da participação e pedido de retirada pendente (RF20). */
+  async meuEstudo(estudoId: string) {
+    const resposta = await this.chamar('get', `/api/me/estudos/${estudoId}`)
+    return (await resposta.json()) as {
+      estudoId: string
+      situacaoParticipacao: 'ATIVO' | 'RETIRADO'
+      podeSolicitarRetirada: boolean
+      pedidoRetiradaPendente: { id: string; criadoEm: string } | null
+    }
+  }
+
   /** (Como coordenador) registra a retirada do participante (RF16). */
   async retirar(
     participacaoId: string,

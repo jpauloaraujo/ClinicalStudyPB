@@ -227,7 +227,8 @@ class DemoDataIntegrationTest {
                 + "|| datediff('DAY', current_date, cast(va.data_hora_agendada as date)) || ':' || coalesce(va.motivo, '-') "
                 + "from visitas_agendadas va join participacoes p on p.id = va.participacao_id "
                 + "join candidatos c on c.id = p.candidato_id join visitas_planejadas vp on vp.id = va.visita_planejada_id "
-                + "where c.codigo in ('CAND-004', 'CAND-005') order by c.codigo, vp.ordem", String.class))
+                + "where c.codigo in ('CAND-004', 'CAND-005') and c.estudo_id = cast(? as uuid) "
+                + "order by c.codigo, vp.ordem", String.class, ESTUDO_ACOMPANHAMENTO))
                 .containsExactly("CAND-004:Triagem:REALIZADA:D-35:-", "CAND-004:Retorno 30 dias:AUSENTE:D-4:-",
                         "CAND-004:Retorno 60 dias:CANCELADA:D25:Participante em viagem",
                         "CAND-005:Triagem:CANCELADA:D-8:Consulta remarcada pelo centro",
@@ -376,7 +377,10 @@ class DemoDataIntegrationTest {
                 """, Integer.class)).isEqualTo(1);
 
         // Registro formal da retirada em D-2 pelo coordenador demo
-        assertThat(jdbc.queryForObject("select count(*) from retiradas_participacao", Integer.class)).isEqualTo(1);
+        // T142: o estudo de solicitações também tem uma retirada (CAND-005), por isso a contagem é do estudo de acompanhamento
+        assertThat(jdbc.queryForObject("select count(*) from retiradas_participacao r join participacoes p "
+                + "on p.id = r.participacao_id where p.estudo_id = cast(? as uuid)", Integer.class,
+                ESTUDO_ACOMPANHAMENTO)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 select r.motivo || ':' || r.solicitante || ':D-' || datediff('DAY', r.data_retirada, current_date)
                        || ':' || u.email
