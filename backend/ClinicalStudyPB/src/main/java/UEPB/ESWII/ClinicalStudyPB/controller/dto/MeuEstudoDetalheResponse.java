@@ -22,5 +22,12 @@ public record MeuEstudoDetalheResponse(
         LocalDate dataFim,
         @Schema(description = "Nome do responsável pelo estudo") String responsavelNome,
         @Schema(description = "Só a data da retirada; nulo se a participação não foi retirada", nullable = true)
-        RetiradaDoMeuEstudo retirada) {
+        RetiradaDoMeuEstudo retirada,
+        @Schema(description = "Pedido de retirada pendente da participação; nulo se não houver (T137, RF20)",
+                nullable = true)
+        PedidoRetiradaPendenteDoMeuEstudo pedidoRetiradaPendente,
+        @Schema(description = "O app pode mostrar o botão Solicitar retirada: estudo não encerrado, participação ativa "
+                + "e sem pedido de retirada pendente (a mesma regra que o servidor aplica ao pedido)",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        boolean podeSolicitarRetirada) {
 }

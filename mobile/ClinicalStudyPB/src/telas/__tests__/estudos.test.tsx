@@ -43,6 +43,8 @@ const detalheAtivo: MeuEstudoDetalhe = {
   dataFim: '2027-05-01',
   responsavelNome: 'Coordenador de Demonstração',
   retirada: null,
+  pedidoRetiradaPendente: null,
+  podeSolicitarRetirada: true,
 };
 
 beforeEach(() => {
@@ -233,6 +235,7 @@ describe('Detalhe do estudo (T112, RQ-T112-05 a 07)', () => {
       ...retirado,
       objetivo: 'Estudo fictício sobre a qualidade do sono.',
       retirada: { dataRetirada: '2026-11-10' },
+      podeSolicitarRetirada: false,
     });
 
     await render(<DetalheEstudoScreen />);

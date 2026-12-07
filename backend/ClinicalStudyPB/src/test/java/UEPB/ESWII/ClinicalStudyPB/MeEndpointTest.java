@@ -158,6 +158,8 @@ class MeEndpointTest {
                 .andExpect(jsonPath("$.situacaoParticipacao").value("ATIVO"))
                 .andExpect(jsonPath("$.responsavelNome").isNotEmpty())
                 .andExpect(jsonPath("$.retirada").value(nullValue()))
+                .andExpect(jsonPath("$.pedidoRetiradaPendente").value(nullValue()))
+                .andExpect(jsonPath("$.podeSolicitarRetirada").value(true))
                 .andExpect(jsonPath("$.codigo").doesNotExist())
                 .andExpect(jsonPath("$.nomeFicticio").doesNotExist());
     }
@@ -182,7 +184,8 @@ class MeEndpointTest {
                 .andExpect(jsonPath("$.situacaoParticipacao").value("RETIRADO"))
                 .andExpect(jsonPath("$.retirada.dataRetirada").value("2026-11-18"))
                 .andExpect(jsonPath("$.retirada.motivo").doesNotExist())
-                .andExpect(jsonPath("$.retirada.solicitante").doesNotExist());
+                .andExpect(jsonPath("$.retirada.solicitante").doesNotExist())
+                .andExpect(jsonPath("$.podeSolicitarRetirada").value(false));
     }
 
     @Test
