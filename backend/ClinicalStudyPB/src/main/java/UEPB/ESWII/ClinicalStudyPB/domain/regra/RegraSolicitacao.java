@@ -29,6 +29,8 @@ import UEPB.ESWII.ClinicalStudyPB.service.ValidacaoRegraException;
  *   <li>pedido: sem outro pedido pendente na visita (409); depois, os dados digitados: motivo de ao menos 5
  *       caracteres e data preferida não anterior a hoje (400).</li>
  * </ol>
+ * O pedido de retirada (RF20; T136) tem sequência própria: estudo encerrado, participação já retirada e pedido de
+ * retirada já pendente (409); depois a ciência dos efeitos (400) e o tamanho do motivo, que é opcional (400).
  *
  * <h2>Como estender</h2>
  * Uma verificação nova entra como uma linha em {@link #impedimentoDaVisita}, {@link #impedimentoDaConfirmacao} ou
@@ -52,7 +54,9 @@ public final class RegraSolicitacao {
     public static final String RESPOSTA_OBRIGATORIA = "RESPOSTA_OBRIGATORIA";
     public static final String TIPO_DE_SOLICITACAO_INCOMPATIVEL = "TIPO_DE_SOLICITACAO_INCOMPATIVEL";
     public static final String RETIRADA_NAO_PODE_SER_RECUSADA = "RETIRADA_NAO_PODE_SER_RECUSADA";
-    public static final String RETIRADA_NAO_PODE_SER_EFETIVADA = "RETIRADA_NAO_PODE_SER_EFETIVADA";
+    public static final String ESTUDO_ENCERRADO = "ESTUDO_ENCERRADO";
+    public static final String PARTICIPANTE_JA_RETIRADO = "PARTICIPANTE_JA_RETIRADO";
+    public static final String PEDIDO_RETIRADA_PENDENTE = "PEDIDO_RETIRADA_PENDENTE";
     public static final String CIENCIA_OBRIGATORIA = "CIENCIA_OBRIGATORIA";
 
     /** Mínimo de caracteres do motivo e da resposta, depois do {@code trim}. */
@@ -336,18 +340,24 @@ public final class RegraSolicitacao {
         return aparado;
     }
 
+    /**
+     * Sequência do pedido de retirada (convenções, seção 4): estudo encerrado, participação já retirada e pedido de
+     * retirada já pendente. Diferente da sequência da visita: aqui o estudo só é impedimento quando encerrado, e o
+     * segundo pedido tem código próprio ({@link #PEDIDO_RETIRADA_PENDENTE}), que não se confunde com
+     * {@link #RETIRADA_PENDENTE}, o bloqueio do RF19.
+     */
     private static Optional<Violacao> impedimentoDoPedidoRetirada(StatusEstudo estudoStatus,
             boolean participacaoRetirada, boolean retiradaPendente) {
-        if (estudoStatus != StatusEstudo.RECRUTAMENTO && estudoStatus != StatusEstudo.EXECUCAO) {
-            return Optional.of(Violacao.conflito(ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO,
-                    "O estudo não está em recrutamento ou execução."));
+        if (estudoStatus == StatusEstudo.ENCERRADO) {
+            return Optional.of(Violacao.conflito(ESTUDO_ENCERRADO,
+                    "O estudo está encerrado: não é possível pedir a retirada."));
         }
         if (participacaoRetirada) {
-            return Optional.of(Violacao.conflito(PARTICIPANTE_RETIRADO,
-                    "A sua participação neste estudo foi encerrada pela retirada."));
+            return Optional.of(Violacao.conflito(PARTICIPANTE_JA_RETIRADO,
+                    "A sua participação neste estudo já foi encerrada pela retirada."));
         }
         if (retiradaPendente) {
-            return Optional.of(Violacao.conflito(RETIRADA_PENDENTE,
+            return Optional.of(Violacao.conflito(PEDIDO_RETIRADA_PENDENTE,
                     "Já há um pedido de retirada pendente para esta participação."));
         }
         return Optional.empty();

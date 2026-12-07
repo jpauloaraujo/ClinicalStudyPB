@@ -412,4 +412,107 @@ class SolicitacaoParticipanteIntegracaoTest {
         assertThat(servico.listar(usuario())).isEmpty();
         assertThat(servico.listar(null)).isEmpty();
     }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // T136 (RF20): pedido de retirada contra o banco, com as transações reais
+    // ---------------------------------------------------------------------------------------------------------
+
+    private List<Map<String, Object>> pedidosDeRetirada() {
+        return jdbc.queryForList("SELECT tipo, situacao, visita_agendada_id, motivo, data_preferida "
+                + "FROM solicitacoes_participante WHERE participacao_id = CAST(? AS UUID) AND tipo = 'RETIRADA'",
+                participacao.id().toString());
+    }
+
+    private String situacaoDaParticipacao(UUID id) {
+        return jdbc.queryForObject("SELECT situacao FROM participacoes WHERE id = CAST(? AS UUID)", String.class,
+                id.toString());
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01/04/06 (CT-30): o pedido de retirada grava PENDENTE sem visita e não muda participação, visitas nem reagendamentos")
+    void pedirRetiradaGravaSemMudarNada() {
+        servico.pedirReagendamento(usuario(), visita, "Consulta no mesmo horário", null);
+        Retrato antes = retrato();
+
+        SolicitacaoParticipante pedido = servico.pedirRetirada(usuario(), estudo, true, "  Mudança de cidade  ");
+
+        assertThat(pedido.getTipo()).isEqualTo(TipoSolicitacao.RETIRADA);
+        assertThat(pedido.getSituacao()).isEqualTo(SituacaoSolicitacao.PENDENTE);
+        assertThat(pedidosDeRetirada()).singleElement().satisfies(linha -> {
+            assertThat(linha.get("situacao")).isEqualTo("PENDENTE");
+            assertThat(linha.get("visita_agendada_id")).isNull();
+            assertThat(linha.get("motivo")).isEqualTo("Mudança de cidade");
+            assertThat(linha.get("data_preferida")).isNull();
+        });
+        assertThat(situacaoDaParticipacao(participacao.id())).isEqualTo("ATIVO");
+        assertThat(cenario.linhaDaVisita(visita)).isEqualTo(antes.linhaDaVisita());
+        // o reagendamento que já estava pendente continua pendente
+        assertThat(jdbc.queryForObject("SELECT situacao FROM solicitacoes_participante "
+                + "WHERE visita_agendada_id = CAST(? AS UUID)", String.class, visita.toString())).isEqualTo("PENDENTE");
+        assertThat(servico.listar(usuario())).extracting(SolicitacaoParticipante::getTipo)
+                .containsExactlyInAnyOrder(TipoSolicitacao.RETIRADA, TipoSolicitacao.REAGENDAMENTO);
+    }
+
+    @Test
+    @DisplayName("T136 RQ-03: motivo ausente fica nulo no banco (a retirada não exige justificativa)")
+    void pedirRetiradaSemMotivo() {
+        servico.pedirRetirada(usuario(), estudo, true, "   ");
+
+        assertThat(pedidosDeRetirada()).singleElement().satisfies(linha -> assertThat(linha.get("motivo")).isNull());
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02/05 (CT-31): o segundo pedido dá PEDIDO_RETIRADA_PENDENTE, não grava e o RF19 passa a dar RETIRADA_PENDENTE")
+    void segundoPedidoEBloqueioDoRf19() {
+        servico.pedirRetirada(usuario(), estudo, true, null);
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuario(), estudo, true, null))
+                .isInstanceOf(ConflitoRegraException.class)
+                .extracting(e -> codigoDe(e)).isEqualTo("PEDIDO_RETIRADA_PENDENTE");
+        assertThat(pedidosDeRetirada()).hasSize(1);
+
+        assertThatThrownBy(() -> servico.confirmarPresenca(usuario(), visita))
+                .extracting(e -> codigoDe(e)).isEqualTo("RETIRADA_PENDENTE");
+        assertThatThrownBy(() -> servico.pedirReagendamento(usuario(), visita, "Consulta no mesmo horário", null))
+                .extracting(e -> codigoDe(e)).isEqualTo("RETIRADA_PENDENTE");
+    }
+
+    @Test
+    @DisplayName("T136 RQ-02 (CT-32): sem ciência, estudo encerrado e participação retirada não gravam nada")
+    void pedidosRecusadosNaoGravam() {
+        assertThatThrownBy(() -> servico.pedirRetirada(usuario(), estudo, false, null))
+                .extracting(e -> codigoDe(e)).isEqualTo("CIENCIA_OBRIGATORIA");
+        assertThat(pedidosDeRetirada()).isEmpty();
+
+        cenario.mudarStatusDoEstudo(estudo, "ENCERRADO");
+        assertThatThrownBy(() -> servico.pedirRetirada(usuario(), estudo, true, null))
+                .extracting(e -> codigoDe(e)).isEqualTo("ESTUDO_ENCERRADO");
+        assertThat(pedidosDeRetirada()).isEmpty();
+
+        cenario.mudarStatusDoEstudo(estudo, "EXECUCAO");
+        UUID estudoDaRetirada = cenario.novoEstudo("EXECUCAO");
+        Participacao retirada = cenario.novaParticipacao(estudoDaRetirada, cenario.novaConta(), "RETIRADO");
+        assertThatThrownBy(() -> servico.pedirRetirada(retirada.conta().id(), estudoDaRetirada, true, null))
+                .extracting(e -> codigoDe(e)).isEqualTo("PARTICIPANTE_JA_RETIRADO");
+        assertThat(cenario.contarSolicitacoesDaParticipacao(retirada.id())).isZero();
+    }
+
+    @Test
+    @DisplayName("T136 RQ-01 (CT-33): estudo de outra conta, conta sem participação e estudo inexistente dão o mesmo 404")
+    void estudoDeOutraContaDa404() {
+        UUID outroEstudo = cenario.novoEstudo("EXECUCAO");
+        Participacao outra = cenario.novaParticipacao(outroEstudo);
+
+        assertThat(acesso.idDaParticipacaoNoEstudo(usuario(), estudo)).isEqualTo(participacao.id());
+        assertThat(acesso.idDaParticipacaoNoEstudo(outra.conta().id(), outroEstudo)).isEqualTo(outra.id());
+
+        assertThatThrownBy(() -> servico.pedirRetirada(usuario(), outroEstudo, true, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> servico.pedirRetirada(cenario.novaConta().id(), estudo, true, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> servico.pedirRetirada(usuario(), UUID.randomUUID(), true, null))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThat(cenario.contarSolicitacoesDaParticipacao(outra.id())).isZero();
+        assertThat(pedidosDeRetirada()).isEmpty();
+    }
 }

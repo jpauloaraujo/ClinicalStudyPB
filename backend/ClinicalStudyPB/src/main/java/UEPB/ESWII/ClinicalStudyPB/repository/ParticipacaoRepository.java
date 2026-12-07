@@ -13,8 +13,6 @@ import org.springframework.data.repository.query.Param;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.Participacao;
 import jakarta.persistence.LockModeType;
 
-
-
 public interface ParticipacaoRepository extends JpaRepository<Participacao, UUID> {
 
     List<Participacao> findByEstudoIdOrderByDataInclusaoAscCandidatoCodigoAsc(UUID estudoId);
