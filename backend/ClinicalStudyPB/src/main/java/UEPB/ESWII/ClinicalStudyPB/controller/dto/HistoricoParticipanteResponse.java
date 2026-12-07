@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * {@link OffsetDateTime} (fuso de {@code app.fuso-horario}); datas puras como {@link LocalDate}.
  *
  * <p>A T96 monta este objeto; a T104 acrescenta a situação da participação e a marca de retirada em
- * {@link ParticipanteDoHistorico}.</p>
+ * {@link ParticipanteDoHistorico}; a T140 acrescenta o pedido de retirada pendente (RF20).</p>
  */
 @Schema(description = "Histórico de um participante: dados, resumo e todas as visitas previstas do estudo")
 public record HistoricoParticipanteResponse(
@@ -36,7 +36,21 @@ public record HistoricoParticipanteResponse(
             @Schema(description = "Dia 0 do cronograma do participante", example = "2026-10-20") LocalDate dataInclusao,
             @Schema(description = "Situação da participação no estudo") SituacaoParticipacao situacao,
             @Schema(description = "Dados da retirada; nulo enquanto o participante estiver ativo", nullable = true)
-            RetiradaDoHistorico retirada) {
+            RetiradaDoHistorico retirada,
+            @Schema(description = "Pedido de retirada pendente feito pelo participante pelo app (RF20, T140); nulo se não há",
+                    nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            PedidoRetiradaDoHistorico pedidoRetirada) {
+    }
+
+    @Schema(description = "Pedido de retirada pendente do participante, mostrado na ficha e usado para efetivar a retirada (T140)")
+    public record PedidoRetiradaDoHistorico(
+            @Schema(description = "Id da solicitação, usado em POST /api/solicitacoes/{id}/retirada",
+                    requiredMode = Schema.RequiredMode.REQUIRED) UUID solicitacaoId,
+            @Schema(description = "Motivo informado no app; nulo quando o participante não o informou",
+                    example = "Mudança de cidade", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            String motivo,
+            @Schema(description = "Quando o pedido foi feito", requiredMode = Schema.RequiredMode.REQUIRED)
+            OffsetDateTime criadoEm) {
     }
 
     @Schema(description = "Resumo da retirada do participante exibido na ficha e no histórico")

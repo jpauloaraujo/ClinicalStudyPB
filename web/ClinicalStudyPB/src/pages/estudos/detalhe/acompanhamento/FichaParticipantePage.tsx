@@ -5,7 +5,7 @@ import { historicoApi } from '../../../../api/historico'
 import { rotulosSolicitanteRetirada, type RetiradaResponse } from '../../../../api/tipos'
 import { useUsuarioLogado } from '../../../../contexts/sessao'
 import { useCarregamento } from '../../../../hooks/useCarregamento'
-import { formatarData } from '../../../../utils/datas'
+import { dataHoraParaData, formatarData } from '../../../../utils/datas'
 import { useEstudoDetalhe } from '../contexto'
 import '../recrutamento.css'
 import './acompanhamento.css'
@@ -110,6 +110,15 @@ export function FichaParticipantePage() {
         <p className="alerta alerta--ok" role="status">
           {confirmacaoRetirada}
         </p>
+      )}
+
+      {!retirado && participante.pedidoRetirada && (
+        <section className="secao" aria-label="Pedido de retirada">
+          <p className="alerta alerta--info" role="status">
+            Retirada solicitada pelo participante em {formatarData(dataHoraParaData(participante.pedidoRetirada.criadoEm))}
+            {participante.pedidoRetirada.motivo?.trim() ? `. Motivo: ${participante.pedidoRetirada.motivo}` : '.'}
+          </p>
+        </section>
       )}
 
       {retirado && participante.retirada && (

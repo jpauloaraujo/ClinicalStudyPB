@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { converterErro } from '../../../../api/erros'
+import { historicoApi } from '../../../../api/historico'
 import { solicitacoesApi } from '../../../../api/solicitacoes'
 import {
   rotulosSituacaoSolicitacao,
@@ -8,6 +10,7 @@ import {
   tiposSolicitacao,
   type SituacaoSolicitacao,
   type SolicitacaoResponse,
+  type VisitaDoHistorico,
   type TipoSolicitacao,
 } from '../../../../api/tipos'
 import { Campo } from '../../../../components/ui/Campo'
@@ -15,6 +18,7 @@ import { useUsuarioLogado } from '../../../../contexts/sessao'
 import { useCarregamento } from '../../../../hooks/useCarregamento'
 import { formatarData, formatarDataHora } from '../../../../utils/datas'
 import { useEstudoDetalhe } from '../contexto'
+import { DialogoRetirada } from '../acompanhamento/DialogoRetirada'
 import { DialogoAtender } from './DialogoAtender'
 import { DialogoRecusar } from './DialogoRecusar'
 import { acoesDaSolicitacao } from './mensagensSolicitacao'
@@ -23,6 +27,15 @@ import '../acompanhamento/acompanhamento.css'
 import './solicitacoes.css'
 
 const TAMANHO_PAGINA = 20
+const EXPLICACAO_ESTUDO_ENCERRADO = 'O estudo está encerrado: não é possível registrar retirada de participantes.'
+
+function mensagemDaRetirada(codigo: string, canceladas: number): string {
+  const visitas =
+    canceladas === 0
+      ? 'Nenhuma visita futura agendada precisou ser cancelada.'
+      : `${canceladas} ${canceladas === 1 ? 'visita futura agendada foi cancelada' : 'visitas futuras agendadas foram canceladas'}.`
+  return `Retirada de ${codigo} registrada. ${visitas}`
+}
 
 function lerTipoDaUrl(valor: string | null): TipoSolicitacao | '' {
   if (valor && (tiposSolicitacao as string[]).includes(valor)) {
@@ -53,6 +66,8 @@ export function AbaSolicitacoes() {
 
   const [atendendo, setAtendendo] = useState<SolicitacaoResponse | null>(null)
   const [recusando, setRecusando] = useState<SolicitacaoResponse | null>(null)
+  const [retirando, setRetirando] = useState<{ item: SolicitacaoResponse; visitas: VisitaDoHistorico[] } | null>(null)
+  const [abrindoRetirada, setAbrindoRetirada] = useState<string | null>(null)
   const [mensagemStatus, setMensagemStatus] = useState<string | null>(null)
   const [mensagemConflito, setMensagemConflito] = useState<string | null>(null)
 
@@ -91,6 +106,20 @@ export function AbaSolicitacoes() {
     setMensagemStatus(mensagem)
     recarregar()
     atualizarPendentes?.()
+  }
+
+  // RQ-T140-02: as visitas do participante vêm do histórico, para o diálogo mostrar o que a retirada vai afetar
+  async function abrirRetirada(item: SolicitacaoResponse) {
+    setMensagemConflito(null)
+    setAbrindoRetirada(item.id)
+    try {
+      const historico = await historicoApi.buscar(item.participacaoId)
+      setRetirando({ item, visitas: historico.visitas })
+    } catch (falha) {
+      setMensagemConflito(`Não foi possível carregar os dados do participante. ${converterErro(falha).mensagem}`)
+    } finally {
+      setAbrindoRetirada(null)
+    }
   }
 
   function aoJaRespondida(mensagem: string) {
@@ -252,6 +281,17 @@ export function AbaSolicitacoes() {
                                     Atender
                                   </button>
                                 )}
+                                {acoes.includes('REGISTRAR_RETIRADA') && (
+                                  <button
+                                    type="button"
+                                    className="botao botao--perigo botao--pequeno"
+                                    disabled={estudo.status === 'ENCERRADO' || abrindoRetirada === item.id}
+                                    title={estudo.status === 'ENCERRADO' ? EXPLICACAO_ESTUDO_ENCERRADO : undefined}
+                                    onClick={() => void abrirRetirada(item)}
+                                  >
+                                    Registrar retirada
+                                  </button>
+                                )}
                                 {acoes.includes('RECUSAR') && (
                                   <button
                                     type="button"
@@ -313,6 +353,22 @@ export function AbaSolicitacoes() {
             )
           }
           aoJaRespondida={aoJaRespondida}
+        />
+      )}
+
+      {retirando && (
+        <DialogoRetirada
+          participante={{
+            participacaoId: retirando.item.participacaoId,
+            codigo: retirando.item.participanteCodigo,
+            nomeFicticio: retirando.item.participanteNome,
+          }}
+          visitas={retirando.visitas}
+          pedido={{ solicitacaoId: retirando.item.id, motivo: retirando.item.motivo }}
+          aoFechar={() => setRetirando(null)}
+          aoRetirar={(resposta) =>
+            aoConcluirAcao(mensagemDaRetirada(retirando.item.participanteCodigo, resposta.visitasCanceladas))
+          }
         />
       )}
 

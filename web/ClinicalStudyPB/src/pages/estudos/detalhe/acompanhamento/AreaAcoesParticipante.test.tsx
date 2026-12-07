@@ -79,6 +79,46 @@ describe('AreaAcoesParticipante (T97 e T104)', () => {
   })
 })
 
+describe('AreaAcoesParticipante: pedido de retirada (T140)', () => {
+  const comPedido = {
+    ...participacao,
+    pedidoRetirada: { solicitacaoId: 'sol-9', motivo: 'Mudança de cidade', criadoEm: '2026-12-02T09:15:00-03:00' },
+  }
+
+  it('com pedido pendente, "Registrar retirada" abre o diálogo preenchido e com solicitante fixo', async () => {
+    renderizarAba(
+      <AreaAcoesParticipante participacao={comPedido} perfil="COORDENADOR" visitas={historicoBase.visitas} aoAlterar={vi.fn()} />,
+      { perfil: 'COORDENADOR', estudo: { ...estudoBase, status: 'EXECUCAO' } },
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar retirada' }))
+
+    expect(screen.getByLabelText('Motivo da retirada')).toHaveValue('Mudança de cidade')
+    expect(screen.getByLabelText('Quem solicitou')).toBeDisabled()
+  })
+
+  it('sem pedido, o diálogo abre vazio com o solicitante editável (RF16 inalterado)', async () => {
+    renderizarAba(
+      <AreaAcoesParticipante participacao={participacao} perfil="COORDENADOR" visitas={historicoBase.visitas} aoAlterar={vi.fn()} />,
+      { perfil: 'COORDENADOR', estudo: { ...estudoBase, status: 'EXECUCAO' } },
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar retirada' }))
+
+    expect(screen.getByLabelText('Motivo da retirada')).toHaveValue('')
+    expect(screen.getByLabelText('Quem solicitou')).toBeEnabled()
+  })
+
+  it('com o estudo encerrado a ação continua desabilitada mesmo com pedido', () => {
+    renderizarAba(<AreaAcoesParticipante participacao={comPedido} perfil="COORDENADOR" aoAlterar={vi.fn()} />, {
+      perfil: 'COORDENADOR',
+      estudo: { ...estudoBase, status: 'ENCERRADO' },
+    })
+
+    expect(screen.getByRole('button', { name: 'Registrar retirada' })).toBeDisabled()
+  })
+})
+
 describe('AreaAcoesParticipante: vincular conta (T111, RQ-T111-09)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
