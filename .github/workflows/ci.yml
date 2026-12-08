@@ -199,6 +199,7 @@ jobs:
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
           JWT_SECRET: segredo-ficticio-do-e2e-com-mais-de-256-bits-0123456789
+          SPRING_PROFILES_ACTIVE: demo
         run: |
           chmod +x mvnw
           ./mvnw -B -DskipTests package
@@ -236,6 +237,12 @@ jobs:
           done
           exit 1
 
+      - name: Capturas RF21 (temporário)
+        working-directory: web/ClinicalStudyPB
+        run: |
+          cp .env.e2e.example .env.e2e
+          npx playwright test e2e/tests/capturas-demo.spec.ts --retries=0
+          for f in test-results/capturas/rf21-*.png; do echo "INICIO_CAPTURA $(basename $f)"; base64 -w 0 "$f"; echo; echo "FIM_CAPTURA"; done
       - name: Testes E2E
         working-directory: web/ClinicalStudyPB
         # O exemplo traz só valores fictícios de teste; usá-lo aqui o mantém sempre válido
