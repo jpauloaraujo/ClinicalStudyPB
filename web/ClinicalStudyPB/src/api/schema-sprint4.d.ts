@@ -298,6 +298,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/estudos/{estudoId}/painel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar o painel de indicadores de um estudo
+         * @description Devolve os indicadores do estudo (RF21), com as definições de `docs/sprint4/indicadores-do-painel.md`.
+         *     Todas as contagens usam o mesmo instante, `geradoEm`, lido uma única vez do relógio do centro.
+         *
+         *     - **Candidatos:** `total` e uma contagem para cada uma das seis situações; a soma das seis é o `total`.
+         *     - **Participantes:** `ativos`, `retirados`, `limite` e `vagasRestantes = max(0, limite - (ativos +
+         *       retirados))`. A vaga de quem foi retirado continua ocupada.
+         *     - **Visitas:** `realizadas`, `ausentes` e `canceladas` contam todas as participações (histórico);
+         *       `pendentes` são as `AGENDADA` com data e hora maior ou igual a `geradoEm` e `atrasadas` as `AGENDADA` com
+         *       data e hora menor que `geradoEm`, ambas só de participantes ativos; `naoAgendadas` soma, para cada
+         *       participante ativo, as visitas previstas do estudo que ele ainda não tem agendadas (em qualquer
+         *       situação); `presencasConfirmadasProximos7Dias` são as pendentes com presença confirmada e data até o fim
+         *       do 7º dia a partir de hoje.
+         *     - **Pedidos:** solicitações `PENDENTE` do estudo, por tipo.
+         *
+         *     Estudo sem candidatos, participantes ou visitas previstas devolve zeros.
+         *
+         *     **Erros:** 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe.
+         *
+         *     Perfis: PESQUISADOR e COORDENADOR leem o painel de qualquer estudo; ADMINISTRADOR e PARTICIPANTE recebem
+         *     403.
+         */
+        get: operations["consultarPainelDoEstudo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/paineis/estudos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar o resumo de todos os estudos para a página inicial
+         * @description Devolve uma linha para cada estudo que o perfil pode ler (todos os estudos, para PESQUISADOR e
+         *     COORDENADOR), com as mesmas definições do painel do estudo: `incluidos` = participações (ativos +
+         *     retirados), `visitasAtrasadas` = `visitas.atrasadas` e `pedidosPendentes` = `pedidos.reagendamentoPendentes
+         *     + pedidos.retiradaPendentes`.
+         *
+         *     Ordem: `visitasAtrasadas + pedidosPendentes` decrescente e, no empate, título em ordem alfabética, para o
+         *     que precisa de atenção aparecer primeiro. Sem estudos cadastrados, devolve lista vazia.
+         *
+         *     Perfis: PESQUISADOR e COORDENADOR; ADMINISTRADOR e PARTICIPANTE recebem 403.
+         */
+        get: operations["listarResumoDosEstudos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -521,6 +588,229 @@ export interface components {
              */
             dataRetirada: string;
         };
+        /**
+         * @description Painel de indicadores de um estudo (RF21). Todas as contagens usam o mesmo instante, `geradoEm`.
+         * @example {
+         *       "estudoId": "d7300000-0000-4000-8000-000000002601",
+         *       "titulo": "Demo - Solicitações do participante",
+         *       "status": "EXECUCAO",
+         *       "geradoEm": "2026-11-30T10:00:00-03:00",
+         *       "candidatos": {
+         *         "total": 5,
+         *         "cadastrado": 0,
+         *         "emAvaliacao": 0,
+         *         "elegivel": 0,
+         *         "naoElegivel": 0,
+         *         "consentido": 0,
+         *         "incluido": 5
+         *       },
+         *       "participantes": {
+         *         "ativos": 4,
+         *         "retirados": 1,
+         *         "limite": 8,
+         *         "vagasRestantes": 3
+         *       },
+         *       "visitas": {
+         *         "realizadas": 1,
+         *         "pendentes": 5,
+         *         "atrasadas": 1,
+         *         "naoAgendadas": 5,
+         *         "ausentes": 0,
+         *         "canceladas": 1,
+         *         "presencasConfirmadasProximos7Dias": 0
+         *       },
+         *       "pedidos": {
+         *         "reagendamentoPendentes": 2,
+         *         "retiradaPendentes": 1
+         *       }
+         *     }
+         */
+        PainelEstudoResponse: {
+            /** Format: uuid */
+            estudoId: string;
+            titulo: string;
+            status: components["schemas"]["StatusEstudo"];
+            /**
+             * Format: date-time
+             * @description Instante ("agora") usado em todas as contagens, no fuso do centro.
+             */
+            geradoEm: string;
+            candidatos: components["schemas"]["CandidatosDoPainel"];
+            participantes: components["schemas"]["ParticipantesDoPainel"];
+            visitas: components["schemas"]["VisitasDoPainel"];
+            pedidos: components["schemas"]["PedidosDoPainel"];
+        };
+        /**
+         * @description Candidatos do estudo, total e uma contagem por situação. A soma das seis situações é o `total`.
+         * @example {
+         *       "total": 5,
+         *       "cadastrado": 0,
+         *       "emAvaliacao": 0,
+         *       "elegivel": 0,
+         *       "naoElegivel": 0,
+         *       "consentido": 0,
+         *       "incluido": 5
+         *     }
+         */
+        CandidatosDoPainel: {
+            /** Format: int64 */
+            total: number;
+            /**
+             * Format: int64
+             * @description Situação `CADASTRADO`.
+             */
+            cadastrado: number;
+            /**
+             * Format: int64
+             * @description Situação `EM_AVALIACAO`.
+             */
+            emAvaliacao: number;
+            /**
+             * Format: int64
+             * @description Situação `ELEGIVEL`.
+             */
+            elegivel: number;
+            /**
+             * Format: int64
+             * @description Situação `NAO_ELEGIVEL`.
+             */
+            naoElegivel: number;
+            /**
+             * Format: int64
+             * @description Situação `CONSENTIDO`.
+             */
+            consentido: number;
+            /**
+             * Format: int64
+             * @description Situação `INCLUIDO`.
+             */
+            incluido: number;
+        };
+        /**
+         * @description Participantes incluídos e vagas. `vagasRestantes = max(0, limite - (ativos + retirados))`: a vaga de quem foi
+         *     retirado continua ocupada.
+         * @example {
+         *       "ativos": 4,
+         *       "retirados": 1,
+         *       "limite": 8,
+         *       "vagasRestantes": 3
+         *     }
+         */
+        ParticipantesDoPainel: {
+            /** Format: int64 */
+            ativos: number;
+            /** Format: int64 */
+            retirados: number;
+            /**
+             * Format: int32
+             * @description Limite de participantes do estudo.
+             */
+            limite: number;
+            /** Format: int64 */
+            vagasRestantes: number;
+        };
+        /**
+         * @description Visitas do estudo. `realizadas`, `ausentes` e `canceladas` contam todas as participações (histórico);
+         *     `pendentes`, `atrasadas`, `naoAgendadas` e `presencasConfirmadasProximos7Dias` contam só participantes ativos.
+         * @example {
+         *       "realizadas": 1,
+         *       "pendentes": 5,
+         *       "atrasadas": 1,
+         *       "naoAgendadas": 5,
+         *       "ausentes": 0,
+         *       "canceladas": 1,
+         *       "presencasConfirmadasProximos7Dias": 0
+         *     }
+         */
+        VisitasDoPainel: {
+            /**
+             * Format: int64
+             * @description Visitas `REALIZADA`.
+             */
+            realizadas: number;
+            /**
+             * Format: int64
+             * @description Visitas `AGENDADA` com data e hora maior ou igual a `geradoEm`, de participantes ativos.
+             */
+            pendentes: number;
+            /**
+             * Format: int64
+             * @description Visitas `AGENDADA` com data e hora menor que `geradoEm`, de participantes ativos.
+             */
+            atrasadas: number;
+            /**
+             * Format: int64
+             * @description Para cada participante ativo, as visitas previstas do estudo sem agendamento (em qualquer situação),
+             *     somadas.
+             */
+            naoAgendadas: number;
+            /**
+             * Format: int64
+             * @description Visitas `AUSENTE`.
+             */
+            ausentes: number;
+            /**
+             * Format: int64
+             * @description Visitas `CANCELADA`, inclusive as canceladas pela retirada.
+             */
+            canceladas: number;
+            /**
+             * Format: int64
+             * @description Visitas pendentes com presença confirmada e data até o fim do 7º dia a partir de hoje.
+             */
+            presencasConfirmadasProximos7Dias: number;
+        };
+        /**
+         * @description Solicitações `PENDENTE` do estudo, por tipo.
+         * @example {
+         *       "reagendamentoPendentes": 2,
+         *       "retiradaPendentes": 1
+         *     }
+         */
+        PedidosDoPainel: {
+            /** Format: int64 */
+            reagendamentoPendentes: number;
+            /** Format: int64 */
+            retiradaPendentes: number;
+        };
+        /**
+         * @description Resumo de um estudo na visão geral da página inicial (RF21). Mesmas definições do painel do estudo.
+         * @example {
+         *       "estudoId": "d7300000-0000-4000-8000-000000002601",
+         *       "titulo": "Demo - Solicitações do participante",
+         *       "status": "EXECUCAO",
+         *       "incluidos": 5,
+         *       "limite": 8,
+         *       "visitasAtrasadas": 1,
+         *       "pedidosPendentes": 3
+         *     }
+         */
+        ResumoDoEstudoResponse: {
+            /** Format: uuid */
+            estudoId: string;
+            titulo: string;
+            status: components["schemas"]["StatusEstudo"];
+            /**
+             * Format: int64
+             * @description Participações do estudo (ativos + retirados), que ocupam vaga.
+             */
+            incluidos: number;
+            /**
+             * Format: int32
+             * @description Limite de participantes do estudo.
+             */
+            limite: number;
+            /**
+             * Format: int64
+             * @description Igual a `visitas.atrasadas` do painel do estudo.
+             */
+            visitasAtrasadas: number;
+            /**
+             * Format: int64
+             * @description Solicitações `PENDENTE` do estudo, de reagendamento e de retirada.
+             */
+            pedidosPendentes: number;
+        };
         /** @description Formato único de erro da API. O status HTTP identifica a classe do erro: 400 validação ou regra de formato, 401 sem token, 403 perfil sem permissão, 404 recurso inexistente, 409 regra de negócio violada (sempre com "codigo"). */
         Erro: {
             /** @description Mensagem em português. Em erro de validação (400) vem no formato "campo: mensagem". */
@@ -643,6 +933,11 @@ export interface components {
              */
             visitasCanceladas: number;
         };
+        /**
+         * @description Estado do estudo; só avança, um de cada vez, nesta ordem.
+         * @enum {string}
+         */
+        StatusEstudo: "PLANEJAMENTO" | "RECRUTAMENTO" | "EXECUCAO" | "ENCERRADO";
     };
     responses: {
         /** @description Validação falhou (formato do corpo ou regra de formato). */
@@ -1225,6 +1520,68 @@ export interface operations {
                     "application/json": components["schemas"]["Erro"];
                 };
             };
+        };
+    };
+    consultarPainelDoEstudo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID do estudo. */
+                estudoId: components["parameters"]["EstudoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indicadores do estudo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PainelEstudoResponse"];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
+            /** @description Estudo não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Estudo não encontrado: d7300000-0000-4000-8000-000000002601",
+                     *       "codigo": "RECURSO_NAO_ENCONTRADO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    listarResumoDosEstudos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumo dos estudos, do que tem mais pendências para o que tem menos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumoDoEstudoResponse"][];
+                };
+            };
+            401: components["responses"]["Erro401"];
+            403: components["responses"]["Erro403"];
         };
     };
 }
