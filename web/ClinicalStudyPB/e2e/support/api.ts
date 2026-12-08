@@ -12,6 +12,21 @@ type Corpo = Record<string, unknown>
 
 let sequenciaContaParticipante = 0
 
+/** Fuso do centro (app.fuso-horario do backend). O runner do CI usa UTC: "hoje" nunca vem do relógio local. */
+export const FUSO_DO_CENTRO = 'America/Recife'
+
+/**
+ * aaaa-mm-dd daqui a `dias` dias no fuso do centro (T149, ajuste 17). Entre 21h e meia-noite de Recife o dia em UTC
+ * já é o seguinte, e uma data calculada no relógio do runner cairia um dia adiante da do servidor.
+ */
+export function hojeNoFusoDoCentro(dias = 0): string {
+  const [ano, mes, dia] = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO_DO_CENTRO })
+    .format(new Date())
+    .split('-')
+    .map(Number)
+  return new Date(Date.UTC(ano, mes - 1, dia + dias)).toISOString().slice(0, 10)
+}
+
 export type ContaParticipanteE2E = {
   participacaoId: string
   codigo: string
@@ -410,6 +425,26 @@ export class ApiE2E {
       solicitante: string
       dataRetirada: string
       visitasCanceladas: number
+    }
+  }
+
+  /**
+   * (Como coordenador) cria uma visita atrasada pela própria API (T149, ajuste 17): agenda a visita prevista para hoje
+   * às 00:00 no fuso do centro. O servidor só recusa datas anteriores a hoje, então o agendamento é aceito e já nasce
+   * com data e hora passadas. A visita prevista precisa ter a janela no dia da inclusão (dia 0, tolerância 0).
+   */
+  async visitaAtrasada(participacaoId: string, visitaPlanejadaId: string): Promise<string> {
+    return this.agendar(participacaoId, visitaPlanejadaId, `${hojeNoFusoDoCentro()}T00:00`)
+  }
+
+  /** (Pesquisador ou coordenador) indicadores do estudo, para o teste comparar a tela com a API (RF21). */
+  async painel(estudoId: string) {
+    const resposta = await this.chamar('get', `/api/estudos/${estudoId}/painel`)
+    return (await resposta.json()) as {
+      candidatos: Record<string, number>
+      participantes: { ativos: number; retirados: number; limite: number; vagasRestantes: number }
+      visitas: Record<string, number>
+      pedidos: { reagendamentoPendentes: number; retiradaPendentes: number }
     }
   }
 
