@@ -447,3 +447,12 @@ button.abas__link {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Filtro vindo do painel (T146): mostra qual está ativo e permite removê-lo */
+.filtro-ativo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+}

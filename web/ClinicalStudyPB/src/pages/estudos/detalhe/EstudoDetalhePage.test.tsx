@@ -17,6 +17,12 @@ vi.mock('../../../services/recursos', () => ({
   estudosApi: { listar: vi.fn(), buscar: vi.fn() },
 }))
 
+// Painel da aba Resumo (T146): resolve com o estudo vazio, sem chamar o servidor
+vi.mock('../../../api/painel', async () => {
+  const { painelVazio } = await import('./painel/painelFixture')
+  return { painelApi: { doEstudo: vi.fn().mockResolvedValue(painelVazio), resumoDosEstudos: vi.fn().mockResolvedValue([]) } }
+})
+
 vi.mock('../../../api/solicitacoes', () => ({
   solicitacoesApi: {
     listar: vi.fn(),

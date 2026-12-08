@@ -532,6 +532,55 @@ export const handlers = [
       totalPaginas: filtradas.length === 0 ? 0 : Math.ceil(filtradas.length / tamanho),
     })
   }),
+  // Painel do estudo (RF21, T146). O modo de mocks não tem agenda: todas as visitas previstas dos ativos contam como
+  // não agendadas e as demais contagens de visitas ficam em zero.
+  http.get('*/api/estudos/:estudoId/painel', ({ request, params }) => {
+    const negado = negar(request, PERFIS_LEITURA)
+    if (negado) return negado
+    const estudo = estudoDe(params.estudoId as string)
+    if (!estudo) return naoEncontrado('Estudo', params.estudoId as string)
+    const candidatos = mock.estado.candidatos.filter((c) => c.estudoId === estudo.id)
+    const contar = (situacao: string) => candidatos.filter((c) => c.situacao === situacao).length
+    const participantes = mock.estado.participantes.filter((p) => p.estudoId === estudo.id)
+    const ativos = participantes.filter((p) => p.situacao !== 'RETIRADO').length
+    const retirados = participantes.length - ativos
+    const previstas = mock.estado.visitas.filter((v) => v.estudoId === estudo.id).length
+    const pendentes = mock.estado.solicitacoes.filter((s) => s.estudoId === estudo.id && s.situacao === 'PENDENTE')
+    return json({
+      estudoId: estudo.id,
+      titulo: estudo.titulo,
+      status: estudo.status,
+      geradoEm: new Date().toISOString(),
+      candidatos: {
+        total: candidatos.length,
+        cadastrado: contar('CADASTRADO'),
+        emAvaliacao: contar('EM_AVALIACAO'),
+        elegivel: contar('ELEGIVEL'),
+        naoElegivel: contar('NAO_ELEGIVEL'),
+        consentido: contar('CONSENTIDO'),
+        incluido: contar('INCLUIDO'),
+      },
+      participantes: {
+        ativos,
+        retirados,
+        limite: estudo.limiteParticipantes,
+        vagasRestantes: Math.max(0, estudo.limiteParticipantes - participantes.length),
+      },
+      visitas: {
+        realizadas: 0,
+        pendentes: 0,
+        atrasadas: 0,
+        naoAgendadas: ativos * previstas,
+        ausentes: 0,
+        canceladas: 0,
+        presencasConfirmadasProximos7Dias: 0,
+      },
+      pedidos: {
+        reagendamentoPendentes: pendentes.filter((s) => s.tipo === 'REAGENDAMENTO').length,
+        retiradaPendentes: pendentes.filter((s) => s.tipo === 'RETIRADA').length,
+      },
+    })
+  }),
   http.get('*/api/estudos/:estudoId/solicitacoes/pendentes', ({ request, params }) => {
     const negado = negar(request, PERFIS_LEITURA)
     if (negado) return negado

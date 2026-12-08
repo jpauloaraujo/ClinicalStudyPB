@@ -84,6 +84,14 @@ export type ContagemPendentesResponse = EsquemasSprint4['ContagemPendentesRespon
 export type AtendimentoRequest = EsquemasSprint4['AtendimentoRequest']
 export type RecusaRequest = EsquemasSprint4['RecusaRequest']
 
+// Painel de indicadores (Sprint 4, RF21, T143/T145)
+export type PainelEstudoResponse = EsquemasSprint4['PainelEstudoResponse']
+export type CandidatosDoPainel = EsquemasSprint4['CandidatosDoPainel']
+export type ParticipantesDoPainel = EsquemasSprint4['ParticipantesDoPainel']
+export type VisitasDoPainel = EsquemasSprint4['VisitasDoPainel']
+export type PedidosDoPainel = EsquemasSprint4['PedidosDoPainel']
+export type ResumoDoEstudoResponse = EsquemasSprint4['ResumoDoEstudoResponse']
+
 export const categoriasAcao: CategoriaAcao[] = [
   'AVALIACAO_CLINICA',
   'EXAME_LABORATORIAL',

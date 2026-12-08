@@ -1,0 +1,169 @@
+/* Painel de indicadores do estudo (RF21, T146) */
+
+.painel {
+  display: grid;
+  gap: var(--espaco-6);
+  min-width: 0;
+}
+
+.painel__atualizado {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: 0.875rem;
+}
+
+.painel__grupo {
+  display: grid;
+  gap: var(--espaco-3);
+  min-width: 0;
+}
+
+.painel__grupo h4 {
+  margin: 0;
+}
+
+.painel__subtitulo {
+  margin-bottom: var(--espaco-2);
+  color: var(--cor-texto-suave);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.painel__cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartao-indicador {
+  display: grid;
+  gap: var(--espaco-1);
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.cartao-indicador--link:hover,
+.cartao-indicador--link:focus-visible {
+  border-color: var(--cor-primaria);
+  background: var(--cor-primaria-fundo);
+}
+
+/* Destaque por borda e texto, não só por cor: o rótulo já diz "Atrasadas"/"pendentes" */
+.cartao-indicador--alerta {
+  border-left: 4px solid var(--cor-perigo);
+}
+
+.cartao-indicador__valor {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.cartao-indicador__rotulo {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cartao-indicador__detalhe {
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+}
+
+/* Barra de vagas */
+.barra-vagas {
+  display: grid;
+  gap: var(--espaco-1);
+  max-width: 32rem;
+}
+
+.barra-vagas__texto {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.barra-vagas__trilho {
+  height: 12px;
+  overflow: hidden;
+  border: 1px solid var(--cor-borda);
+  border-radius: 999px;
+  background: var(--cor-fundo);
+}
+
+.barra-vagas__preenchimento {
+  height: 100%;
+  background: var(--cor-primaria);
+}
+
+/* Funil de recrutamento */
+.funil {
+  margin: 0;
+  max-width: 40rem;
+}
+
+.funil__etapas {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.funil__etapa {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: 0.875rem;
+}
+
+.funil__trilho {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--cor-fundo);
+}
+
+.funil__barra {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cor-primaria);
+}
+
+.funil__valor {
+  font-weight: 700;
+  text-align: right;
+}
+
+/* Gráfico de visitas */
+.grafico-visitas {
+  margin: 0;
+  min-width: 0;
+  max-width: 48rem;
+}
+
+.grafico-visitas__area {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .funil__etapa {
+    grid-template-columns: minmax(0, 1fr) 2.5rem;
+  }
+
+  .funil__trilho {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
