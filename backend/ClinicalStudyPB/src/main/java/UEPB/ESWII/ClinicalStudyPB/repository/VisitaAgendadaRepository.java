@@ -192,4 +192,67 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
             """)
     List<ContagemPorSituacao> contarPorSituacao(@Param("participacoes") Collection<UUID> participacoes,
             @Param("situacoes") Collection<SituacaoVisita> situacoes);
+
+    /**
+     * Contagens de visitas de um estudo para o painel (T144); cada campo segue
+     * {@code docs/sprint4/indicadores-do-painel.md}.
+     */
+    interface ContagemDoPainel {
+        UUID getEstudoId();
+
+        Long getRealizadas();
+
+        Long getAusentes();
+
+        Long getCanceladas();
+
+        Long getPendentes();
+
+        Long getAtrasadas();
+
+        Long getConfirmadasProximos7Dias();
+
+        /** Agendamentos (em qualquer situação) de participantes ativos: base das não agendadas. */
+        Long getAgendamentosDeAtivos();
+    }
+
+    /**
+     * Contagens de visitas do painel por estudo, numa consulta só, sem carregar entidades (T144, RQ-T144-01/02).
+     *
+     * <ul>
+     * <li>realizadas, ausentes e canceladas contam todas as participações (histórico);</li>
+     * <li>pendentes ({@code AGENDADA} com {@code dataHoraAgendada >= agora}) e atrasadas ({@code AGENDADA} com
+     * {@code dataHoraAgendada < agora}) contam só participantes {@code ATIVO};</li>
+     * <li>confirmadas: pendentes com presença confirmada e {@code dataHoraAgendada < fimDaJanela} (início do 8º dia);</li>
+     * <li>agendamentos de ativos: base de {@code naoAgendadas = ativos × previstas − agendamentosDeAtivos}.</li>
+     * </ul>
+     *
+     * <p>É a mesma consulta para o painel de um estudo e para a visão geral: as fórmulas ficam num lugar só. Estudo
+     * sem visita agendada não aparece (quem lê completa com zero). A coleção não pode ser vazia.</p>
+     */
+    @Query("""
+            select p.estudo.id as estudoId,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.REALIZADA then 1L else 0L end), 0L) as realizadas,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AUSENTE then 1L else 0L end), 0L) as ausentes,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.CANCELADA then 1L else 0L end), 0L) as canceladas,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AGENDADA
+                                 and p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO
+                                 and va.dataHoraAgendada >= :agora then 1L else 0L end), 0L) as pendentes,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AGENDADA
+                                 and p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO
+                                 and va.dataHoraAgendada < :agora then 1L else 0L end), 0L) as atrasadas,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AGENDADA
+                                 and p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO
+                                 and va.dataHoraAgendada >= :agora
+                                 and va.dataHoraAgendada < :fimDaJanela
+                                 and va.presencaConfirmadaEm is not null then 1L else 0L end), 0L) as confirmadasProximos7Dias,
+              coalesce(sum(case when p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO then 1L else 0L end), 0L)
+                as agendamentosDeAtivos
+            from VisitaAgendada va
+            join va.participacao p
+            where p.estudo.id in :estudos
+            group by p.estudo.id
+            """)
+    List<ContagemDoPainel> contarParaOPainel(@Param("estudos") Collection<UUID> estudos,
+            @Param("agora") LocalDateTime agora, @Param("fimDaJanela") LocalDateTime fimDaJanela);
 }
