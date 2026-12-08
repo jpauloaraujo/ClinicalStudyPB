@@ -6,6 +6,7 @@ import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,9 +28,12 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.AtendimentoRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.ContagemPendentesResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.EfetivacaoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PaginaResponse;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.PainelEstudoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.RecusaRequest;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.ResumoDoEstudoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.SolicitacaoResponse;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoCandidato;
 import UEPB.ESWII.ClinicalStudyPB.support.ContratoOpenApi;
 
 /**
@@ -121,7 +126,12 @@ class ContratoOpenApiSprint4Test {
                     List.of("TIPO_DE_SOLICITACAO_INCOMPATIVEL", "SOLICITACAO_JA_RESPONDIDA",
                             "PARTICIPANTE_JA_RETIRADO", "ESTUDO_ENCERRADO", "MOTIVO_OBRIGATORIO",
                             "DATA_RETIRADA_FUTURA"),
-                    null));
+                    null),
+            // PBI-29 (T143; publicados na T145)
+            new Operacao("GET /api/estudos/{estudoId}/painel", "200", "PainelEstudoResponse", null,
+                    Set.of("401", "403", "404"), List.of(), "T145"),
+            new Operacao("GET /api/paineis/estudos", "200", "ResumoDoEstudoResponse[]", null, Set.of("401", "403"),
+                    List.of(), "T145"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -358,10 +368,108 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T136/T138 RQ-08: o contrato soma 9 operações e todas já estão publicadas pela API")
-    void contratoSoma9OperacoesTodasPublicadas() {
-        assertThat(CATALOGO).hasSize(9);
+    @DisplayName("T143 RQ-09: o contrato soma 11 operações e as duas do painel ficam pendentes até a T145")
+    void contratoSoma11OperacoesEAsDoPainelFicamPendentes() {
+        assertThat(CATALOGO).hasSize(11);
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
+                .containsExactlyInAnyOrder("GET /api/estudos/{estudoId}/painel", "GET /api/paineis/estudos");
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::pendenteAte)
+                .containsOnly("T145");
+    }
+
+    @Test
+    @Disabled("T145")
+    @DisplayName("T145 RQ-04: as duas operações do painel estão publicadas e nada do catálogo fica pendente")
+    void operacoesDoPainelPublicadasNaApi() throws Exception {
+        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc))
+                .contains("GET /api/estudos/{estudoId}/painel", "GET /api/paineis/estudos");
         assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).isEmpty();
+    }
+
+    @Test
+    @DisplayName("T143 RQ-09: PainelEstudoResponse e os quatro blocos batem com os records, todos os campos obrigatórios")
+    void painelDoEstudoBateComOsRecords() {
+        Map<String, Class<? extends Record>> schemas = Map.of(
+                "PainelEstudoResponse", PainelEstudoResponse.class,
+                "CandidatosDoPainel", PainelEstudoResponse.CandidatosDoPainel.class,
+                "ParticipantesDoPainel", PainelEstudoResponse.ParticipantesDoPainel.class,
+                "VisitasDoPainel", PainelEstudoResponse.VisitasDoPainel.class,
+                "PedidosDoPainel", PainelEstudoResponse.PedidosDoPainel.class);
+        schemas.forEach((schema, record) -> {
+            assertThat(CONTRATO.campos(schema).keySet()).as(schema).containsExactlyElementsOf(
+                    Arrays.stream(record.getRecordComponents()).map(RecordComponent::getName).toList());
+            assertThat(CONTRATO.obrigatorios(schema)).as("obrigatórios de " + schema)
+                    .containsExactlyInAnyOrderElementsOf(camposDoRecord(record));
+            assertThat(mapa(CONTRATO.schema(schema).get("example")).keySet()).as("exemplo de " + schema)
+                    .containsExactlyInAnyOrderElementsOf(camposDoRecord(record));
+        });
+        assertThat(mapa(CONTRATO.campos("PainelEstudoResponse").get("status")).get("$ref"))
+                .isEqualTo("./openapi-sprint2.yaml#/components/schemas/StatusEstudo");
+        assertThat(mapa(CONTRATO.campos("PainelEstudoResponse").get("candidatos")).get("$ref"))
+                .isEqualTo(referencia("CandidatosDoPainel"));
+    }
+
+    /** {@code EM_AVALIACAO} vira {@code emAvaliacao}: o nome do campo do painel para cada situação. */
+    private static String camelCase(Enum<?> valor) {
+        String[] partes = valor.name().toLowerCase(Locale.ROOT).split("_");
+        StringBuilder nome = new StringBuilder(partes[0]);
+        for (int i = 1; i < partes.length; i++) {
+            nome.append(Character.toUpperCase(partes[i].charAt(0))).append(partes[i].substring(1));
+        }
+        return nome.toString();
+    }
+
+    @Test
+    @DisplayName("T143 RQ-01: os candidatos do painel têm uma contagem para cada situação de SituacaoCandidato")
+    void candidatosDoPainelTemAsSeisSituacoes() {
+        Set<String> situacoes = Arrays.stream(SituacaoCandidato.values())
+                .map(ContratoOpenApiSprint4Test::camelCase)
+                .collect(Collectors.toCollection(TreeSet::new));
+        Set<String> campos = new TreeSet<>(CONTRATO.campos("CandidatosDoPainel").keySet());
+        campos.remove("total");
+
+        assertThat(campos).isEqualTo(situacoes);
+    }
+
+    @Test
+    @DisplayName("T143 RQ-01/02/03/04/05: o exemplo do painel é o do estudo de demonstração e respeita as fórmulas")
+    void exemploDoPainelRespeitaAsFormulas() {
+        Map<String, Object> exemplo = mapa(CONTRATO.schema("PainelEstudoResponse").get("example"));
+        Map<String, Object> candidatos = mapa(exemplo.get("candidatos"));
+        Map<String, Object> participantes = mapa(exemplo.get("participantes"));
+        Map<String, Object> visitas = mapa(exemplo.get("visitas"));
+
+        long somaDasSituacoes = candidatos.entrySet().stream().filter(e -> !e.getKey().equals("total"))
+                .mapToLong(e -> ((Number) e.getValue()).longValue()).sum();
+        assertThat(somaDasSituacoes).isEqualTo(((Number) candidatos.get("total")).longValue());
+        assertThat(participantes).containsEntry("ativos", 4).containsEntry("retirados", 1).containsEntry("limite", 8)
+                .containsEntry("vagasRestantes", 3);
+        assertThat(visitas).containsEntry("realizadas", 1).containsEntry("pendentes", 5).containsEntry("atrasadas", 1)
+                .containsEntry("naoAgendadas", 5).containsEntry("ausentes", 0).containsEntry("canceladas", 1)
+                .containsEntry("presencasConfirmadasProximos7Dias", 0);
+        assertThat(mapa(exemplo.get("pedidos"))).containsEntry("reagendamentoPendentes", 2)
+                .containsEntry("retiradaPendentes", 1);
+
+        assertThat(PainelEstudoResponse.ParticipantesDoPainel.de(4, 1, 8).vagasRestantes()).isEqualTo(3);
+        assertThat(PainelEstudoResponse.ParticipantesDoPainel.de(5, 2, 6).vagasRestantes()).isZero();
+        assertThat(PainelEstudoResponse.CandidatosDoPainel.de(Map.of(SituacaoCandidato.INCLUIDO, 5L,
+                SituacaoCandidato.NAO_ELEGIVEL, 2L)).total()).isEqualTo(7);
+    }
+
+    @Test
+    @DisplayName("T143 RQ-06/09: ResumoDoEstudoResponse bate com o record e a lista documenta a ordem")
+    void resumoDosEstudosBateComORecord() {
+        assertThat(CONTRATO.campos("ResumoDoEstudoResponse").keySet()).containsExactlyElementsOf(
+                Arrays.stream(ResumoDoEstudoResponse.class.getRecordComponents()).map(RecordComponent::getName)
+                        .toList());
+        assertThat(CONTRATO.obrigatorios("ResumoDoEstudoResponse"))
+                .containsExactlyInAnyOrderElementsOf(camposDoRecord(ResumoDoEstudoResponse.class));
+        assertThat(mapa(CONTRATO.schema("ResumoDoEstudoResponse").get("example")).keySet())
+                .containsExactlyInAnyOrderElementsOf(camposDoRecord(ResumoDoEstudoResponse.class));
+        assertThat((String) CONTRATO.operacao("GET /api/paineis/estudos").get("description"))
+                .contains("visitasAtrasadas + pedidosPendentes").contains("decrescente").contains("título");
+        assertThat((String) CONTRATO.operacao("GET /api/estudos/{estudoId}/painel").get("description"))
+                .contains("geradoEm").contains("RECURSO_NAO_ENCONTRADO");
     }
 
     @Test
