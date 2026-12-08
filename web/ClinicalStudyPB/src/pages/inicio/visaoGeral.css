@@ -1,0 +1,39 @@
+/* Visão geral dos estudos na página inicial (RF21, T147) */
+
+.visao-geral {
+  display: grid;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-8);
+  min-width: 0;
+}
+
+.visao-geral h2,
+.visao-geral > p {
+  margin: 0;
+}
+
+.visao-geral__tabela th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+
+/* A pendência é dita em texto ("Requer atenção"); a borda e o negrito só reforçam */
+.visao-geral__linha--atencao th[scope='row'] {
+  box-shadow: inset 4px 0 0 var(--cor-perigo);
+}
+
+.visao-geral__numero--atencao {
+  font-weight: 700;
+}
+
+.selo-atencao {
+  display: inline-block;
+  padding: 2px var(--espaco-2);
+  border: 1px solid var(--cor-perigo);
+  border-radius: 999px;
+  background: var(--cor-perigo-fundo);
+  color: var(--cor-perigo);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
