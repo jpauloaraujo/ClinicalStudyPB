@@ -2,7 +2,7 @@
 # código, no mesmo Pull Request. Este arquivo cresce a cada PBI e cada PBI acrescenta só os seus caminhos, para evitar
 # conflito de merge. A T123 trouxe as três operações do RF19 no app (PBI-26); a T129 trouxe as quatro operações do
 # atendimento na web (PBI-27); a T136 trouxe as duas operações da retirada voluntária (PBI-28); a T143 trouxe as duas
-# operações do painel (PBI-29).
+# operações do painel (PBI-29), publicadas pela T145.
 #
 # Para estender: acrescente os caminhos aqui e uma entrada no catálogo do ContratoOpenApiSprint4Test (o Javadoc da
 # classe traz o roteiro).
@@ -579,7 +579,8 @@ paths:
 
         Estudo sem candidatos, participantes ou visitas previstas devolve zeros.
 
-        **Erros:** 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe.
+        **Erros:** 400 `PARAMETRO_INVALIDO` se o id não é um UUID; 404 `RECURSO_NAO_ENCONTRADO` se o estudo não
+        existe.
 
         Perfis: PESQUISADOR e COORDENADOR leem o painel de qualquer estudo; ADMINISTRADOR e PARTICIPANTE recebem
         403.
@@ -592,6 +593,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PainelEstudoResponse'
+        '400':
+          description: Id do estudo não é um UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: Valor inválido para o parâmetro estudoId
+                codigo: PARAMETRO_INVALIDO
         '401':
           $ref: '#/components/responses/Erro401'
         '403':

@@ -14,7 +14,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -129,9 +128,9 @@ class ContratoOpenApiSprint4Test {
                     null),
             // PBI-29 (T143; publicados na T145)
             new Operacao("GET /api/estudos/{estudoId}/painel", "200", "PainelEstudoResponse", null,
-                    Set.of("401", "403", "404"), List.of(), "T145"),
+                    Set.of("400", "401", "403", "404"), List.of(), null),
             new Operacao("GET /api/paineis/estudos", "200", "ResumoDoEstudoResponse[]", null, Set.of("401", "403"),
-                    List.of(), "T145"));
+                    List.of(), null));
 
     @Autowired
     private MockMvc mockMvc;
@@ -368,22 +367,12 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T143 RQ-09: o contrato soma 11 operações e as duas do painel ficam pendentes até a T145")
-    void contratoSoma11OperacoesEAsDoPainelFicamPendentes() {
+    @DisplayName("T143/T145 RQ-04: o contrato soma 11 operações e todas, inclusive as do painel, estão publicadas")
+    void contratoSoma11OperacoesTodasPublicadas() throws Exception {
         assertThat(CATALOGO).hasSize(11);
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
-                .containsExactlyInAnyOrder("GET /api/estudos/{estudoId}/painel", "GET /api/paineis/estudos");
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::pendenteAte)
-                .containsOnly("T145");
-    }
-
-    @Test
-    @Disabled("T145")
-    @DisplayName("T145 RQ-04: as duas operações do painel estão publicadas e nada do catálogo fica pendente")
-    void operacoesDoPainelPublicadasNaApi() throws Exception {
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).isEmpty();
         assertThat(ContratoOpenApi.operacoesDaApi(mockMvc))
                 .contains("GET /api/estudos/{estudoId}/painel", "GET /api/paineis/estudos");
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).isEmpty();
     }
 
     @Test
