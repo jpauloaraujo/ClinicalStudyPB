@@ -9,16 +9,21 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,7 +35,15 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.PainelEstudoResponse.Participan
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PainelEstudoResponse.PedidosDoPainel;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PainelEstudoResponse.VisitasDoPainel;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.ResumoDoEstudoResponse;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.StatusEstudo;
+import UEPB.ESWII.ClinicalStudyPB.repository.CandidatoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.EstudoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.SolicitacaoParticipanteRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
+import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
+import UEPB.ESWII.ClinicalStudyPB.service.AgendaService;
 import UEPB.ESWII.ClinicalStudyPB.service.PainelService;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
 import jakarta.persistence.EntityManager;
@@ -60,6 +73,18 @@ class PainelServiceTest {
     private EntityManager entityManager;
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+    @Autowired
+    private EstudoRepository estudoRepository;
+    @Autowired
+    private CandidatoRepository candidatoRepository;
+    @Autowired
+    private ParticipacaoRepository participacaoRepository;
+    @Autowired
+    private VisitaPlanejadaRepository visitaPlanejadaRepository;
+    @Autowired
+    private VisitaAgendadaRepository visitaAgendadaRepository;
+    @Autowired
+    private SolicitacaoParticipanteRepository solicitacaoRepository;
 
     private UUID pesquisadorId;
     private UUID coordenadorId;
@@ -460,6 +485,108 @@ class PainelServiceTest {
                 .filter(doTeste::contains).toList();
 
         assertThat(ordem).containsExactly(tres, alfa, zeta, semPendencia);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // T148: matriz participação × situação da visita × instante
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * Cada linha é um estudo com duas visitas previstas, um participante e uma única visita agendada (na primeira
+     * prevista). Esperado: {@code realizadas, pendentes, atrasadas, naoAgendadas, ausentes, canceladas, confirmadas}.
+     * O participante ativo sempre tem a segunda visita prevista não agendada; o retirado nunca entra nas pendências.
+     */
+    static Stream<Arguments> matrizDeVisitas() {
+        return Stream.of(
+                Arguments.of("ATIVO", "AGENDADA", AGORA.plusMinutes(1), false, new VisitasDoPainel(0, 1, 0, 1, 0, 0, 0)),
+                Arguments.of("ATIVO", "AGENDADA", AGORA, false, new VisitasDoPainel(0, 1, 0, 1, 0, 0, 0)),
+                Arguments.of("ATIVO", "AGENDADA", AGORA.minusSeconds(1), false, new VisitasDoPainel(0, 0, 1, 1, 0, 0, 0)),
+                Arguments.of("ATIVO", "AGENDADA", AGORA.minusDays(3), true, new VisitasDoPainel(0, 0, 1, 1, 0, 0, 0)),
+                Arguments.of("ATIVO", "AGENDADA", AGORA.plusDays(3), true, new VisitasDoPainel(0, 1, 0, 1, 0, 0, 1)),
+                Arguments.of("ATIVO", "AGENDADA", em(7, 23, 59), true, new VisitasDoPainel(0, 1, 0, 1, 0, 0, 1)),
+                Arguments.of("ATIVO", "AGENDADA", em(8, 0, 0), true, new VisitasDoPainel(0, 1, 0, 1, 0, 0, 0)),
+                Arguments.of("ATIVO", "REALIZADA", AGORA.minusDays(2), false, new VisitasDoPainel(1, 0, 0, 1, 0, 0, 0)),
+                Arguments.of("ATIVO", "AUSENTE", AGORA.minusDays(2), false, new VisitasDoPainel(0, 0, 0, 1, 1, 0, 0)),
+                Arguments.of("ATIVO", "CANCELADA", AGORA.plusDays(2), false, new VisitasDoPainel(0, 0, 0, 1, 0, 1, 0)),
+                Arguments.of("RETIRADO", "AGENDADA", AGORA.minusDays(1), false, new VisitasDoPainel(0, 0, 0, 0, 0, 0, 0)),
+                Arguments.of("RETIRADO", "AGENDADA", AGORA.plusDays(1), true, new VisitasDoPainel(0, 0, 0, 0, 0, 0, 0)),
+                Arguments.of("RETIRADO", "REALIZADA", AGORA.minusDays(2), false, new VisitasDoPainel(1, 0, 0, 0, 0, 0, 0)),
+                Arguments.of("RETIRADO", "AUSENTE", AGORA.minusDays(2), false, new VisitasDoPainel(0, 0, 0, 0, 1, 0, 0)),
+                Arguments.of("RETIRADO", "CANCELADA", AGORA.plusDays(2), false, new VisitasDoPainel(0, 0, 0, 0, 0, 1, 0)));
+    }
+
+    @ParameterizedTest(name = "T148 RQ-01: {0} com visita {1} em {2} (confirmada: {3})")
+    @MethodSource("matrizDeVisitas")
+    void matrizDeVisitasDoPainel(String participacao, String situacao, LocalDateTime dataHora, boolean confirmada,
+            VisitasDoPainel esperado) {
+        UUID estudoId = estudo(5);
+        UUID primeira = prevista(estudoId, 0);
+        prevista(estudoId, 10);
+        agendada(participacao(estudoId, participacao), primeira, dataHora, situacao, confirmada);
+
+        PainelEstudoResponse painel = service.doEstudo(estudoId, AGORA);
+
+        assertThat(painel.visitas()).isEqualTo(esperado);
+        assertThat(painel.participantes().vagasRestantes()).isEqualTo(4);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // T148: relógio fixo e consistência com os links da agenda
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private Clock relogioFixo() {
+        ZoneId fuso = clock.getZone();
+        return Clock.fixed(AGORA.atZone(fuso).toInstant(), fuso);
+    }
+
+    private PainelService painelComRelogio(Clock relogio) {
+        return new PainelService(estudoRepository, candidatoRepository, participacaoRepository,
+                visitaPlanejadaRepository, visitaAgendadaRepository, solicitacaoRepository, relogio);
+    }
+
+    @Test
+    @DisplayName("T148: com Clock fixo, o painel sem instante usa o relógio nas fronteiras de agora e do fim do 7º dia")
+    void relogioFixoNasFronteiras() {
+        UUID estudoId = estudo(10);
+        UUID ativo = participacao(estudoId, "ATIVO");
+        agendada(ativo, prevista(estudoId, 1), AGORA, "AGENDADA", true);
+        agendada(ativo, prevista(estudoId, 2), AGORA.minusSeconds(1), "AGENDADA", false);
+        agendada(ativo, prevista(estudoId, 3), em(7, 23, 59), "AGENDADA", true);
+        agendada(ativo, prevista(estudoId, 4), em(8, 0, 0), "AGENDADA", true);
+        PainelService comRelogio = painelComRelogio(relogioFixo());
+
+        PainelEstudoResponse painel = comRelogio.doEstudo(estudoId);
+
+        assertThat(painel.geradoEm().toLocalDateTime()).isEqualTo(AGORA);
+        assertThat(comRelogio.agora()).isEqualTo(AGORA);
+        assertThat(painel.visitas().pendentes()).isEqualTo(3);
+        assertThat(painel.visitas().atrasadas()).isEqualTo(1);
+        assertThat(painel.visitas().presencasConfirmadasProximos7Dias()).isEqualTo(2);
+        assertThat(comRelogio.resumoDosEstudos()).filteredOn(r -> r.estudoId().equals(estudoId)).singleElement()
+                .satisfies(r -> assertThat(r.visitasAtrasadas()).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("T148 RQ-04: com o mesmo relógio, o total de cada link da agenda é igual ao número do cartão")
+    void linksDaAgendaBatemComOsCartoes() {
+        UUID estudoId = cenarioCompleto();
+        Clock relogio = relogioFixo();
+        VisitasDoPainel visitas = painelComRelogio(relogio).doEstudo(estudoId).visitas();
+        AgendaService agenda = new AgendaService(estudoRepository, participacaoRepository, visitaPlanejadaRepository,
+                visitaAgendadaRepository, relogio);
+
+        assertThat(agenda.listar(estudoId, null, null, null, null, true, 0, 100).totalElementos())
+                .isEqualTo(visitas.atrasadas());
+        assertThat(agenda.listar(estudoId, null, null, null, null, false, 0, 100).totalElementos())
+                .isEqualTo(visitas.pendentes());
+        assertThat(agenda.listar(estudoId, null, HOJE.plusDays(7), null, true, false, 0, 100).totalElementos())
+                .isEqualTo(visitas.presencasConfirmadasProximos7Dias());
+        assertThat(agenda.listar(estudoId, null, null, SituacaoVisita.REALIZADA, null, null, 0, 100).totalElementos())
+                .isEqualTo(visitas.realizadas());
+        assertThat(agenda.listar(estudoId, null, null, SituacaoVisita.AUSENTE, null, null, 0, 100).totalElementos())
+                .isEqualTo(visitas.ausentes());
+        assertThat(agenda.listar(estudoId, null, null, SituacaoVisita.CANCELADA, null, null, 0, 100).totalElementos())
+                .isEqualTo(visitas.canceladas());
     }
 
     // ---------------------------------------------------------------------------------------------------------------
