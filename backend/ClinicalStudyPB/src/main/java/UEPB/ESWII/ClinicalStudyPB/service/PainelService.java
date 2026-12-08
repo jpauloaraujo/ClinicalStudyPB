@@ -158,16 +158,11 @@ public class PainelService {
 
     /** Participantes ativos e retirados e vagas restantes para o {@code limite} do estudo (1 consulta). */
     public ParticipantesDoPainel participantes(UUID estudoId, int limite) {
-        long ativos = 0;
-        long retirados = 0;
-        for (var linha : participacoes.contarPorEstudoESituacao(List.of(estudoId))) {
-            if (linha.getSituacao() == SituacaoParticipacao.ATIVO) {
-                ativos = linha.getTotal();
-            } else if (linha.getSituacao() == SituacaoParticipacao.RETIRADO) {
-                retirados = linha.getTotal();
-            }
-        }
-        return ParticipantesDoPainel.de(ativos, retirados, limite);
+        Map<SituacaoParticipacao, Long> porSituacao = new EnumMap<>(SituacaoParticipacao.class);
+        participacoes.contarPorEstudoESituacao(List.of(estudoId))
+                .forEach(linha -> porSituacao.put(linha.getSituacao(), linha.getTotal()));
+        return ParticipantesDoPainel.de(porSituacao.getOrDefault(SituacaoParticipacao.ATIVO, 0L),
+                porSituacao.getOrDefault(SituacaoParticipacao.RETIRADO, 0L), limite);
     }
 
     /** Visitas do estudo para o instante {@code agora} (3 consultas: participações, visitas previstas e visitas). */
@@ -177,16 +172,11 @@ public class PainelService {
 
     /** Pedidos {@code PENDENTE} do estudo por tipo (1 consulta). */
     public PedidosDoPainel pedidos(UUID estudoId) {
-        long reagendamento = 0;
-        long retirada = 0;
-        for (var linha : solicitacoes.contarPorEstudoETipo(List.of(estudoId), SituacaoSolicitacao.PENDENTE)) {
-            if (linha.getTipo() == TipoSolicitacao.REAGENDAMENTO) {
-                reagendamento = linha.getTotal();
-            } else if (linha.getTipo() == TipoSolicitacao.RETIRADA) {
-                retirada = linha.getTotal();
-            }
-        }
-        return new PedidosDoPainel(reagendamento, retirada);
+        Map<TipoSolicitacao, Long> porTipo = new EnumMap<>(TipoSolicitacao.class);
+        solicitacoes.contarPorEstudoETipo(List.of(estudoId), SituacaoSolicitacao.PENDENTE)
+                .forEach(linha -> porTipo.put(linha.getTipo(), linha.getTotal()));
+        return new PedidosDoPainel(porTipo.getOrDefault(TipoSolicitacao.REAGENDAMENTO, 0L),
+                porTipo.getOrDefault(TipoSolicitacao.RETIRADA, 0L));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
