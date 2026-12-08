@@ -233,4 +233,50 @@ describe('AbaAgenda (T77)', () => {
       de: undefined, ate: undefined, situacao: undefined, confirmada: undefined, pagina: 0, tamanho: 20,
     })
   })
+
+  it('T146 (RQ-T146-05/08): ?atrasada=true envia o filtro, mostra que está ativo e permite removê-lo', async () => {
+    renderizar('PESQUISADOR', '/?atrasada=true')
+
+    await screen.findByRole('row', { name: /CAND-001/ })
+    expect(agenda).toHaveBeenCalledWith(estudoEmRecrutamento.id, expect.objectContaining({ atrasada: true, pagina: 0 }))
+    expect(screen.getByRole('status')).toHaveTextContent('Somente visitas atrasadas')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remover este filtro' }))
+    expect(agenda).toHaveBeenLastCalledWith(estudoEmRecrutamento.id, expect.objectContaining({ atrasada: undefined }))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('T146 (RQ-T146-05): ?atrasada=false lista as pendentes a partir de agora', async () => {
+    renderizar('COORDENADOR', '/?atrasada=false')
+
+    await screen.findByRole('row', { name: /CAND-001/ })
+    expect(agenda).toHaveBeenCalledWith(estudoEmRecrutamento.id, expect.objectContaining({ atrasada: false }))
+    expect(screen.getByRole('status')).toHaveTextContent('Somente visitas pendentes')
+  })
+
+  it('T146 (RQ-T146-08): escolher uma situação diferente de Agendada desfaz o filtro de atrasadas', async () => {
+    renderizar('COORDENADOR', '/?atrasada=true')
+    await screen.findByRole('row', { name: /CAND-001/ })
+
+    await userEvent.selectOptions(screen.getByLabelText('Situação'), 'REALIZADA')
+    expect(agenda).toHaveBeenLastCalledWith(
+      estudoEmRecrutamento.id, expect.objectContaining({ situacao: 'REALIZADA', atrasada: undefined }),
+    )
+  })
+
+  it('T146 (RQ-T146-09): lê situação, confirmada e período da URL; valor desconhecido é ignorado', async () => {
+    renderizar('COORDENADOR', '/?situacao=AUSENTE&confirmada=true&ate=2026-12-07&de=lixo')
+
+    await screen.findByRole('row', { name: /CAND-001/ })
+    expect(agenda).toHaveBeenCalledWith(estudoEmRecrutamento.id, {
+      de: undefined, ate: '2026-12-07', situacao: 'AUSENTE', confirmada: true, atrasada: undefined, pagina: 0, tamanho: 20,
+    })
+    expect(screen.getByLabelText('Situação')).toHaveValue('AUSENTE')
+    expect(screen.getByLabelText('Até')).toHaveValue('2026-12-07')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(agenda).toHaveBeenLastCalledWith(estudoEmRecrutamento.id, expect.objectContaining({
+      ate: undefined, situacao: undefined, confirmada: undefined,
+    }))
+  })
 })

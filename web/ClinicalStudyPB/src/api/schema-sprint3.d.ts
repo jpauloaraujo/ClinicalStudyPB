@@ -146,7 +146,12 @@ export interface paths {
         /**
          * Agenda do estudo por período e situação
          * @description Visitas agendadas de todos os participantes do estudo, paginadas e ordenadas por data e hora. Os filtros
-         *     `de` e `ate` (datas, inclusivas), `situacao` e `confirmada` são opcionais.
+         *     `de` e `ate` (datas, inclusivas), `situacao`, `confirmada` e `atrasada` são opcionais.
+         *
+         *     `atrasada` (Sprint 4, T146) usa as definições do painel do estudo (RF21): só visitas `AGENDADA` de
+         *     participantes ativos, com data e hora anterior a agora (`true`) ou maior ou igual a agora (`false`). Assim o
+         *     total da lista é o mesmo dos cartões "Atrasadas" e "Pendentes". Junto de `situacao` diferente de `AGENDADA`
+         *     responde 400 `PARAMETRO_INVALIDO`.
          *
          *     Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
          */
@@ -1478,6 +1483,8 @@ export interface operations {
                 situacao?: components["schemas"]["SituacaoVisita"];
                 /** @description Filtra por presença confirmada pelo participante (`true`: somente confirmadas; `false`: somente não confirmadas). */
                 confirmada?: boolean;
+                /** @description Visitas `AGENDADA` de participantes ativos antes de agora (`true`) ou a partir de agora (`false`). Só combina com `situacao=AGENDADA`. */
+                atrasada?: boolean;
                 /** @description Página, base 0. */
                 pagina?: number;
                 /** @description Itens por página (máximo 100). */

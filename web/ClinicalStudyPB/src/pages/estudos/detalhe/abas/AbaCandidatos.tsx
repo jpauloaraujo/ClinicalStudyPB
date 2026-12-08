@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { candidatosApi } from '../../../../api/candidatos'
 import { converterErro } from '../../../../api/erros'
 import { rotulosSituacao, situacoesCandidato, type SituacaoCandidato } from '../../../../api/tipos'
@@ -38,8 +38,21 @@ export function AbaCandidatos() {
   const podeCadastrar = usuario.perfil === 'COORDENADOR'
   const emRecrutamento = estudo.status === 'RECRUTAMENTO'
 
-  const [situacao, setSituacao] = useState<SituacaoCandidato | ''>('')
+  // T146: a situação vem da URL (?situacao=), para os indicadores do painel abrirem a lista já filtrada
+  const [searchParams, setSearchParams] = useSearchParams()
+  const valorDaUrl = searchParams.get('situacao')
+  const situacao: SituacaoCandidato | '' = situacoesCandidato.includes(valorDaUrl as SituacaoCandidato)
+    ? (valorDaUrl as SituacaoCandidato)
+    : ''
   const [pagina, setPagina] = useState(0)
+
+  function alterarSituacao(valor: SituacaoCandidato | '') {
+    const proximos = new URLSearchParams(searchParams)
+    if (valor) proximos.set('situacao', valor)
+    else proximos.delete('situacao')
+    setSearchParams(proximos, { replace: true })
+    setPagina(0)
+  }
   const carregar = useCallback(
     () =>
       candidatosApi.listar(estudo.id, {
@@ -108,10 +121,7 @@ export function AbaCandidatos() {
         <Campo rotulo="Filtrar por situação">
           <select
             value={situacao}
-            onChange={(e) => {
-              setSituacao(e.target.value as SituacaoCandidato | '')
-              setPagina(0)
-            }}
+            onChange={(e) => alterarSituacao(e.target.value as SituacaoCandidato | '')}
           >
             <option value="">Todas</option>
             {situacoesCandidato.map((s) => (

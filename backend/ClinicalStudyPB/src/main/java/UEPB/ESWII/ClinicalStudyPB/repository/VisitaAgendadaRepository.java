@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
 import UEPB.ESWII.ClinicalStudyPB.domain.model.VisitaAgendada;
 import jakarta.persistence.LockModeType;
@@ -69,7 +70,9 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
             where p.estudo.id = :estudoId
               and va.dataHoraAgendada >= :de
               and va.dataHoraAgendada <= :ate
+              and va.dataHoraAgendada < :antesDe
               and va.situacao in :situacoes
+              and p.situacao in :situacoesParticipacao
               and ((:aceitarConfirmadas = true and va.presencaConfirmadaEm is not null)
                 or (:aceitarNaoConfirmadas = true and va.presencaConfirmadaEm is null))
             """,
@@ -78,18 +81,25 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
                     where va.participacao.estudo.id = :estudoId
                       and va.dataHoraAgendada >= :de
                       and va.dataHoraAgendada <= :ate
+                      and va.dataHoraAgendada < :antesDe
                       and va.situacao in :situacoes
+                      and va.participacao.situacao in :situacoesParticipacao
                       and ((:aceitarConfirmadas = true and va.presencaConfirmadaEm is not null)
                         or (:aceitarNaoConfirmadas = true and va.presencaConfirmadaEm is null))
                     """)
     /**
      * Nenhum parâmetro pode ser nulo: o PostgreSQL não infere o tipo de {@code ? is null}. Quem chama passa um
      * intervalo amplo no lugar de "sem filtro de data", a lista de todas as situações no lugar de "sem filtro" e
-     * os dois booleanos {@code true} no lugar de "sem filtro de confirmação" (T133).
+     * os dois booleanos {@code true} no lugar de "sem filtro de confirmação" (T133). {@code antesDe} é o limite
+     * exclusivo usado pelo filtro {@code atrasada=true} (data e hora anterior a agora) e {@code situacoesParticipacao}
+     * restringe o mesmo filtro aos participantes ativos (T146); sem o filtro, um instante distante e todas as
+     * situações.
      */
     Page<VisitaAgendada> buscarAgenda(@Param("estudoId") UUID estudoId,
             @Param("de") LocalDateTime de, @Param("ate") LocalDateTime ate,
+            @Param("antesDe") LocalDateTime antesDe,
             @Param("situacoes") Collection<SituacaoVisita> situacoes,
+            @Param("situacoesParticipacao") Collection<SituacaoParticipacao> situacoesParticipacao,
             @Param("aceitarConfirmadas") boolean aceitarConfirmadas,
             @Param("aceitarNaoConfirmadas") boolean aceitarNaoConfirmadas, Pageable pageable);
 
