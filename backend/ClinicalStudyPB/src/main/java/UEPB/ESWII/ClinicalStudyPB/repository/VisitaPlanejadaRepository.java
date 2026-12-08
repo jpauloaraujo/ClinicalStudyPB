@@ -31,4 +31,8 @@ public interface VisitaPlanejadaRepository extends JpaRepository<VisitaPlanejada
     boolean existsByEstudoIdAndDiaPrevisto(UUID estudoId, int diaPrevisto);
 
     boolean existsByEstudoIdAndDiaPrevistoAndIdNot(UUID estudoId, int diaPrevisto, UUID id);
+
+    /** Quantidade de visitas previstas do estudo (painel, T144: base das não agendadas). */
+    @Query("select count(v.id) from VisitaPlanejada v where v.estudo.id = :estudoId")
+    long contarDoEstudo(@Param("estudoId") UUID estudoId);
 }

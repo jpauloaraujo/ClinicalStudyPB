@@ -1,7 +1,7 @@
 # Indicadores do painel do estudo (RF21)
 
 > **Sprint 4** · PBI-29 · T143 · Responsável: I6
-> **Situação:** definições escritas; **aguardando a confirmação do PO** (seção 8). A T144 só começa depois da resposta.
+> **Situação:** definições **confirmadas pelo PO** em 07/12/2026 (seção 8) e implementadas no `PainelService` (T144, seção 9).
 > Contrato: operações 10 e 11 do [`openapi-sprint4.yaml`](../api/openapi-sprint4.yaml) · DTOs `PainelEstudoResponse` e `ResumoDoEstudoResponse` · base: [regra 6 do planejamento](Planejamento_Sprint_4_ClinicalStudyPB.md) e [convenções da Sprint 4](../design/sprint4/00-convencoes-e-contrato-compartilhado.md) (ajustes 9, 12, 17 e 18).
 
 Este documento é a fonte única das definições. O painel (T144 a T146), a visão geral da página inicial (T147), os testes (T148) e o relatório do PBI-30 (T150 a T155) usam estas fórmulas sem reescrevê-las.
@@ -130,17 +130,39 @@ Os números valem **no dia da carga**: depois de alguns dias as visitas futuras 
 
 ## 8. Confirmação do PO (RQ-T143-08)
 
-**Situação: pendente.** Perguntas levadas ao PO (I2), com a proposta deste documento entre parênteses:
+**Situação: confirmada.** O PO (I2) deixou as definições a critério do responsável pelo PBI-29 (I6), que adotou as propostas deste documento sem mudança. Decisões registradas:
 
-1. Visitas realizadas, ausentes e canceladas contam também os participantes retirados? (Sim: é histórico.)
-2. Uma visita de hoje cujo horário já passou, sem desfecho, é atrasada? (Sim: o corte é o horário, não o dia.)
-3. Uma visita prevista cujo agendamento foi cancelado conta como "não agendada"? (Não: ela já está em canceladas.)
-4. As vagas restantes descontam os retirados? (Sim: a vaga do retirado continua ocupada.)
-5. O painel mostra as seis situações de candidato, e não as quatro do texto da T143? (Sim, ajuste 9.)
-6. A visão geral ordena por `visitasAtrasadas + pedidosPendentes` e depois pelo título? (Sim.)
+| # | Pergunta | Decisão |
+|---|---|---|
+| 1 | Visitas realizadas, ausentes e canceladas contam também os participantes retirados? | **Sim.** São histórico: o que aconteceu antes da retirada continua tendo acontecido |
+| 2 | Uma visita de hoje cujo horário já passou, sem desfecho, é atrasada? | **Sim.** O corte é o horário (`agora`), não o dia, igual ao filtro `atrasada` da agenda |
+| 3 | Uma visita prevista cujo agendamento foi cancelado conta como "não agendada"? | **Não.** Ela já está em canceladas; contar nas duas somaria a mesma visita duas vezes |
+| 4 | As vagas restantes descontam os retirados? | **Sim.** A vaga do retirado continua ocupada (RF16) |
+| 5 | O painel mostra as seis situações de candidato? | **Sim** (ajuste 9): com quatro, a soma não bate com o total |
+| 6 | A visão geral ordena por `visitasAtrasadas + pedidosPendentes` e depois pelo título? | **Sim**, título sem diferenciar maiúsculas e minúsculas |
 
 | Data | Quem | Resposta | Mudou alguma definição? |
 |---|---|---|---|
-| _a preencher_ | I2 (PO) | _a preencher_ | _a preencher_ |
+| 07/12/2026 | I2 (PO) | Delegou a decisão a I6; as seis propostas acima foram adotadas | Não |
 
-Se o PO mudar alguma definição, a mudança entra **neste arquivo e no contrato no mesmo Pull Request**, antes da T144.
+Uma mudança futura em qualquer definição entra **neste arquivo, no contrato e no `PainelService` no mesmo Pull Request**, junto com os testes.
+
+## 9. Implementação (T144)
+
+`PainelService` (`service/PainelService.java`) faz todas as contagens no banco, com `GROUP BY` e `CASE`, sem carregar entidades e em número fixo de consultas:
+
+| Bloco | Consulta | Painel | Visão geral |
+|---|---|---|---|
+| Estudo | `EstudoRepository.buscarDadosDoPainel` / `listarDadosDoPainel` (projeção) | 1 | 1 |
+| Candidatos | `CandidatoRepository.contarPorSituacaoNoEstudo` | 1 | — |
+| Participantes | `ParticipacaoRepository.contarPorEstudoESituacao` | 1 | 1 |
+| Visitas previstas | `VisitaPlanejadaRepository.contarDoEstudo` | 1 | — |
+| Visitas | `VisitaAgendadaRepository.contarParaOPainel` (um `SUM(CASE …)` por indicador, agrupado por estudo) | 1 | 1 |
+| Pedidos | `SolicitacaoParticipanteRepository.contarPorEstudoETipo` | 1 | 1 |
+| **Total** | | **6** | **4** |
+
+- O painel e a visão geral usam **as mesmas consultas** (filtradas por uma lista de estudos): cada fórmula existe uma vez só.
+- `naoAgendadas = max(0, ativos × previstas − agendamentosDeAtivos)` é calculado no serviço, com os três números vindos do banco.
+- A janela das presenças confirmadas é `agora ≤ data < (hoje + 8 dias) 00:00`.
+- **Para o relatório (T151):** use `doEstudo(estudoId, agora)` ou os métodos por bloco `candidatos`, `participantes`, `visitas(estudoId, agora)` e `pedidos`, que devolvem os mesmos números do painel. Os métodos por bloco não conferem se o estudo existe.
+- Testes: `PainelServiceTest` (valores conhecidos, fronteiras de tempo, retirados, estudo vazio, isolamento, ordem e número de consultas) e `PainelDemoTest` (os números da seção 7 sobre a carga do perfil `demo`).

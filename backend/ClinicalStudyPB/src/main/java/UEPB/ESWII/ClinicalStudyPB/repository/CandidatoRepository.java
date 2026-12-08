@@ -2,6 +2,7 @@ package UEPB.ESWII.ClinicalStudyPB.repository;
 
 import java.util.UUID;
 import java.util.Optional;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -44,4 +45,23 @@ public interface CandidatoRepository extends JpaRepository<Candidato, UUID> {
 
     boolean existsByEstudoIdAndNomeFicticioIgnoreCaseAndDataNascimentoAndIdNot(
             UUID estudoId, String nomeFicticio, java.time.LocalDate dataNascimento, UUID id);
+
+    /** Linha da contagem de candidatos por situação (painel, T144). */
+    interface ContagemPorSituacao {
+        SituacaoCandidato getSituacao();
+
+        long getTotal();
+    }
+
+    /**
+     * Candidatos do estudo agrupados por situação, numa consulta só e sem carregar entidades (painel, T144). Situação
+     * sem candidato não aparece: quem lê completa com zero.
+     */
+    @Query("""
+            select c.situacao as situacao, count(c.id) as total
+            from Candidato c
+            where c.estudo.id = :estudoId
+            group by c.situacao
+            """)
+    List<ContagemPorSituacao> contarPorSituacaoNoEstudo(@Param("estudoId") UUID estudoId);
 }

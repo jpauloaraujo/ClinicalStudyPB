@@ -231,4 +231,28 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
             @Param("estudoId") UUID estudoId,
             @Param("tipo") TipoSolicitacao tipo,
             @Param("situacao") SituacaoSolicitacao situacao);
+
+    /** Linha da contagem de solicitações por estudo e tipo (painel e visão geral, T144). */
+    interface ContagemPorEstudoETipo {
+        UUID getEstudoId();
+
+        TipoSolicitacao getTipo();
+
+        long getTotal();
+    }
+
+    /**
+     * Solicitações dos estudos informados numa situação (no painel, {@code PENDENTE}), agrupadas por estudo e tipo,
+     * numa consulta só (T144). A coleção não pode ser vazia.
+     */
+    @Query("""
+            select p.estudo.id as estudoId, s.tipo as tipo, count(s.id) as total
+            from SolicitacaoParticipante s
+            join s.participacao p
+            where p.estudo.id in :estudos
+              and s.situacao = :situacao
+            group by p.estudo.id, s.tipo
+            """)
+    List<ContagemPorEstudoETipo> contarPorEstudoETipo(@Param("estudos") Collection<UUID> estudos,
+            @Param("situacao") SituacaoSolicitacao situacao);
 }
