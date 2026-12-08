@@ -237,12 +237,11 @@ jobs:
           done
           exit 1
 
-      - name: Capturas RF21 (temporário)
+      - name: Estabilidade do painel (temporário)
         working-directory: web/ClinicalStudyPB
         run: |
           cp .env.e2e.example .env.e2e
-          npx playwright test e2e/tests/capturas-demo.spec.ts --retries=0
-          for f in test-results/capturas/rf21-*.png; do echo "INICIO_CAPTURA $(basename $f)"; base64 -w 0 "$f"; echo; echo "FIM_CAPTURA"; done
+          npx playwright test e2e/tests/painel.spec.ts --repeat-each=3 --retries=0 --reporter=list
       - name: Testes E2E
         working-directory: web/ClinicalStudyPB
         # O exemplo traz só valores fictícios de teste; usá-lo aqui o mantém sempre válido
