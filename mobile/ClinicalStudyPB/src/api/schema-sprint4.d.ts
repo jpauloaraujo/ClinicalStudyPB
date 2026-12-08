@@ -323,7 +323,8 @@ export interface paths {
          *
          *     Estudo sem candidatos, participantes ou visitas previstas devolve zeros.
          *
-         *     **Erros:** 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe.
+         *     **Erros:** 400 `PARAMETRO_INVALIDO` se o id não é um UUID; 404 `RECURSO_NAO_ENCONTRADO` se o estudo não
+         *     existe.
          *
          *     Perfis: PESQUISADOR e COORDENADOR leem o painel de qualquer estudo; ADMINISTRADOR e PARTICIPANTE recebem
          *     403.
@@ -1541,6 +1542,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PainelEstudoResponse"];
+                };
+            };
+            /** @description Id do estudo não é um UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "erro": "Valor inválido para o parâmetro estudoId",
+                     *       "codigo": "PARAMETRO_INVALIDO"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Erro"];
                 };
             };
             401: components["responses"]["Erro401"];
