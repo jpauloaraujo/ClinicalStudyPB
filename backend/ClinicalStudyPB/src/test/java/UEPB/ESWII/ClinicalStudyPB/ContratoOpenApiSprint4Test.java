@@ -30,6 +30,7 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.PaginaResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PainelEstudoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.RecusaRequest;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.RelatorioEstudoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.ResumoDoEstudoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.SolicitacaoResponse;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoCandidato;
@@ -130,7 +131,14 @@ class ContratoOpenApiSprint4Test {
             new Operacao("GET /api/estudos/{estudoId}/painel", "200", "PainelEstudoResponse", null,
                     Set.of("400", "401", "403", "404"), List.of(), null),
             new Operacao("GET /api/paineis/estudos", "200", "ResumoDoEstudoResponse[]", null, Set.of("401", "403"),
-                    List.of(), null));
+                    List.of(), null),
+            // PBI-30 (T150; publicados na T153)
+            new Operacao("GET /api/estudos/{estudoId}/relatorio", "200", "RelatorioEstudoResponse", null,
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), "T153"),
+            new Operacao("GET /api/estudos/{estudoId}/relatorio/recrutamento.csv", "200", "string", null,
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), "T153"),
+            new Operacao("GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv", "200", "string", null,
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), "T153"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -185,8 +193,15 @@ class ContratoOpenApiSprint4Test {
         todas.add(esperada.sucesso());
         assertThat(CONTRATO.respostas(esperada.assinatura())).isEqualTo(todas).contains("401", "403");
 
-        Map<String, Object> schema = mapa(json(CONTRATO.resposta(esperada.assinatura(), esperada.sucesso()))
-                .get("schema"));
+        Map<String, Object> sucesso = CONTRATO.resposta(esperada.assinatura(), esperada.sucesso());
+        if (esperada.schema().equals("string")) {
+            // exportação CSV (T150): o corpo é texto, não JSON
+            assertThat(mapa(mapa(sucesso.get("content")).get("text/csv")).get("schema")).isEqualTo(
+                    Map.of("type", "string", "example", mapa(mapa(mapa(sucesso.get("content")).get("text/csv"))
+                            .get("schema")).get("example")));
+            return;
+        }
+        Map<String, Object> schema = mapa(json(sucesso).get("schema"));
         if (esperada.schema().endsWith("[]")) {
             assertThat(schema.get("type")).isEqualTo("array");
             schema = mapa(schema.get("items"));
@@ -367,10 +382,15 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T143/T145 RQ-04: o contrato soma 11 operações e todas, inclusive as do painel, estão publicadas")
-    void contratoSoma11OperacoesTodasPublicadas() throws Exception {
-        assertThat(CATALOGO).hasSize(11);
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).isEmpty();
+    @DisplayName("T150 RQ-09: o contrato soma 14 operações; as 11 primeiras estão publicadas e as 3 do relatório esperam a T153")
+    void contratoSoma14OperacoesComAsDoRelatorioPendentes() throws Exception {
+        assertThat(CATALOGO).hasSize(14);
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
+                .containsExactlyInAnyOrder("GET /api/estudos/{estudoId}/relatorio",
+                        "GET /api/estudos/{estudoId}/relatorio/recrutamento.csv",
+                        "GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv")
+                .allSatisfy(assinatura -> assertThat(CATALOGO).filteredOn(o -> o.assinatura().equals(assinatura))
+                        .extracting(Operacao::pendenteAte).containsExactly("T153"));
         assertThat(ContratoOpenApi.operacoesDaApi(mockMvc))
                 .contains("GET /api/estudos/{estudoId}/painel", "GET /api/paineis/estudos");
     }
@@ -535,6 +555,116 @@ class ContratoOpenApiSprint4Test {
                 "POST /api/solicitacoes/{solicitacaoId}/atendimento",
                 "POST /api/solicitacoes/{solicitacaoId}/recusa");
         assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).containsAll(daT131);
+    }
+
+    @Test
+    @DisplayName("T150 RQ-01/02/03/07: RelatorioEstudoResponse e os blocos batem com os records, na ordem, com exemplo")
+    void relatorioBateComOsRecords() {
+        Map<String, Class<? extends Record>> schemas = new java.util.LinkedHashMap<>();
+        schemas.put("RelatorioEstudoResponse", RelatorioEstudoResponse.class);
+        schemas.put("CabecalhoDoRelatorio", RelatorioEstudoResponse.Cabecalho.class);
+        schemas.put("RecrutamentoDoRelatorio", RelatorioEstudoResponse.Recrutamento.class);
+        schemas.put("CriterioDeInelegibilidade", RelatorioEstudoResponse.CriterioDeInelegibilidade.class);
+        schemas.put("AcompanhamentoDoRelatorio", RelatorioEstudoResponse.Acompanhamento.class);
+        schemas.put("VisitaDoRelatorio", RelatorioEstudoResponse.VisitaDoRelatorio.class);
+        schemas.put("TotaisDeVisitasDoRelatorio", RelatorioEstudoResponse.TotaisDeVisitas.class);
+        schemas.put("RetiradaDoRelatorio", RelatorioEstudoResponse.RetiradaDoRelatorio.class);
+        schemas.put("PedidosDoRelatorio", RelatorioEstudoResponse.PedidosDoRelatorio.class);
+        schemas.put("SituacoesDePedidoDoRelatorio", RelatorioEstudoResponse.SituacoesDePedido.class);
+        schemas.forEach((schema, record) -> {
+            assertThat(CONTRATO.campos(schema).keySet()).as(schema).containsExactlyElementsOf(
+                    Arrays.stream(record.getRecordComponents()).map(RecordComponent::getName).toList());
+            assertThat(CONTRATO.obrigatorios(schema)).as("obrigatórios de " + schema)
+                    .containsExactlyInAnyOrderElementsOf(camposDoRecord(record));
+            assertThat(mapa(CONTRATO.schema(schema).get("example")).keySet()).as("exemplo de " + schema)
+                    .containsExactlyInAnyOrderElementsOf(camposDoRecord(record));
+        });
+    }
+
+    @Test
+    @DisplayName("T150 RQ-01/04/05: o cabeçalho tem período nulo sem filtro, aviso fixo e o exemplo do estudo de demonstração")
+    void cabecalhoDoRelatorio() {
+        Map<String, Map<String, Object>> campos = CONTRATO.campos("CabecalhoDoRelatorio");
+        assertThat(campos.get("periodoDe")).containsEntry("format", "date").containsEntry("nullable", true);
+        assertThat(campos.get("periodoAte")).containsEntry("format", "date").containsEntry("nullable", true);
+        assertThat(campos.get("geradoEm")).containsEntry("format", "date-time");
+        assertThat(mapa(CONTRATO.schema("CabecalhoDoRelatorio").get("example")))
+                .containsEntry("aviso", RelatorioEstudoResponse.AVISO_DADOS_FICTICIOS)
+                .containsEntry("periodoDe", null).containsEntry("periodoAte", null);
+        assertThat(mapa(CONTRATO.campos("CabecalhoDoRelatorio").get("status")).get("$ref"))
+                .isEqualTo("./openapi-sprint2.yaml#/components/schemas/StatusEstudo");
+    }
+
+    @Test
+    @DisplayName("T150 RQ-02/03: o exemplo do relatório respeita as fórmulas do funil, os totais e a taxa")
+    void exemploDoRelatorioRespeitaAsFormulas() {
+        Map<String, Object> exemplo = mapa(CONTRATO.schema("RelatorioEstudoResponse").get("example"));
+        Map<String, Object> recrutamento = mapa(exemplo.get("recrutamento"));
+        long[] funil = Stream.of("cadastrados", "avaliados", "elegiveis", "comConsentimento", "incluidos")
+                .mapToLong(campo -> ((Number) recrutamento.get(campo)).longValue()).toArray();
+        // sem período o funil é decrescente
+        for (int i = 1; i < funil.length; i++) {
+            assertThat(funil[i]).isLessThanOrEqualTo(funil[i - 1]);
+        }
+
+        Map<String, Object> acompanhamento = mapa(exemplo.get("acompanhamento"));
+        Map<String, Object> totais = mapa(acompanhamento.get("totais"));
+        long realizadas = ((Number) totais.get("realizadas")).longValue();
+        long ausentes = ((Number) totais.get("ausentes")).longValue();
+        assertThat(acompanhamento.get("taxaComparecimento"))
+                .isEqualTo((int) Math.round(100.0 * realizadas / (realizadas + ausentes)));
+        // os totais do exemplo são os visitas.* do painel de demonstração
+        Map<String, Object> painel = mapa(mapa(CONTRATO.schema("PainelEstudoResponse").get("example")).get("visitas"));
+        totais.forEach((campo, valor) -> assertThat(valor).as(campo).isEqualTo(painel.get(campo)));
+    }
+
+    @Test
+    @DisplayName("T150 RQ-07: nenhum schema do relatório tem campo de nome de participante")
+    void relatorioNaoTemNomeDeParticipante() {
+        Set<String> campos = new TreeSet<>();
+        for (String schema : List.of("RelatorioEstudoResponse", "CabecalhoDoRelatorio", "RecrutamentoDoRelatorio",
+                "CriterioDeInelegibilidade", "AcompanhamentoDoRelatorio", "VisitaDoRelatorio",
+                "TotaisDeVisitasDoRelatorio", "RetiradaDoRelatorio", "PedidosDoRelatorio",
+                "SituacoesDePedidoDoRelatorio")) {
+            campos.addAll(CONTRATO.campos(schema).keySet());
+        }
+        // "nome" sozinho é o nome da visita prevista; nome de pessoa é "participanteNome" ou "nomeFicticio"
+        assertThat(campos).contains("participanteCodigo").doesNotContain("participanteNome", "nomeFicticio");
+        assertThat(CONTRATO.campos("RetiradaDoRelatorio").keySet())
+                .containsExactly("participanteCodigo", "dataRetirada", "motivo", "solicitante");
+    }
+
+    @Test
+    @DisplayName("T150 RQ-04/06/09: as três operações do relatório têm de, ate e id; os CSV declaram text/csv e o nome do arquivo")
+    void operacoesDoRelatorio() {
+        for (String assinatura : List.of("GET /api/estudos/{estudoId}/relatorio",
+                "GET /api/estudos/{estudoId}/relatorio/recrutamento.csv",
+                "GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv")) {
+            List<?> parametros = (List<?>) CONTRATO.operacao(assinatura).get("parameters");
+            Map<String, Map<String, Object>> porNome = parametros.stream().map(p -> CONTRATO.resolver(mapa(p)))
+                    .collect(Collectors.toMap(p -> (String) p.get("name"), p -> p));
+            assertThat(porNome.keySet()).as(assinatura).containsExactlyInAnyOrder("estudoId", "de", "ate");
+            assertThat(porNome.get("de")).containsEntry("required", false);
+            assertThat(porNome.get("ate")).containsEntry("required", false);
+            assertThat(mapa(porNome.get("de").get("schema"))).containsEntry("format", "date");
+            assertThat(mapa(porNome.get("ate").get("schema"))).containsEntry("format", "date");
+            assertThat((String) CONTRATO.operacao(assinatura).get("description")).contains("`de`").contains("`ate`")
+                    .contains("conteudo-do-relatorio.md").contains("nunca traz o nome do participante");
+        }
+        for (String csv : List.of("recrutamento", "acompanhamento")) {
+            String assinatura = "GET /api/estudos/{estudoId}/relatorio/" + csv + ".csv";
+            Map<String, Object> sucesso = CONTRATO.resposta(assinatura, "200");
+            assertThat(mapa(sucesso.get("content"))).containsOnlyKeys("text/csv");
+            assertThat(mapa(mapa(sucesso.get("headers")).get("Content-Disposition")).get("description").toString())
+                    .contains("relatorio-" + csv + "-");
+            // o erro das rotas CSV continua em JSON
+            assertThat(mapa(mapa(CONTRATO.resposta(assinatura, "404").get("content"))).containsKey("application/json"))
+                    .isTrue();
+        }
+        assertThat((String) CONTRATO.operacao("GET /api/estudos/{estudoId}/relatorio/recrutamento.csv")
+                .get("description")).contains("seção; item; quantidade").contains("BOM");
+        assertThat((String) CONTRATO.operacao("GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv")
+                .get("description")).contains("visita; realizadas; ausentes; canceladas; pendentes; atrasadas; não agendadas");
     }
 
     @Test
