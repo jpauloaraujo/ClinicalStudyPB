@@ -134,11 +134,11 @@ class ContratoOpenApiSprint4Test {
                     List.of(), null),
             // PBI-30 (T150; publicados na T153)
             new Operacao("GET /api/estudos/{estudoId}/relatorio", "200", "RelatorioEstudoResponse", null,
-                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), "T153"),
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), null),
             new Operacao("GET /api/estudos/{estudoId}/relatorio/recrutamento.csv", "200", "string", null,
-                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), "T153"),
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), null),
             new Operacao("GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv", "200", "string", null,
-                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), "T153"));
+                    Set.of("400", "401", "403", "404"), List.of("PARAMETRO_INVALIDO", "RECURSO_NAO_ENCONTRADO"), null));
 
     @Autowired
     private MockMvc mockMvc;
@@ -382,17 +382,14 @@ class ContratoOpenApiSprint4Test {
     }
 
     @Test
-    @DisplayName("T150 RQ-09: o contrato soma 14 operações; as 11 primeiras estão publicadas e as 3 do relatório esperam a T153")
-    void contratoSoma14OperacoesComAsDoRelatorioPendentes() throws Exception {
+    @DisplayName("T153 RQ-04: o contrato soma 14 operações e todas estão publicadas, inclusive as 3 do relatório")
+    void contratoSoma14OperacoesTodasPublicadas() throws Exception {
         assertThat(CATALOGO).hasSize(14);
-        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).extracting(Operacao::assinatura)
-                .containsExactlyInAnyOrder("GET /api/estudos/{estudoId}/relatorio",
-                        "GET /api/estudos/{estudoId}/relatorio/recrutamento.csv",
-                        "GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv")
-                .allSatisfy(assinatura -> assertThat(CATALOGO).filteredOn(o -> o.assinatura().equals(assinatura))
-                        .extracting(Operacao::pendenteAte).containsExactly("T153"));
-        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc))
-                .contains("GET /api/estudos/{estudoId}/painel", "GET /api/paineis/estudos");
+        assertThat(CATALOGO).filteredOn(o -> o.pendenteAte() != null).as("operações ainda pendentes").isEmpty();
+        assertThat(ContratoOpenApi.operacoesDaApi(mockMvc)).contains("GET /api/estudos/{estudoId}/painel",
+                "GET /api/paineis/estudos", "GET /api/estudos/{estudoId}/relatorio",
+                "GET /api/estudos/{estudoId}/relatorio/recrutamento.csv",
+                "GET /api/estudos/{estudoId}/relatorio/acompanhamento.csv");
     }
 
     @Test
