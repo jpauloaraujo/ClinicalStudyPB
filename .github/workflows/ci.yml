@@ -50,8 +50,8 @@ jobs:
       - name: Resumo da cobertura
         if: always() && hashFiles('backend/ClinicalStudyPB/target/site/jacoco/jacoco.csv') != ''
         env:
-          # Classes detalhadas no resumo (T148: cobertura do painel do RF21)
-          COBERTURA_CLASSES: PainelService,AgendaService
+          # Classes detalhadas no resumo (T148: cobertura do painel do RF21; T155: do relatório do RF22)
+          COBERTURA_CLASSES: PainelService,AgendaService,RelatorioService,ExportadorCsv
         # tee: o resumo também fica no log do job, além do resumo da execução
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/resumo-cobertura.py" target/site/jacoco/jacoco.csv | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Relatório de cobertura (JaCoCo)
