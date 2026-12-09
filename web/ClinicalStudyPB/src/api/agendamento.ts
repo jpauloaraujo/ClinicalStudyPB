@@ -14,6 +14,9 @@ export type FiltroAgenda = {
   de?: string
   ate?: string
   situacao?: SituacaoVisita
+  confirmada?: boolean
+  // T146: visitas AGENDADA de participantes ativos antes (true) ou a partir (false) de agora, como no painel (RF21)
+  atrasada?: boolean
   pagina?: number
   tamanho?: number
 }

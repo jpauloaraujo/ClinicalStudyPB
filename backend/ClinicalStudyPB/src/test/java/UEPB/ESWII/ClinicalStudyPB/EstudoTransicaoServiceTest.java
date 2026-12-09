@@ -9,6 +9,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,6 +34,7 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaPlanejadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.ConflitoRegraException;
 import UEPB.ESWII.ClinicalStudyPB.service.EstudoAcesso;
 import UEPB.ESWII.ClinicalStudyPB.service.EstudoTransicaoService;
+import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
 import UEPB.ESWII.ClinicalStudyPB.service.RegraNegocioException;
 import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
@@ -38,10 +42,14 @@ import UEPB.ESWII.ClinicalStudyPB.service.UsuarioAutenticado;
 /** T41 (RF07): serviço que avança o estado do estudo e grava o histórico, com repositórios simulados. */
 class EstudoTransicaoServiceTest {
 
+    private static final ZoneId FUSO = ZoneId.of("America/Recife");
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 26, 14, 0);
+
     private EstudoRepository estudoRepository;
     private CriterioRepository criterioRepository;
     private VisitaPlanejadaRepository visitaRepository;
     private HistoricoStatusEstudoRepository historicoRepository;
+    private FechamentoDeSolicitacoes fechamentoDeSolicitacoes;
     private EstudoTransicaoService service;
 
     private Estudo estudo;
@@ -54,8 +62,11 @@ class EstudoTransicaoServiceTest {
         visitaRepository = mock(VisitaPlanejadaRepository.class);
         historicoRepository = mock(HistoricoStatusEstudoRepository.class);
         UsuarioRepository usuarioRepository = mock(UsuarioRepository.class);
+        fechamentoDeSolicitacoes = mock(FechamentoDeSolicitacoes.class);
+        Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
         service = new EstudoTransicaoService(new EstudoAcesso(estudoRepository), estudoRepository,
-                criterioRepository, visitaRepository, historicoRepository, new UsuarioAutenticado(usuarioRepository));
+                criterioRepository, visitaRepository, historicoRepository, new UsuarioAutenticado(usuarioRepository),
+                fechamentoDeSolicitacoes, relogio);
 
         pesquisador = new Usuario();
         pesquisador.setId(UUID.randomUUID());
@@ -91,7 +102,19 @@ class EstudoTransicaoServiceTest {
         assertThat(registro.getEstadoAnterior()).isEqualTo(StatusEstudo.PLANEJAMENTO);
         assertThat(registro.getEstadoNovo()).isEqualTo(StatusEstudo.RECRUTAMENTO);
         assertThat(registro.getUsuario()).isSameAs(pesquisador);
-        assertThat(registro.getDataHora()).isNotNull();
+        assertThat(registro.getDataHora()).isEqualTo(AGORA);
+        verifyNoInteractions(fechamentoDeSolicitacoes);
+    }
+
+    @Test
+    @DisplayName("T130 RQ-10: encerrar o estudo recusa os pedidos de reagendamento pendentes na mesma transação")
+    void encerrarEstudoAcionaFechamentoDeReagendamentos() {
+        estudo.setStatus(StatusEstudo.EXECUCAO);
+
+        Estudo resultado = service.avancar(estudo.getId(), StatusEstudo.ENCERRADO, pesquisador.getId());
+
+        assertThat(resultado.getStatus()).isEqualTo(StatusEstudo.ENCERRADO);
+        verify(fechamentoDeSolicitacoes).recusarReagendamentosDoEstudo(estudo, pesquisador, AGORA);
     }
 
     @Test

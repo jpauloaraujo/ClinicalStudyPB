@@ -104,9 +104,11 @@ class ContratoOpenApiSprint3Test {
             "POST /api/participacoes/{participacaoId}/retirada",
             "GET /api/participacoes/{participacaoId}/retirada");
 
-    // Caminhos da Sprint 3 (nenhum colide com o regex do ContratoOpenApiTest da Sprint 2)
-    private static final Pattern SPRINT3 = Pattern.compile(
-            "^/api/(participacoes/.*|visitas-agendadas/.*|estudos/\\{estudoId}/agenda(/.*)?|me/.*|contas-participante/.*)$");
+    // Caminhos da Sprint 3 (nenhum colide com o regex do ContratoOpenApiTest da Sprint 2). T123 RQ-08: em /api/me só os
+    // caminhos desta sprint; os da Sprint 4 são conferidos no ContratoOpenApiSprint4Test.
+    static final Pattern SPRINT3 = Pattern.compile(
+            "^/api/(participacoes/.*|visitas-agendadas/.*|estudos/\\{estudoId}/agenda(/.*)?"
+                    + "|me/(estudos(/\\{estudoId})?|visitas/(proximas|historico))|contas-participante/.*)$");
 
     @Autowired
     private MockMvc mockMvc;
@@ -241,9 +243,15 @@ class ContratoOpenApiSprint3Test {
 
         // RQ-T115-04: os campos exatos, na ordem da convenção
         assertThat(campos.keySet()).containsExactly("id", "participacaoId", "estudoId", "estudoTitulo", "visitaNome",
-                "dataHora", "situacao", "dataHoraRealizada", "motivo", "atividades");
+                "dataHora", "situacao", "dataHoraRealizada", "motivo", "atividades",
+                // T125 (RF19): campos novos, só acrescentados ao final
+                "presencaConfirmadaEm", "pedidoPendente", "podeConfirmar", "podePedirReagendamento",
+                "retiradaPendente");
         assertThat((List<String>) visita.get("required")).containsExactly("id", "participacaoId", "estudoId",
-                "estudoTitulo", "visitaNome", "dataHora", "situacao", "atividades");
+                "estudoTitulo", "visitaNome", "dataHora", "situacao", "atividades", "podeConfirmar",
+                "podePedirReagendamento", "retiradaPendente");
+        assertThat(campos.get("presencaConfirmadaEm")).containsEntry("nullable", true).containsEntry("format",
+                "date-time");
         assertThat(campos.get("dataHora").get("format")).isEqualTo("date-time");
         assertThat(campos.get("dataHoraRealizada")).containsEntry("nullable", true).containsEntry("format", "date-time");
         assertThat(campos.get("motivo")).containsEntry("nullable", true);
@@ -355,11 +363,14 @@ class ContratoOpenApiSprint3Test {
 
     @SuppressWarnings("unchecked")
     @ParameterizedTest(name = "T109: o schema {0} tem os mesmos campos do DTO")
-    @ValueSource(strings = {"MeuEstudoResponse", "MeuEstudoDetalheResponse", "RetiradaDoMeuEstudo"})
+    @ValueSource(strings = {"MeuEstudoResponse", "MeuEstudoDetalheResponse", "RetiradaDoMeuEstudo",
+            "PedidoRetiradaPendenteDoMeuEstudo"})
     void schemaMeTemOsCamposDoDto(String nome) throws Exception {
         Class<?> dto = switch (nome) {
             case "MeuEstudoResponse" -> UEPB.ESWII.ClinicalStudyPB.controller.dto.MeuEstudoResponse.class;
             case "MeuEstudoDetalheResponse" -> UEPB.ESWII.ClinicalStudyPB.controller.dto.MeuEstudoDetalheResponse.class;
+            case "PedidoRetiradaPendenteDoMeuEstudo" ->
+                    UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaPendenteDoMeuEstudo.class;
             default -> UEPB.ESWII.ClinicalStudyPB.controller.dto.RetiradaDoMeuEstudo.class;
         };
         Set<String> camposDoDto = new TreeSet<>();
@@ -496,7 +507,7 @@ class ContratoOpenApiSprint3Test {
         agenda.get("responses").fieldNames().forEachRemaining(respostas::add);
 
         assertThat(agenda.get("tags").get(0).asText()).isEqualTo("Agenda");
-        assertThat(parametros).contains("de", "ate", "situacao", "pagina", "tamanho");
+        assertThat(parametros).contains("de", "ate", "situacao", "confirmada", "pagina", "tamanho");
         assertThat(respostas).contains("200", "400", "401", "403", "404", "409");
         assertThat(caminhos.get("/api/participacoes/{participacaoId}/visitas-agendadas")
                 .get("post").get("tags").get(0).asText()).isEqualTo("Agendamento");
@@ -555,9 +566,9 @@ class ContratoOpenApiSprint3Test {
     }
 
     @SuppressWarnings("unchecked")
-    @ParameterizedTest(name = "T95/T104: o schema {0} tem os mesmos campos do DTO")
+    @ParameterizedTest(name = "T95/T104/T133: o schema {0} tem os mesmos campos do DTO")
     @ValueSource(strings = {"HistoricoParticipanteResponse", "ParticipanteDoHistorico", "RetiradaDoHistorico",
-            "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico"})
+            "PedidoRetiradaDoHistorico", "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico", "SolicitacaoDoHistorico"})
     void schemaTemOsCamposDoDto(String nome) throws Exception {
         Class<?> dto = nome.equals("HistoricoParticipanteResponse") ? HistoricoParticipanteResponse.class
                 : Arrays.stream(HistoricoParticipanteResponse.class.getDeclaredClasses())

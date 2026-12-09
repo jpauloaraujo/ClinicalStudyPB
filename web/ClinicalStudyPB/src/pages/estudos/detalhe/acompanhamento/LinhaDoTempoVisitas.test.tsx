@@ -142,4 +142,56 @@ describe('LinhaDoTempoVisitas (T97)', () => {
     expect(screen.getByText('Aferir pressão arterial')).toBeInTheDocument()
     expect(screen.getByText('120/80 mmHg')).toBeInTheDocument()
   })
+
+  it('T133 (RQ-T133-02): mostra a presença confirmada e os pedidos da visita em ordem cronológica ao expandir', async () => {
+    const visitaComConfirmacaoEPedidos = {
+      ...retorno30,
+      presencaConfirmadaEm: '2026-11-20T14:30:00-03:00',
+      solicitacoes: [
+        {
+          id: 'sol-1',
+          tipo: 'REAGENDAMENTO' as const,
+          situacao: 'RECUSADA' as const,
+          motivo: 'Primeiro pedido de troca',
+          resposta: 'Sem agenda no período',
+          criadoEm: '2026-11-15T09:00:00-03:00',
+          respondidoEm: '2026-11-16T10:00:00-03:00',
+        },
+        {
+          id: 'sol-2',
+          tipo: 'REAGENDAMENTO' as const,
+          situacao: 'ATENDIDA' as const,
+          motivo: 'Segundo pedido de troca',
+          resposta: 'Visita reagendada para 24/11/2026 09:30.',
+          criadoEm: '2026-11-17T11:30:00-03:00',
+          respondidoEm: '2026-11-18T08:45:00-03:00',
+        },
+      ],
+    }
+    montar([triagem, visitaComConfirmacaoEPedidos])
+
+    await userEvent.click(botaoDa(/Retorno 30 dias/))
+
+    expect(screen.getByText('Presença confirmada')).toBeInTheDocument()
+    expect(screen.getByText('20/11/2026 14:30')).toBeInTheDocument()
+
+    const itens = screen.getAllByRole('listitem').filter((li) => li.className === 'solicitacao-historico')
+    expect(itens).toHaveLength(2)
+    expect(itens[0]).toHaveTextContent('Reagendamento')
+    expect(itens[0]).toHaveTextContent('Recusada')
+    expect(itens[0]).toHaveTextContent('Primeiro pedido de troca')
+    expect(itens[0]).toHaveTextContent('Sem agenda no período')
+    expect(itens[0]).toHaveTextContent('Solicitado em 15/11/2026 09:00')
+    expect(itens[0]).toHaveTextContent('Respondido em 16/11/2026 10:00')
+
+    expect(itens[1]).toHaveTextContent('Atendida')
+    expect(itens[1]).toHaveTextContent('Segundo pedido de troca')
+    expect(itens[1]).toHaveTextContent('Solicitado em 17/11/2026 11:30')
+    expect(itens[1]).toHaveTextContent('Respondido em 18/11/2026 08:45')
+
+    // Visita sem confirmação nem solicitações mostra os textos vazios apropriados
+    await userEvent.click(botaoDa(/Triagem/))
+    expect(screen.getByText('Não confirmada')).toBeInTheDocument()
+    expect(screen.getByText('Sem solicitações registradas')).toBeInTheDocument()
+  })
 })

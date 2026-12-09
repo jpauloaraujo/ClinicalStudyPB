@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { agendamentoApi } from '../../../../api/agendamento'
 import type { SituacaoVisita } from '../../../../api/tipos'
 import { useUsuarioLogado } from '../../../../contexts/sessao'
-import { dataHoraParaData, dataHoraParaHora } from '../../../../utils/datas'
+import { dataHoraParaData, dataHoraParaHora, formatarDataHora } from '../../../../utils/datas'
 import { useEstudoDetalhe } from '../contexto'
 import { BotaoRegistrarDesfecho } from './BotaoRegistrarDesfecho'
 import { FormularioDataHora } from './FormularioDataHora'
@@ -36,6 +36,8 @@ export type VisitaDasAcoes = {
   janelaInicio?: string
   janelaFim?: string
   participanteRetirado?: boolean
+  // RF19 (T133): instante da confirmação de presença pelo participante (ISO com fuso); nulo se não confirmada
+  presencaConfirmadaEm?: string | null
 }
 
 type AcoesDaVisitaProps = {
@@ -59,6 +61,13 @@ export function AcoesDaVisita({ visita, aoAlterar }: AcoesDaVisitaProps) {
   const estudoAceita = estudoPermiteAgendar(estudo.status)
   const mostrarReagendar =
     usuario.perfil === 'COORDENADOR' && !visita.participanteRetirado && podeReagendar(visita.situacao)
+  const presencaFormatada = visita.presencaConfirmadaEm ? formatarDataHora(visita.presencaConfirmadaEm) : null
+  const seloPresenca = presencaFormatada ? (
+    <span className="selo selo--confirmada" title={`Presença confirmada em ${presencaFormatada}`}>
+      Presença confirmada
+      <span className="sr-only"> em {presencaFormatada}</span>
+    </span>
+  ) : null
 
   function fechar() {
     setReagendando(false)
@@ -83,17 +92,25 @@ export function AcoesDaVisita({ visita, aoAlterar }: AcoesDaVisitaProps) {
     }
   }
 
-  // Sem nenhuma ação para este perfil e situação: não desenha nada (o pesquisador e as visitas com desfecho)
+  // Sem nenhuma ação de escrita para este perfil/situação: ainda mostra o selo de presença (RQ-T133-01) e
+  // a confirmação de desfecho quando presentes, sem desenhar botões.
   if (!mostrarReagendar) {
-    return confirmacaoDesfecho ? (
-      <p className="alerta alerta--ok" role="status">
-        {confirmacaoDesfecho}
-      </p>
-    ) : null
+    if (!seloPresenca && !confirmacaoDesfecho) return null
+    return (
+      <div className="acoes-visita">
+        {seloPresenca}
+        {confirmacaoDesfecho && (
+          <p className="alerta alerta--ok" role="status">
+            {confirmacaoDesfecho}
+          </p>
+        )}
+      </div>
+    )
   }
 
   return (
     <div className="acoes-visita">
+      {seloPresenca}
       <button
         type="button"
         className="botao botao--secundario botao--pequeno"

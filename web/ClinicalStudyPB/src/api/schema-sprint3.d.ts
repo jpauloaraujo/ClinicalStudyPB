@@ -146,7 +146,12 @@ export interface paths {
         /**
          * Agenda do estudo por período e situação
          * @description Visitas agendadas de todos os participantes do estudo, paginadas e ordenadas por data e hora. Os filtros
-         *     `de` e `ate` (datas, inclusivas) e `situacao` são opcionais.
+         *     `de` e `ate` (datas, inclusivas), `situacao`, `confirmada` e `atrasada` são opcionais.
+         *
+         *     `atrasada` (Sprint 4, T146) usa as definições do painel do estudo (RF21): só visitas `AGENDADA` de
+         *     participantes ativos, com data e hora anterior a agora (`true`) ou maior ou igual a agora (`false`). Assim o
+         *     total da lista é o mesmo dos cartões "Atrasadas" e "Pendentes". Junto de `situacao` diferente de `AGENDADA`
+         *     responde 400 `PARAMETRO_INVALIDO`.
          *
          *     Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
          */
@@ -650,6 +655,11 @@ export interface components {
              * @description Versão otimista; aumenta a cada alteração.
              */
             versao: number;
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento.
+             */
+            presencaConfirmadaEm?: string | null;
         };
         /** @description Item da agenda do estudo. */
         AgendaItemResponse: {
@@ -671,6 +681,11 @@ export interface components {
              */
             dataHora: string;
             situacao: components["schemas"]["SituacaoVisita"];
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se ainda não confirmou ou após reagendamento.
+             */
+            presencaConfirmadaEm?: string | null;
         };
         /** @description Página da agenda do estudo. */
         PaginaAgenda: {
@@ -752,6 +767,26 @@ export interface components {
             situacao: components["schemas"]["SituacaoParticipacao"];
             /** @description Dados da retirada; nulo enquanto o participante estiver ativo. */
             retirada?: components["schemas"]["RetiradaDoHistorico"] | null;
+            /** @description Pedido de retirada pendente feito pelo participante pelo app (RF20, T140); nulo se não há. Sai das solicitações que a consulta já carrega, sem consulta a mais. */
+            pedidoRetirada?: components["schemas"]["PedidoRetiradaDoHistorico"] | null;
+        };
+        /** @description Pedido de retirada pendente do participante, mostrado na ficha e usado para efetivar a retirada (T140). */
+        PedidoRetiradaDoHistorico: {
+            /**
+             * Format: uuid
+             * @description Id da solicitação, usado em POST /api/solicitacoes/{id}/retirada.
+             */
+            solicitacaoId: string;
+            /**
+             * @description Motivo informado no app; nulo quando o participante não o informou.
+             * @example Mudança de cidade
+             */
+            motivo?: string | null;
+            /**
+             * Format: date-time
+             * @description Quando o pedido foi feito.
+             */
+            criadoEm: string;
         };
         /** @description Resumo da retirada do participante exibido na ficha e no histórico. */
         RetiradaDoHistorico: {
@@ -813,6 +848,28 @@ export interface components {
             observacao?: string | null;
             /** @description Resultado de cada atividade da visita; vazio se não houver. */
             resultados: components["schemas"]["ResultadoDoHistorico"][];
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se não confirmada ou após reagendamento.
+             */
+            presencaConfirmadaEm?: string | null;
+            /** @description Solicitações vinculadas à visita, em ordem cronológica (vazio se não houver). */
+            solicitacoes?: components["schemas"]["SolicitacaoDoHistorico"][];
+        };
+        /** @description Solicitação do participante vinculada à visita exibida na linha do tempo do histórico (RF19, T133). */
+        SolicitacaoDoHistorico: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "REAGENDAMENTO" | "RETIRADA";
+            /** @enum {string} */
+            situacao: "PENDENTE" | "ATENDIDA" | "RECUSADA";
+            motivo?: string | null;
+            resposta?: string | null;
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            respondidoEm?: string | null;
         };
         /** @description Resultado fictício registrado para uma atividade da visita. */
         ResultadoDoHistorico: {
@@ -926,6 +983,19 @@ export interface components {
             /** Format: date */
             dataRetirada: string;
         };
+        /**
+         * @description Pedido de retirada pendente da participação (RF20): só o identificador e quando foi feito. O motivo não é
+         *     repetido aqui: o app o conhece do pedido (`GET /api/me/pedidos`, contrato da Sprint 4).
+         */
+        PedidoRetiradaPendenteDoMeuEstudo: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-08T09:30:00-03:00
+             */
+            criadoEm: string;
+        };
         /** @description Detalhe de um estudo do participante logado (os campos de `MeuEstudoResponse` mais os abaixo). */
         MeuEstudoDetalheResponse: {
             /** Format: uuid */
@@ -948,6 +1018,14 @@ export interface components {
             /** @description Nome do responsável pelo estudo. */
             responsavelNome: string;
             retirada?: components["schemas"]["RetiradaDoMeuEstudo"] | null;
+            /** @description Pedido de retirada pendente da participação; nulo se não houver (T137, RF20). */
+            pedidoRetiradaPendente?: components["schemas"]["PedidoRetiradaPendenteDoMeuEstudo"] | null;
+            /**
+             * @description O app pode mostrar o botão **Solicitar retirada**: estudo não encerrado, participação ativa e sem pedido de
+             *     retirada pendente. É a mesma regra que o servidor aplica ao pedido (`POST /api/me/estudos/{estudoId}/pedido-retirada`),
+             *     então o botão e o 409 não divergem.
+             */
+            podeSolicitarRetirada: boolean;
         };
         /**
          * @description Visita do participante logado, para o app (RF18). Traz só os **nomes** das atividades previstas e **nenhum
@@ -985,6 +1063,36 @@ export interface components {
             motivo?: string | null;
             /** @description Nomes das atividades previstas da visita, em ordem alfabética. */
             atividades: string[];
+            /**
+             * Format: date-time
+             * @description Quando o participante confirmou presença (RF19); nulo se ainda não confirmou.
+             */
+            presencaConfirmadaEm?: string | null;
+            /** @description Pedido de reagendamento pendente da visita (RF19); nulo se não há. */
+            pedidoPendente?: components["schemas"]["PedidoPendenteResponse"] | null;
+            /** @description A confirmação de presença seria aceita agora. Calculado no servidor com as regras do RF19. */
+            podeConfirmar: boolean;
+            /** @description Um pedido de reagendamento seria aceito agora (sem olhar motivo nem data). Calculado no servidor. */
+            podePedirReagendamento: boolean;
+            /** @description Há pedido de retirada pendente na participação da visita; o app esconde as ações do RF19. */
+            retiradaPendente: boolean;
+        };
+        /** @description Resumo do pedido de reagendamento pendente de uma visita (RF19), embutido em `MinhaVisitaResponse`. */
+        PedidoPendenteResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Consulta no mesmo horário */
+            motivo?: string | null;
+            /**
+             * Format: date
+             * @example 2026-11-30
+             */
+            dataPreferida?: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T10:15:00-03:00
+             */
+            criadoEm: string;
         };
         /**
          * @description Totais de comparecimento do participante (e do estudo, quando `estudoId` é informado), calculados no servidor e
@@ -1373,6 +1481,10 @@ export interface operations {
                 ate?: string;
                 /** @description Filtra por situação da visita agendada. */
                 situacao?: components["schemas"]["SituacaoVisita"];
+                /** @description Filtra por presença confirmada pelo participante (`true`: somente confirmadas; `false`: somente não confirmadas). */
+                confirmada?: boolean;
+                /** @description Visitas `AGENDADA` de participantes ativos antes de agora (`true`) ou a partir de agora (`false`). Só combina com `situacao=AGENDADA`. */
+                atrasada?: boolean;
                 /** @description Página, base 0. */
                 pagina?: number;
                 /** @description Itens por página (máximo 100). */
@@ -1490,7 +1602,9 @@ export interface operations {
                      *               "unidade": "mmHg",
                      *               "observacao": null
                      *             }
-                     *           ]
+                     *           ],
+                     *           "presencaConfirmadaEm": null,
+                     *           "solicitacoes": []
                      *         },
                      *         {
                      *           "visitaPlanejadaId": "d6300000-0000-4000-8000-000000001932",
@@ -1505,7 +1619,9 @@ export interface operations {
                      *           "dataHoraRealizada": null,
                      *           "motivo": null,
                      *           "observacao": null,
-                     *           "resultados": []
+                     *           "resultados": [],
+                     *           "presencaConfirmadaEm": "2026-11-18T15:00:00-03:00",
+                     *           "solicitacoes": []
                      *         },
                      *         {
                      *           "visitaPlanejadaId": "d6300000-0000-4000-8000-000000001933",
@@ -1520,7 +1636,9 @@ export interface operations {
                      *           "dataHoraRealizada": null,
                      *           "motivo": null,
                      *           "observacao": null,
-                     *           "resultados": []
+                     *           "resultados": [],
+                     *           "presencaConfirmadaEm": null,
+                     *           "solicitacoes": []
                      *         }
                      *       ]
                      *     }

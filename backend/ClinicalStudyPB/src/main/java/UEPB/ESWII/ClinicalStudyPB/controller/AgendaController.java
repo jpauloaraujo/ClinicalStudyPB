@@ -41,8 +41,10 @@ public class AgendaController {
     @PreAuthorize(Permissoes.LEITURA)
     @Operation(summary = "Agenda do estudo por período e situação",
             description = "Lista visitas de todos os participantes, ordenadas por data e hora, com filtros opcionais "
-                    + "de/ate inclusivos e situação. Paginação base zero: pagina (0) e tamanho (20, máximo 100). "
-                    + "Leitura de coordenador e pesquisador.")
+                    + "de/ate inclusivos, situação, confirmação de presença e atrasada (só visitas AGENDADA de "
+                    + "participantes ativos: true antes de agora, false a partir de agora, como no painel do estudo; "
+                    + "com situacao diferente de AGENDADA responde 400 PARAMETRO_INVALIDO). Paginação base zero: "
+                    + "pagina (0) e tamanho (20, máximo 100). Leitura de coordenador e pesquisador.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Página da agenda do estudo"),
             @ApiResponse(responseCode = "400", description = "Parâmetro inválido",
@@ -63,11 +65,16 @@ public class AgendaController {
             @RequestParam(required = false) LocalDate ate,
             @Parameter(description = "Situação da visita agendada")
             @RequestParam(required = false) SituacaoVisita situacao,
+            @Parameter(description = "Filtra por presença confirmada (true: somente confirmadas; false: somente não confirmadas)")
+            @RequestParam(required = false) Boolean confirmada,
+            @Parameter(description = "Visitas AGENDADA de participantes ativos com data e hora anterior a agora (true) "
+                    + "ou a partir de agora (false); só combina com situacao=AGENDADA")
+            @RequestParam(required = false) Boolean atrasada,
             @Parameter(description = "Página, base 0", example = "0")
             @RequestParam(defaultValue = "0") int pagina,
             @Parameter(description = "Itens por página (máximo 100)", example = "20")
             @RequestParam(defaultValue = "20") int tamanho) {
-        return agendaService.listar(estudoId, de, ate, situacao, pagina, tamanho);
+        return agendaService.listar(estudoId, de, ate, situacao, confirmada, atrasada, pagina, tamanho);
     }
 
     @GetMapping("/participantes")

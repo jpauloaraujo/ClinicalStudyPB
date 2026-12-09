@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { converterErro } from '../../../../api/erros'
 import { retiradaApi } from '../../../../api/retirada'
+import { solicitacoesApi } from '../../../../api/solicitacoes'
 import {
   rotulosSolicitanteRetirada,
   solicitantesRetirada,
@@ -10,10 +11,12 @@ import {
 } from '../../../../api/tipos'
 import { Campo } from '../../../../components/ui/Campo'
 import { formatarData } from '../../../../utils/datas'
+import { mensagemDeSolicitacao } from '../solicitacoes/mensagensSolicitacao'
 import { mensagemDeRetirada } from './mensagensAcompanhamento'
+import { MOTIVO_RETIRADA_MINIMO, contarReagendamentosPendentes, motivoInicialDoPedido } from './pedidoRetirada'
 import './acompanhamento.css'
 
-export const MOTIVO_RETIRADA_MINIMO = 5
+export { MOTIVO_RETIRADA_MINIMO }
 export const MOTIVO_RETIRADA_MAXIMO = 500
 
 export type ParticipanteParaRetirada = {
@@ -22,9 +25,18 @@ export type ParticipanteParaRetirada = {
   nomeFicticio: string
 }
 
+// Pedido de retirada feito pelo participante no app (RF20, T140): valores iniciais, solicitante fixo e envio pela operação 9
+export type PedidoParaEfetivar = { solicitacaoId: string; motivo?: string | null }
+
+type DadosDaRetirada = { motivo: string; solicitante: SolicitanteRetirada; dataRetirada: string }
+
 type DialogoRetiradaProps = {
   participante: ParticipanteParaRetirada
   visitas: VisitaDoHistorico[]
+  // Com pedido: motivo preenchido, solicitante "Participante" fixo e envio por POST /api/solicitacoes/{id}/retirada
+  pedido?: PedidoParaEfetivar
+  // Envio injetável (padrão: o do RF16, ou o da operação 9 quando há pedido)
+  enviar?: (dados: DadosDaRetirada) => Promise<RetiradaResponse>
   aoFechar: () => void
   aoRetirar: (retirada: RetiradaResponse) => void
 }
@@ -62,14 +74,14 @@ function contarVisitasAgendadas(visitas: VisitaDoHistorico[], agoraMs: number) {
 // RF16 (T104): diálogo em duas etapas para registrar a retirada de um participante.
 // Etapa 1: motivo (5 a 500 caracteres), quem solicitou e data (padrão hoje, sem data futura).
 // Etapa 2: confirmação explícita da irreversibilidade, quantidade de visitas futuras afetadas e aviso de vencidas.
-export function DialogoRetirada({ participante, visitas, aoFechar, aoRetirar }: DialogoRetiradaProps) {
+export function DialogoRetirada({ participante, visitas, pedido, enviar, aoFechar, aoRetirar }: DialogoRetiradaProps) {
   const idTitulo = useId()
   const campoMotivo = useRef<HTMLTextAreaElement>(null)
   const [hoje] = useState(hojeParaCampo)
   const [instanteAbertura] = useState(() => Date.now())
 
   const [etapa, setEtapa] = useState<'formulario' | 'confirmacao'>('formulario')
-  const [motivo, setMotivo] = useState('')
+  const [motivo, setMotivo] = useState(() => (pedido ? motivoInicialDoPedido(pedido.motivo) : ''))
   const [solicitante, setSolicitante] = useState<SolicitanteRetirada>('PARTICIPANTE')
   const [dataRetirada, setDataRetirada] = useState(hoje)
   const [tentouAvancar, setTentouAvancar] = useState(false)
@@ -82,6 +94,7 @@ export function DialogoRetirada({ participante, visitas, aoFechar, aoRetirar }: 
     }
   }, [etapa])
 
+  const reagendamentosPendentes = contarReagendamentosPendentes(visitas)
   const { futuras: visitasFuturas, vencidas: visitasVencidas } = contarVisitasAgendadas(visitas, instanteAbertura)
 
   const motivoLimpo = motivo.trim()
@@ -111,17 +124,21 @@ export function DialogoRetirada({ participante, visitas, aoFechar, aoRetirar }: 
     setEnviando(true)
     setFalha(null)
     try {
-      const resposta = await retiradaApi.registrar(participante.participacaoId, {
-        motivo: motivoLimpo,
-        solicitante,
-        dataRetirada,
-      })
+      const dados = { motivo: motivoLimpo, solicitante, dataRetirada }
+      const resposta = await (enviar
+        ? enviar(dados)
+        : pedido
+          ? solicitacoesApi.efetivarRetirada(pedido.solicitacaoId, { motivo: motivoLimpo, dataRetirada })
+          : retiradaApi.registrar(participante.participacaoId, dados))
       aoRetirar(resposta)
       aoFechar()
     } catch (erro) {
       const convertido = converterErro(erro)
       const campos = { ...convertido.campos }
-      const mensagem = mensagemDeRetirada(convertido.codigo, convertido.mensagem)
+      const mensagem = mensagemDeRetirada(
+        convertido.codigo,
+        pedido ? mensagemDeSolicitacao(convertido.codigo, convertido.mensagem) : convertido.mensagem,
+      )
       const campoDaRegra = convertido.codigo ? CAMPO_DO_CODIGO[convertido.codigo] : undefined
       if (campoDaRegra) campos[campoDaRegra] ??= mensagem
 
@@ -157,6 +174,11 @@ export function DialogoRetirada({ participante, visitas, aoFechar, aoRetirar }: 
               {participante.codigo} · {participante.nomeFicticio}. Informe os dados da retirada; na etapa seguinte você
               poderá revisar as visitas afetadas antes de confirmar.
             </p>
+            {pedido && (
+              <p className="alerta alerta--info" role="status">
+                Pedido de retirada feito pelo participante pelo aplicativo. Revise o motivo e a data antes de continuar.
+              </p>
+            )}
           </div>
 
           <div>
@@ -184,6 +206,7 @@ export function DialogoRetirada({ participante, visitas, aoFechar, aoRetirar }: 
           <Campo rotulo="Quem solicitou" erro={falha?.campos.solicitante}>
             <select
               value={solicitante}
+              disabled={Boolean(pedido)}
               onChange={(e) => setSolicitante(e.target.value as SolicitanteRetirada)}
             >
               {solicitantesRetirada.map((opcao) => (
@@ -249,6 +272,16 @@ export function DialogoRetirada({ participante, visitas, aoFechar, aoRetirar }: 
               ? 'Nenhuma visita futura agendada será cancelada.'
               : `${visitasFuturas} ${visitasFuturas === 1 ? 'visita futura agendada será cancelada' : 'visitas futuras agendadas serão canceladas'} automaticamente com o motivo "retirada do estudo".`}
           </p>
+
+          {reagendamentosPendentes > 0 && (
+            <p className="alerta alerta--info" role="status">
+              {reagendamentosPendentes}{' '}
+              {reagendamentosPendentes === 1
+                ? 'pedido de reagendamento pendente será recusado'
+                : 'pedidos de reagendamento pendentes serão recusados'}{' '}
+              automaticamente.
+            </p>
+          )}
 
           {visitasVencidas > 0 && (
             <p className="alerta retirada__alerta-vencidas" role="status">

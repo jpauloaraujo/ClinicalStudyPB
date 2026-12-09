@@ -154,4 +154,22 @@ describe('AbaCandidatos (T52)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Acesso negado para o seu perfil')
   })
+
+  it('T146 (RQ-T146-09): lê a situação da URL (?situacao=) e trocar o filtro atualiza a lista', async () => {
+    renderizarAba(<AbaCandidatos />, { perfil: 'COORDENADOR', caminho: '/?situacao=NAO_ELEGIVEL' })
+
+    await screen.findByText('CAND-001')
+    expect(listar).toHaveBeenCalledWith(estudoBase.id, { situacao: 'NAO_ELEGIVEL', pagina: 0, tamanho: 10 })
+    expect(screen.getByLabelText('Filtrar por situação')).toHaveValue('NAO_ELEGIVEL')
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrar por situação'), '')
+    expect(listar).toHaveBeenLastCalledWith(estudoBase.id, { situacao: undefined, pagina: 0, tamanho: 10 })
+  })
+
+  it('T146 (RQ-T146-09): situação desconhecida na URL é ignorada', async () => {
+    renderizarAba(<AbaCandidatos />, { perfil: 'COORDENADOR', caminho: '/?situacao=QUALQUER' })
+
+    await screen.findByText('CAND-001')
+    expect(listar).toHaveBeenCalledWith(estudoBase.id, { situacao: undefined, pagina: 0, tamanho: 10 })
+  })
 })

@@ -348,6 +348,72 @@ class HistoricoParticipanteEndpointTest {
                 .andExpect(jsonPath("$.resumo.realizadas").value(0));
     }
 
+    @Test
+    @DisplayName("T133 (RQ-T133-02): devolve presencaConfirmadaEm e solicitações da visita em ordem cronológica")
+    void historicoTrazConfirmacaoESolicitacoesEmOrdemCronologica() throws Exception {
+        UUID estudo = criarEstudo("Historico T133 " + UUID.randomUUID(), "EXECUCAO");
+        UUID retorno = criarVisitaPlanejada(estudo, "Retorno 30 dias", 30, 1);
+        UUID participacao = incluirParticipante(estudo, "CAND-133", "Pessoa Confirmada (Ficticia)", 10);
+        UUID agendada = agendar(participacao, retorno, "AGENDADA", null, null, null);
+        jdbc.update("UPDATE visitas_agendadas SET presenca_confirmada_em = ? WHERE id = CAST(? AS UUID)",
+                Timestamp.valueOf(LocalDateTime.of(2026, 11, 18, 14, 30)), agendada.toString());
+        // Inserir a mais recente antes para garantir que a ordenação vem da consulta (criado_em asc)
+        jdbc.update("INSERT INTO solicitacoes_participante (id, participacao_id, tipo, visita_agendada_id, motivo, "
+                + "situacao, resposta, respondido_por_id, criado_em, respondido_em, versao) VALUES "
+                + "(CAST(? AS UUID), CAST(? AS UUID), 'REAGENDAMENTO', CAST(? AS UUID), 'Segundo pedido', 'PENDENTE', "
+                + "NULL, NULL, ?, NULL, 0)",
+                UUID.randomUUID().toString(), participacao.toString(), agendada.toString(),
+                Timestamp.valueOf(LocalDateTime.of(2026, 11, 17, 11, 0)));
+        jdbc.update("INSERT INTO solicitacoes_participante (id, participacao_id, tipo, visita_agendada_id, motivo, "
+                + "situacao, resposta, respondido_por_id, criado_em, respondido_em, versao) VALUES "
+                + "(CAST(? AS UUID), CAST(? AS UUID), 'REAGENDAMENTO', CAST(? AS UUID), 'Primeiro pedido', 'RECUSADA', "
+                + "'Sem vaga nesse dia', CAST(? AS UUID), ?, ?, 0)",
+                UUID.randomUUID().toString(), participacao.toString(), agendada.toString(), COORDENADOR_ID,
+                Timestamp.valueOf(LocalDateTime.of(2026, 11, 15, 9, 0)),
+                Timestamp.valueOf(LocalDateTime.of(2026, 11, 16, 10, 0)));
+
+        enviar(mvc, "GET", "/api/participacoes/" + participacao + "/historico", pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visitas[0].presencaConfirmadaEm", matchesPattern("2026-11-18T14:30:00-03:00")))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes", hasSize(2)))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[0].tipo").value("REAGENDAMENTO"))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[0].situacao").value("RECUSADA"))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[0].motivo").value("Primeiro pedido"))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[0].resposta").value("Sem vaga nesse dia"))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[0].criadoEm", matchesPattern("2026-11-15T09:00:00-03:00")))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[0].respondidoEm", matchesPattern("2026-11-16T10:00:00-03:00")))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[1].situacao").value("PENDENTE"))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[1].motivo").value("Segundo pedido"))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[1].resposta", nullValue()))
+                .andExpect(jsonPath("$.visitas[0].solicitacoes[1].respondidoEm", nullValue()));
+    }
+
+    @Test
+    @DisplayName("T140 (RQ-T140-05): participante.pedidoRetirada traz o pedido pendente e é nulo quando não há")
+    void historicoTrazOPedidoDeRetiradaPendente() throws Exception {
+        UUID estudo = criarEstudo("Historico T140 " + UUID.randomUUID(), "EXECUCAO");
+        UUID participacao = incluirParticipante(estudo, "CAND-140", "Pessoa Pedido (Ficticia)", 10);
+
+        enviar(mvc, "GET", "/api/participacoes/" + participacao + "/historico", pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participante.pedidoRetirada", nullValue()));
+
+        UUID pedido = UUID.randomUUID();
+        jdbc.update("INSERT INTO solicitacoes_participante (id, participacao_id, tipo, visita_agendada_id, motivo, "
+                + "situacao, resposta, respondido_por_id, criado_em, respondido_em, versao) VALUES "
+                + "(CAST(? AS UUID), CAST(? AS UUID), 'RETIRADA', NULL, 'Mudança de cidade', 'PENDENTE', "
+                + "NULL, NULL, ?, NULL, 0)",
+                pedido.toString(), participacao.toString(),
+                Timestamp.valueOf(LocalDateTime.of(2026, 11, 19, 8, 0)));
+
+        enviar(mvc, "GET", "/api/participacoes/" + participacao + "/historico", pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participante.pedidoRetirada.solicitacaoId").value(pedido.toString()))
+                .andExpect(jsonPath("$.participante.pedidoRetirada.motivo").value("Mudança de cidade"))
+                .andExpect(jsonPath("$.participante.pedidoRetirada.criadoEm",
+                        matchesPattern("2026-11-19T08:00:00-03:00")));
+    }
+
     // ---- demonstração: P4 e P3 ----
 
     private void executarScriptDeDemonstracao() throws Exception {
@@ -427,7 +493,10 @@ class HistoricoParticipanteEndpointTest {
         long comTres = comandosParaMontarHistorico(3);
         long comQuinze = comandosParaMontarHistorico(15);
 
-        assertThat(comTres).as("participação + previstas + agendamentos + resultados").isLessThanOrEqualTo(4);
+        // T133 (RQ-T133-03): +1 consulta única para carregar todas as solicitações da participação (de 3 para 4 consultas
+        // após a participação; total de 5 comandos SQL, independente de o estudo ter 3 ou 15 visitas).
+        assertThat(comTres).as("participação + previstas + agendamentos + resultados + solicitações")
+                .isLessThanOrEqualTo(5);
         assertThat(comQuinze).isEqualTo(comTres);
     }
 }

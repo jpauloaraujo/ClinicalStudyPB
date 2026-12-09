@@ -15,6 +15,8 @@ let mockParametros: Record<string, string | undefined> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace, setParams: mockSetParams, canGoBack: () => true }),
   useLocalSearchParams: () => mockParametros,
+  // T126: as próximas recarregam quando o foco volta (mock compartilhado em src/test/expo-router.ts)
+  useFocusEffect: (efeito: () => void) => jest.requireActual('@/test/expo-router').useFocusEffect(efeito),
 }));
 
 jest.setTimeout(30000);
@@ -30,6 +32,11 @@ const proxima: MinhaVisita = {
   dataHoraRealizada: null,
   motivo: null,
   atividades: ['Aferir pressão arterial', 'Coletar sangue'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 const outra: MinhaVisita = {
   ...proxima,
@@ -195,8 +202,10 @@ describe('Detalhe da visita (T117, RQ-T117-06 e 07)', () => {
     expect(screen.getByText('Agendada')).toBeTruthy();
   });
 
-  it('não tem os botões de confirmar presença e reagendar (RF19, Sprint 4) (RQ-06)', async () => {
-    mockParametros = { visitaId: 'v-1', visita: JSON.stringify(proxima) };
+  // T126: a premissa original (o detalhe nunca tem ações) deixou de valer; os botões agora seguem os booleanos do servidor
+  it('sem permissão do servidor, não mostra os botões de confirmar presença e reagendar (RQ-06; T126 RQ-01)', async () => {
+    const semAcoes = { ...proxima, podeConfirmar: false, podePedirReagendamento: false };
+    mockParametros = { visitaId: 'v-1', visita: JSON.stringify(semAcoes) };
 
     await render(<DetalheVisitaScreen />);
 

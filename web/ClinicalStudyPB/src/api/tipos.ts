@@ -1,11 +1,14 @@
 import type { components } from './schema'
 import type { components as componentsSprint3 } from './schema-sprint3'
+import type { components as componentsSprint4 } from './schema-sprint4'
 
 // Nomes curtos para os tipos gerados do contrato (docs/api/openapi-sprint2.yaml).
 // Nada aqui é escrito à mão: ao mudar o contrato, rode `npm run api:tipos`.
 type Esquemas = components['schemas']
 // Sprint 3 (docs/api/openapi-sprint3.yaml)
 type EsquemasSprint3 = componentsSprint3['schemas']
+// Sprint 4 (docs/api/openapi-sprint4.yaml)
+type EsquemasSprint4 = componentsSprint4['schemas']
 
 export type TipoCriterio = Esquemas['TipoCriterio']
 export type CategoriaAcao = Esquemas['CategoriaAcao']
@@ -49,6 +52,8 @@ export type ParticipanteDoHistorico = EsquemasSprint3['ParticipanteDoHistorico']
 export type ResumoDoHistorico = EsquemasSprint3['ResumoDoHistorico']
 export type VisitaDoHistorico = EsquemasSprint3['VisitaDoHistorico']
 export type ResultadoDoHistorico = EsquemasSprint3['ResultadoDoHistorico']
+export type SolicitacaoDoHistorico = EsquemasSprint3['SolicitacaoDoHistorico']
+export type PedidoRetiradaDoHistorico = EsquemasSprint3['PedidoRetiradaDoHistorico']
 
 // Resultados das avaliações (Sprint 3, T88) — valores fictícios
 export type BloqueioResultados = EsquemasSprint3['BloqueioResultados']
@@ -68,6 +73,36 @@ export type SolicitanteRetirada = EsquemasSprint3['SolicitanteRetirada']
 export type RetiradaRequest = EsquemasSprint3['RetiradaRequest']
 export type RetiradaResponse = EsquemasSprint3['RetiradaResponse']
 export type RetiradaDoHistorico = EsquemasSprint3['RetiradaDoHistorico']
+
+// Solicitações do participante (Sprint 4, T129/T132)
+export type TipoSolicitacao = EsquemasSprint4['TipoSolicitacao']
+export type SituacaoSolicitacao = EsquemasSprint4['SituacaoSolicitacao']
+export type SolicitacaoResponse = EsquemasSprint4['SolicitacaoResponse']
+export type EfetivacaoRetiradaRequest = EsquemasSprint4['EfetivacaoRetiradaRequest']
+export type PaginaSolicitacoes = EsquemasSprint4['PaginaResponseSolicitacaoResponse']
+export type ContagemPendentesResponse = EsquemasSprint4['ContagemPendentesResponse']
+export type AtendimentoRequest = EsquemasSprint4['AtendimentoRequest']
+export type RecusaRequest = EsquemasSprint4['RecusaRequest']
+
+// Painel de indicadores (Sprint 4, RF21, T143/T145)
+export type PainelEstudoResponse = EsquemasSprint4['PainelEstudoResponse']
+export type CandidatosDoPainel = EsquemasSprint4['CandidatosDoPainel']
+export type ParticipantesDoPainel = EsquemasSprint4['ParticipantesDoPainel']
+export type VisitasDoPainel = EsquemasSprint4['VisitasDoPainel']
+export type PedidosDoPainel = EsquemasSprint4['PedidosDoPainel']
+export type ResumoDoEstudoResponse = EsquemasSprint4['ResumoDoEstudoResponse']
+
+// Relatório de recrutamento e acompanhamento (Sprint 4, RF22, T150/T153)
+export type RelatorioEstudoResponse = EsquemasSprint4['RelatorioEstudoResponse']
+export type CabecalhoDoRelatorio = EsquemasSprint4['CabecalhoDoRelatorio']
+export type RecrutamentoDoRelatorio = EsquemasSprint4['RecrutamentoDoRelatorio']
+export type CriterioDeInelegibilidade = EsquemasSprint4['CriterioDeInelegibilidade']
+export type AcompanhamentoDoRelatorio = EsquemasSprint4['AcompanhamentoDoRelatorio']
+export type VisitaDoRelatorio = EsquemasSprint4['VisitaDoRelatorio']
+export type TotaisDeVisitasDoRelatorio = EsquemasSprint4['TotaisDeVisitasDoRelatorio']
+export type RetiradaDoRelatorio = EsquemasSprint4['RetiradaDoRelatorio']
+export type PedidosDoRelatorio = EsquemasSprint4['PedidosDoRelatorio']
+export type SituacoesDePedidoDoRelatorio = EsquemasSprint4['SituacoesDePedidoDoRelatorio']
 
 export const categoriasAcao: CategoriaAcao[] = [
   'AVALIACAO_CLINICA',
@@ -111,4 +146,19 @@ export const rotulosSolicitanteRetirada: Record<SolicitanteRetirada, string> = {
   PARTICIPANTE: 'Participante',
   PESQUISADOR: 'Pesquisador',
   COORDENACAO: 'Coordenação',
+}
+
+export const tiposSolicitacao: TipoSolicitacao[] = ['REAGENDAMENTO', 'RETIRADA']
+
+export const rotulosTipoSolicitacao: Record<TipoSolicitacao, string> = {
+  REAGENDAMENTO: 'Reagendamento',
+  RETIRADA: 'Retirada',
+}
+
+export const situacoesSolicitacao: SituacaoSolicitacao[] = ['PENDENTE', 'ATENDIDA', 'RECUSADA']
+
+export const rotulosSituacaoSolicitacao: Record<SituacaoSolicitacao, string> = {
+  PENDENTE: 'Pendente',
+  ATENDIDA: 'Atendida',
+  RECUSADA: 'Recusada',
 }

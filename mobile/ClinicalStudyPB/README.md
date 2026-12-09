@@ -56,7 +56,7 @@ Os mocks existem para desenvolvimento e testes de componente. **A entrega roda c
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript sem emitir arquivos |
 | `npm test` | Jest (preset `jest-expo`) e Testing Library; roda também no job **Mobile** do CI |
-| `npm run api:tipos` | Gera `src/api/schema.d.ts` (Sprint 2) e `src/api/schema-sprint3.d.ts` (Sprint 3) a partir de `docs/api/*.yaml`; rode de novo quando o contrato mudar |
+| `npm run api:tipos` | Gera `src/api/schema.d.ts` (Sprint 2), `src/api/schema-sprint3.d.ts` (Sprint 3) e `src/api/schema-sprint4.d.ts` (Sprint 4) a partir de `docs/api/*.yaml`; rode de novo quando o contrato mudar |
 
 ## E2E com Maestro
 
@@ -67,6 +67,7 @@ Fluxos de ponta a ponta do app, com o [Maestro](https://maestro.mobile.dev), em 
 | `.maestro/fluxo-participante.yaml` | Login com `participante@clinicalstudy.test`, aba **Estudos**, detalhe do estudo "Demo - Acompanhamento de participantes", aba **Visitas** (próximas, detalhe da visita e histórico com o resumo "comparecimento: 1 de 1 visitas") e **Sair** pelo Perfil (volta ao login) |
 | `.maestro/fluxo-visitas.yaml` | (T121, opcional) só as visitas: próximas, detalhe e histórico com o resumo |
 | `.maestro/login-perfil-recusado.yaml` | Login com `coordenador@clinicalstudy.test`: mensagem "exclusivo para participantes", sem abrir as abas |
+| `.maestro/fluxo-solicitacoes.yaml` | (T128, RF19) Login com `demo.solicitante@clinicalstudy.test`, confirma presença no **Retorno A**, tenta motivo curto e data no passado no **Retorno B**, envia o pedido de reagendamento e confere **Perfil > Meus pedidos**. **Muda os dados**: precisa de banco recém-criado (`docker compose down -v && docker compose up --build -d --wait`) a cada execução. Usa os subfluxos `.maestro/subfluxos/entrar.yaml` e `sair.yaml` (não rodam sozinhos). Capturas `rf19-*`; **não executado em emulador ainda** ([evidência](../../docs/sprint4/e2e-mobile-evidencia.md)); os identificadores são conferidos por `identificadores-solicitacoes-e2e.test.tsx` |
 
 Os dois começam com `launchApp: clearState` (repetíveis) e usam texto visível e `testID` (`campo-email`, `campo-senha`, `botao-entrar`, `cartao-estudo`, `botao-sair`), nunca coordenadas.
 
@@ -86,6 +87,8 @@ Os dois começam com `launchApp: clearState` (repetíveis) e usam texto visível
    ```bash
    maestro test .maestro/fluxo-participante.yaml
    maestro test .maestro/login-perfil-recusado.yaml
+   # RF19 (T128): banco recém-criado antes, o fluxo muda os dados
+   maestro test .maestro/fluxo-solicitacoes.yaml
    # celular físico ou outro endereço do Expo:
    maestro test -e EXPO_URL=exp://192.168.0.10:8082 .maestro/fluxo-participante.yaml
    # gravar vídeo da execução:

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { contaParticipanteApi } from '../../../../api/contaParticipante'
 import { historicoApi } from '../../../../api/historico'
 import { retiradaApi } from '../../../../api/retirada'
+import { solicitacoesApi } from '../../../../api/solicitacoes'
 import { erroHttp, estudoBase, renderizarAba } from '../../../../test/ambiente'
 import type { PerfilUsuario } from '../../../../types/usuario'
 import { FichaParticipantePage } from './FichaParticipantePage'
@@ -13,11 +14,13 @@ vi.mock('../../../../api/historico', () => ({ historicoApi: { buscar: vi.fn() } 
 vi.mock('../../../../api/contaParticipante', () => ({
   contaParticipanteApi: { buscar: vi.fn(), vincular: vi.fn(), listarDisponiveis: vi.fn() },
 }))
+vi.mock('../../../../api/solicitacoes', () => ({ solicitacoesApi: { efetivarRetirada: vi.fn() } }))
 vi.mock('../../../../api/retirada', () => ({ retiradaApi: { registrar: vi.fn(), buscar: vi.fn() } }))
 
 const buscar = vi.mocked(historicoApi.buscar)
 const buscarConta = vi.mocked(contaParticipanteApi.buscar)
 const registrarRetirada = vi.mocked(retiradaApi.registrar)
+const efetivarRetirada = vi.mocked(solicitacoesApi.efetivarRetirada)
 
 function abrir(perfil: PerfilUsuario = 'COORDENADOR') {
   return renderizarAba(<FichaParticipantePage />, {
@@ -353,5 +356,65 @@ describe('FichaParticipantePage: retirada (T104)', () => {
     ).toBeInTheDocument()
     expect(buscar).toHaveBeenCalledTimes(2)
     expect(buscarConta).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('FichaParticipantePage: pedido de retirada do participante (T140)', () => {
+  const historicoComPedido = {
+    ...historicoBase,
+    participante: {
+      ...historicoBase.participante,
+      pedidoRetirada: { solicitacaoId: 'sol-9', motivo: 'Mudança de cidade', criadoEm: '2026-12-02T09:15:00-03:00' },
+    },
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    buscarConta.mockResolvedValue(null)
+  })
+
+  it.each(['COORDENADOR', 'PESQUISADOR'] as const)('o perfil %s vê a data e o motivo do pedido', async (perfil) => {
+    buscar.mockResolvedValue(historicoComPedido)
+    abrir(perfil)
+
+    const aviso = await screen.findByRole('region', { name: 'Pedido de retirada' })
+    expect(aviso).toHaveTextContent('Retirada solicitada pelo participante em 02/12/2026. Motivo: Mudança de cidade')
+  })
+
+  it('sem pedido pendente não mostra o aviso', async () => {
+    buscar.mockResolvedValue(historicoBase)
+    abrir('COORDENADOR')
+
+    await screen.findByRole('button', { name: 'Registrar retirada' })
+    expect(screen.queryByRole('region', { name: 'Pedido de retirada' })).not.toBeInTheDocument()
+  })
+
+  it('o coordenador efetiva o pedido pelo botão da área e a ficha recarrega', async () => {
+    efetivarRetirada.mockResolvedValue({
+      id: 'ret-1',
+      participacaoId,
+      dataRetirada: '2026-12-03',
+      motivo: 'Mudança de cidade',
+      solicitante: 'PARTICIPANTE',
+      registradoPor: 'Coordenador Fictício',
+      registradoEm: '2026-12-03T14:00:00-03:00',
+      visitasCanceladas: 0,
+    })
+    buscar.mockResolvedValueOnce(historicoComPedido).mockResolvedValueOnce(historicoRetirado)
+    abrir('COORDENADOR')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar retirada' }))
+    expect(screen.getByLabelText('Motivo da retirada')).toHaveValue('Mudança de cidade')
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar retirada' }))
+
+    expect(efetivarRetirada).toHaveBeenCalledWith('sol-9', {
+      motivo: 'Mudança de cidade',
+      dataRetirada: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    })
+    expect(registrarRetirada).not.toHaveBeenCalled()
+    expect(await screen.findByRole('region', { name: 'Dados da retirada' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Pedido de retirada' })).not.toBeInTheDocument()
+    expect(buscar).toHaveBeenCalledTimes(2)
   })
 })

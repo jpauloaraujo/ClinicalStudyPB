@@ -95,6 +95,9 @@
 
 .dialogo {
   width: min(480px, 100%);
+  /* Em telas baixas o diálogo rola por dentro, para os botões nunca ficarem fora da viewport */
+  max-height: calc(100dvh - 2 * var(--espaco-4));
+  overflow-y: auto;
   padding: var(--espaco-6);
   border-radius: var(--raio);
   background: var(--cor-superficie);

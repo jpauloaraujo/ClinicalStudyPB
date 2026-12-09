@@ -66,6 +66,9 @@ export type MeuEstudoDetalheMock = MeuEstudoMock & {
   dataFim: string;
   responsavelNome: string;
   retirada: { dataRetirada: string } | null;
+  // T137 (RF20): pedido de retirada pendente (só id e data) e se o botão Solicitar retirada pode aparecer
+  pedidoRetiradaPendente: { id: string; criadoEm: string } | null;
+  podeSolicitarRetirada: boolean;
 };
 
 export type MinhaVisitaMock = {
@@ -79,6 +82,11 @@ export type MinhaVisitaMock = {
   dataHoraRealizada: string | null;
   motivo: string | null;
   atividades: string[];
+  presencaConfirmadaEm: string | null;
+  pedidoPendente: { id: string; motivo: string | null; dataPreferida: string | null; criadoEm: string } | null;
+  podeConfirmar: boolean;
+  podePedirReagendamento: boolean;
+  retiradaPendente: boolean;
 };
 
 const OBJETIVO =
@@ -99,6 +107,8 @@ export const estudosMock: MeuEstudoDetalheMock[] = [
     dataFim: '2027-05-01',
     responsavelNome: 'Coordenador de Demonstração',
     retirada: null,
+    pedidoRetiradaPendente: null,
+    podeSolicitarRetirada: true,
   },
   {
     participacaoId: 'd6300000-0000-4000-8000-000000002412',
@@ -113,6 +123,8 @@ export const estudosMock: MeuEstudoDetalheMock[] = [
     dataFim: '2027-03-01',
     responsavelNome: 'Coordenador de Demonstração',
     retirada: { dataRetirada: '2026-11-10' },
+    pedidoRetiradaPendente: null,
+    podeSolicitarRetirada: false,
   },
 ];
 
@@ -127,6 +139,11 @@ function visita(parcial: Partial<MinhaVisitaMock> & Pick<MinhaVisitaMock, 'id' |
     dataHoraRealizada: null,
     motivo: null,
     atividades: ['Aferir pressão arterial'],
+    presencaConfirmadaEm: null,
+    pedidoPendente: null,
+    podeConfirmar: true,
+    podePedirReagendamento: true,
+    retiradaPendente: false,
     ...parcial,
   };
 }

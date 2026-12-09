@@ -1,0 +1,202 @@
+# T128 · Fluxo E2E do RF19 no app: confirmar presença e pedir reagendamento. T142: depois dele, o pedido de retirada (RF20).
+# Login com a conta nova -> aba Visitas -> confirmar "Retorno A" (selo) -> abrir "Retorno B" -> pedir reagendamento com
+# motivo curto (botão desabilitado), data no passado (erro na tela) e depois válido (selo "Reagendamento solicitado") -> Perfil > Meus pedidos
+# -> (T142, RF20) aba Estudos > detalhe > Solicitar retirada: envio desabilitado sem a ciência, ciência + motivo, confirmação em dois passos,
+# aviso "Retirada solicitada" e botão sumido -> Visitas > Retorno A: aviso de retirada em análise e botões do RF19 ocultos -> sair.
+#
+# Pré-requisitos (README do app, seção "E2E com Maestro"):
+#   - backend no ar com o perfil `demo` e o BANCO RECÉM-CRIADO. Este fluxo MUDA OS DADOS (confirma uma visita e cria um
+#     pedido de reagendamento e um de retirada) e não pode repetir sobre o mesmo banco: na segunda vez "Retorno A" já está
+#     confirmada e o fluxo falha.
+#     Para recriar:   docker compose down -v && docker compose up --build -d --wait
+#   - as visitas de demonstração são relativas à data da carga (D+5 e D+25); depois de alguns dias elas envelhecem, então
+#     recrie o banco antes de rodar;
+#   - a conta demo.solicitante@clinicalstudy.test (CAND-001 do estudo "Demo - Solicitações do participante", R__demo_26);
+#     é outra conta, e não a do fluxo-participante.yaml, porque aquela só tem uma visita futura;
+#   - Expo rodando (`npm start`, porta 8082) com EXPO_PUBLIC_API_URL=http://10.0.2.2:8081 e um emulador Android com o Expo Go.
+#
+# Executar:   maestro test .maestro/fluxo-solicitacoes.yaml
+# Outro endereço do Expo (ex.: celular): maestro test -e EXPO_URL=exp://192.168.0.10:8082 .maestro/fluxo-solicitacoes.yaml
+# Capturas: ficam no diretório de execução do Maestro (rf19-*.png e rf20-*.png); copie-as para docs/imagens/sprint4/.
+#
+# Sem coordenadas de tela: só texto visível e identificadores (testID). Os identificadores usados aqui são protegidos pelo
+# teste src/telas/__tests__/identificadores-solicitacoes-e2e.test.tsx, que lê este arquivo.
+appId: host.exp.exponent
+env:
+  EXPO_URL: exp://10.0.2.2:8082
+  EMAIL: demo.solicitante@clinicalstudy.test
+  SENHA: senha-de-teste
+  ESTUDO: Demo - Solicitações do participante
+  VISITA_A: Retorno A
+  VISITA_B: Retorno B
+  MOTIVO: Consulta no mesmo horário
+  MOTIVO_RETIRADA: Mudança de cidade
+  # data anterior a hoje, digitada sem máscara (a tela formata para dd/mm/aaaa)
+  DATA_NO_PASSADO: "01012020"
+---
+# 1. Entrar (subfluxo compartilhado)
+- runFlow:
+    file: subfluxos/entrar.yaml
+    env:
+      EXPO_URL: ${EXPO_URL}
+      EMAIL: ${EMAIL}
+      SENHA: ${SENHA}
+
+# 2. Aba Visitas: as duas próximas visitas, "Retorno A" antes de "Retorno B"
+- tapOn: "Visitas"
+- extendedWaitUntil:
+    visible: ${VISITA_A}
+    timeout: 20000
+- assertVisible: ${VISITA_B}
+- assertVisible: ${ESTUDO}
+
+# 3. Confirmar presença no Retorno A
+- tapOn: ${VISITA_A}
+- extendedWaitUntil:
+    visible: "Atividades previstas"
+    timeout: 20000
+- tapOn:
+    id: botao-confirmar-presenca
+- extendedWaitUntil:
+    visible: "Presença confirmada"
+    timeout: 20000
+- assertVisible:
+    id: texto-presenca-confirmada
+- assertNotVisible:
+    id: botao-confirmar-presenca
+- takeScreenshot: rf19-confirmacao
+
+# 4. Voltar: o selo aparece no cartão da lista
+- back
+- extendedWaitUntil:
+    visible: "Presença confirmada"
+    timeout: 20000
+- assertVisible: ${VISITA_B}
+
+# 5. Pedir reagendamento do Retorno B. Com motivo curto o botão fica desabilitado (a regra dos 5 caracteres é
+#    aplicada na tela); a data preferida no passado também é recusada na própria tela, ao completar a data. O servidor
+#    repete as duas regras (MOTIVO_OBRIGATORIO e DATA_PREFERIDA_NO_PASSADO), conferidas no DemoSolicitacoesEndpointTest.
+- tapOn: ${VISITA_B}
+- extendedWaitUntil:
+    visible: "Atividades previstas"
+    timeout: 20000
+- tapOn:
+    id: botao-pedir-reagendamento
+- extendedWaitUntil:
+    visible: "Pedir reagendamento"
+    timeout: 20000
+- tapOn:
+    id: campo-motivo
+- inputText: "abc"
+- hideKeyboard
+- assertVisible:
+    id: botao-enviar-pedido
+    enabled: false
+- tapOn:
+    id: campo-motivo
+- eraseText: 3
+- inputText: ${MOTIVO}
+- tapOn:
+    id: campo-data-preferida
+- inputText: ${DATA_NO_PASSADO}
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "A data não pode ser anterior a hoje."
+    timeout: 20000
+- assertVisible:
+    id: erro-data-preferida
+- takeScreenshot: rf19-erro-data-preferida
+
+# 6. Data corrigida (campo vazio): o pedido é enviado e a visita mostra o selo
+- tapOn:
+    id: campo-data-preferida
+- eraseText: 10
+- hideKeyboard
+- tapOn:
+    id: botao-enviar-pedido
+- extendedWaitUntil:
+    visible: "Reagendamento solicitado"
+    timeout: 20000
+- assertNotVisible:
+    id: botao-pedir-reagendamento
+- takeScreenshot: rf19-pedido-reagendamento
+
+# 7. Meus pedidos (Perfil): o pedido pendente com o motivo
+- back
+- tapOn: "Perfil"
+- tapOn:
+    id: link-meus-pedidos
+- extendedWaitUntil:
+    id: cartao-solicitacao
+    timeout: 20000
+- assertVisible: ${MOTIVO}
+- assertVisible: "Pendente"
+- assertVisible: "Reagendamento"
+- takeScreenshot: rf19-meus-pedidos
+- back
+
+# 8. Pedir a retirada do estudo (RF20, T142): sem a ciência o envio fica desabilitado; com ela, o motivo é opcional e o
+#    pedido só vai depois da confirmação em dois passos. O detalhe passa a mostrar "Retirada solicitada" e some o botão.
+- tapOn: "Estudos"
+- extendedWaitUntil:
+    visible: ${ESTUDO}
+    timeout: 20000
+- tapOn:
+    id: cartao-estudo
+    index: 0
+- extendedWaitUntil:
+    id: botao-solicitar-retirada
+    timeout: 20000
+- tapOn:
+    id: botao-solicitar-retirada
+- extendedWaitUntil:
+    id: caixa-ciencia
+    timeout: 20000
+- assertVisible:
+    id: botao-enviar-retirada
+    enabled: false
+- takeScreenshot: rf20-ciencia-obrigatoria
+- tapOn:
+    id: caixa-ciencia
+- tapOn:
+    id: campo-motivo-retirada
+- inputText: ${MOTIVO_RETIRADA}
+- hideKeyboard
+- tapOn:
+    id: botao-enviar-retirada
+- extendedWaitUntil:
+    id: botao-confirmar-retirada
+    timeout: 20000
+- tapOn:
+    id: botao-confirmar-retirada
+- extendedWaitUntil:
+    id: texto-retirada-solicitada
+    timeout: 20000
+- assertVisible: "Retirada solicitada"
+- assertNotVisible:
+    id: botao-solicitar-retirada
+- takeScreenshot: rf20-pedido-app
+
+# 9. Com a retirada pendente os botões do RF19 somem das visitas (o servidor bloqueia as ações) e aparece o aviso
+- back
+- tapOn: "Visitas"
+- extendedWaitUntil:
+    visible: ${VISITA_A}
+    timeout: 20000
+- tapOn: ${VISITA_A}
+- extendedWaitUntil:
+    visible: "Atividades previstas"
+    timeout: 20000
+- assertVisible:
+    id: aviso-retirada-pendente
+- assertNotVisible:
+    id: botao-pedir-reagendamento
+- assertNotVisible:
+    id: botao-confirmar-presenca
+- back
+
+# 10. Sair (subfluxo compartilhado)
+- runFlow:
+    file: subfluxos/sair.yaml
+    env:
+      EMAIL: ${EMAIL}

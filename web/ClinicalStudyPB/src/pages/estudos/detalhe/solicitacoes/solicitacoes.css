@@ -1,0 +1,50 @@
+/* Aba Solicitações do estudo (RF19/RF20, T132) */
+
+.selo--solicitacao-pendente {
+  border-color: #b54708;
+  background: #fffaeb;
+  color: #93370d;
+}
+
+.selo--solicitacao-atendida {
+  border-color: var(--cor-sucesso);
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+}
+
+.selo--solicitacao-recusada {
+  border-color: var(--cor-perigo);
+  background: var(--cor-perigo-fundo);
+  color: var(--cor-perigo);
+}
+
+.dialogo--solicitacao {
+  display: grid;
+  gap: var(--espaco-4);
+  max-width: 34rem;
+  width: 100%;
+}
+
+.solicitacao__resumo {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.875rem;
+}
+
+.solicitacao__texto {
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+}
+
+.solicitacao__meta {
+  display: block;
+  margin-top: var(--espaco-1);
+  color: var(--cor-texto-suave);
+  font-size: 0.8125rem;
+}
+
+.solicitacao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}

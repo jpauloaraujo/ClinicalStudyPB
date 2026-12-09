@@ -86,6 +86,23 @@ describe('estudosApi.buscar (T112, RQ-T112-05 e 07)', () => {
     expect(JSON.stringify(detalhe)).not.toMatch(/motivo/i);
   });
 
+  it('T137: o detalhe traz podeSolicitarRetirada e o pedido pendente (só id e data), nunca o motivo', async () => {
+    mockToken = CONTAS_MOCK[0].token;
+    const lista = await estudosApi.listar();
+    const ativo = lista.find((estudo) => estudo.situacaoParticipacao === 'ATIVO')!;
+    const retirado = lista.find((estudo) => estudo.situacaoParticipacao === 'RETIRADO')!;
+
+    const detalheAtivo = await estudosApi.buscar(ativo.estudoId);
+    const detalheRetirado = await estudosApi.buscar(retirado.estudoId);
+
+    expect(detalheAtivo.podeSolicitarRetirada).toBe(true);
+    expect(detalheAtivo.pedidoRetiradaPendente ?? null).toBeNull();
+    expect(detalheRetirado.podeSolicitarRetirada).toBe(false);
+    // a lista (MeuEstudoResponse) não traz os campos do detalhe
+    expect(lista[0]).not.toHaveProperty('podeSolicitarRetirada');
+    expect(lista[0]).not.toHaveProperty('pedidoRetiradaPendente');
+  });
+
   it('estudo desconhecido rejeita com ErroApi de status 404', async () => {
     mockToken = CONTAS_MOCK[0].token;
 

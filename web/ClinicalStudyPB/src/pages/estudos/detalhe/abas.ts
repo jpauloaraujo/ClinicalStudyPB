@@ -17,6 +17,8 @@ export const abasEstudo: AbaEstudo[] = [
   // RF11 e RF12: o pesquisador também consulta participantes e agenda (somente leitura; só o coordenador escreve)
   { caminho: 'participantes', rotulo: 'Participantes', perfis: ['PESQUISADOR', 'COORDENADOR'] },
   { caminho: 'agenda', rotulo: 'Agenda', perfis: ['PESQUISADOR', 'COORDENADOR'] },
+  // RF19/RF20 (T132): o coordenador atende/recusa solicitações; o pesquisador só consulta
+  { caminho: 'solicitacoes', rotulo: 'Solicitações', perfis: ['PESQUISADOR', 'COORDENADOR'] },
 ]
 
 export function abasDoPerfil(perfil: PerfilUsuario): AbaEstudo[] {

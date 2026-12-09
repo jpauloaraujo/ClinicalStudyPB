@@ -7,6 +7,8 @@ import VisitasScreen from '@/app/(tabs)/visitas';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({}),
+  // T126: as próximas recarregam quando o foco volta (mock compartilhado em src/test/expo-router.ts)
+  useFocusEffect: (efeito: () => void) => jest.requireActual('@/test/expo-router').useFocusEffect(efeito),
 }));
 
 jest.setTimeout(30000);
@@ -22,6 +24,11 @@ const proxima: MinhaVisita = {
   dataHoraRealizada: null,
   motivo: null,
   atividades: ['Escala de dor', 'Exame físico'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 const realizada: MinhaVisita = {
   ...proxima,
@@ -31,6 +38,11 @@ const realizada: MinhaVisita = {
   situacao: 'REALIZADA',
   dataHoraRealizada: '2026-11-03T09:10:00-03:00',
   atividades: ['Aferir pressão arterial', 'Coletar sangue'],
+  presencaConfirmadaEm: null,
+  pedidoPendente: null,
+  podeConfirmar: true,
+  podePedirReagendamento: true,
+  retiradaPendente: false,
 };
 const historico: HistoricoMinhasVisitas = {
   resumo: { realizadas: 1, ausentes: 0, canceladas: 0 },

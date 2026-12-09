@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { agendamentoApi } from '../../../../api/agendamento'
@@ -151,5 +152,26 @@ describe('AbaParticipantes (T61, T77 e T104)', () => {
       'href',
       `/estudos/${estudoBase.id}/participantes/p-2`,
     )
+  })
+
+  it('T146 (RQ-T146-09): ?situacao=RETIRADO mostra só os retirados; o filtro pode ser trocado', async () => {
+    listar.mockResolvedValue([primeiro, { ...segundo, situacao: 'RETIRADO' }])
+    renderizarAba(<AbaParticipantes />, { perfil: 'PESQUISADOR', caminho: '/?situacao=RETIRADO' })
+
+    expect(await screen.findByRole('row', { name: /CAND-002/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /CAND-001/ })).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrar por situação'), 'ATIVO')
+    expect(screen.getByRole('row', { name: /CAND-001/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /CAND-002/ })).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrar por situação'), '')
+    expect(screen.getAllByRole('row')).toHaveLength(3)
+  })
+
+  it('T146: filtro sem nenhum participante na situação avisa com texto claro', async () => {
+    renderizarAba(<AbaParticipantes />, { perfil: 'COORDENADOR', caminho: '/?situacao=RETIRADO' })
+
+    expect(await screen.findByText('Nenhum participante retirado.')).toBeInTheDocument()
   })
 })

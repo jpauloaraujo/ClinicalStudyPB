@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { mensagemDaConsulta } from '@/utils/erros';
@@ -73,11 +73,18 @@ export function ListaProximas({ estudoId }: { estudoId?: string }) {
 
   useEffect(() => {
     ativo.current = true;
-    carregar();
     return () => {
       ativo.current = false;
     };
-  }, [carregar]);
+  }, []);
+
+  // T126 (RQ-06): carrega ao montar e de novo cada vez que a aba volta ao foco, para os selos refletirem a ação feita
+  // no detalhe sem puxar para atualizar. A lista já mostrada fica na tela durante a recarga.
+  useFocusEffect(
+    useCallback(() => {
+      void carregar();
+    }, [carregar]),
+  );
 
   const atualizar = useCallback(() => {
     setAtualizando(true);

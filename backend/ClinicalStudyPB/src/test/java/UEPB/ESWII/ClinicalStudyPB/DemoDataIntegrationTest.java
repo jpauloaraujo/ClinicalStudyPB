@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Connection;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
+
+import UEPB.ESWII.ClinicalStudyPB.support.BancoDemo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,9 +36,6 @@ class DemoDataIntegrationTest {
     private static final String ESTUDO_RECRUTAMENTO = "d6300000-0000-4000-8000-000000000102";
     private static final String ESTUDO_ACOMPANHAMENTO = "d6300000-0000-4000-8000-000000001901";
     private static final String CANDIDATO_PRONTO = "d6300000-0000-4000-8000-000000000504";
-    private static final String[] TABELAS = {"usuarios", "estudos", "criterios", "visitas_planejadas", "acoes",
-            "candidatos", "avaliacoes_elegibilidade", "respostas_avaliacao", "consentimentos", "participacoes",
-            "retiradas_participacao", "historico_status_estudo", "visitas_agendadas", "resultados_atividade"};
 
     @Test
     @DisplayName("T63: o perfil normal nao executa a carga adicional de demonstracao")
@@ -61,7 +59,7 @@ class DemoDataIntegrationTest {
         JdbcTemplate jdbc = new JdbcTemplate(banco);
 
         assertThat(flyway.info().applied()).anyMatch(info -> info.getVersion() == null);
-        assertThat(jdbc.queryForList("select perfil from usuarios where email like 'demo.%' order by perfil", String.class))
+        assertThat(jdbc.queryForList("select perfil from usuarios where email like 'demo.%' and email <> '" + BancoDemo.CONTA_SOLICITANTE + "' order by perfil", String.class))
                 .containsExactly("ADMINISTRADOR", "COORDENADOR", "PARTICIPANTE", "PESQUISADOR");
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
         assertThat(jdbc.queryForList("select senha from usuarios where email like 'demo.%'", String.class))
@@ -161,7 +159,7 @@ class DemoDataIntegrationTest {
         // Visitas agendadas: P1 Triagem REALIZADA e Retorno 30 AGENDADA em D+10 09:30; P2 Triagem AGENDADA em D 15:00; P3 nenhuma
         assertThat(jdbc.queryForList("select c.codigo || ':' || vp.nome || ':' || va.situacao from visitas_agendadas va "
                 + "join participacoes p on p.id = va.participacao_id join candidatos c on c.id = p.candidato_id "
-                + "join visitas_planejadas vp on vp.id = va.visita_planejada_id where c.codigo <= 'CAND-003' "
+                + "join visitas_planejadas vp on vp.id = va.visita_planejada_id where c.codigo <= 'CAND-003' and c.estudo_id = cast('" + ESTUDO_ACOMPANHAMENTO + "' as uuid) "
                 + "order by c.codigo, vp.ordem", String.class))
                 .containsExactly("CAND-001:Triagem:REALIZADA", "CAND-001:Retorno 30 dias:AGENDADA", "CAND-002:Triagem:AGENDADA");
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va join participacoes p on p.id = va.participacao_id "
@@ -229,7 +227,8 @@ class DemoDataIntegrationTest {
                 + "|| datediff('DAY', current_date, cast(va.data_hora_agendada as date)) || ':' || coalesce(va.motivo, '-') "
                 + "from visitas_agendadas va join participacoes p on p.id = va.participacao_id "
                 + "join candidatos c on c.id = p.candidato_id join visitas_planejadas vp on vp.id = va.visita_planejada_id "
-                + "where c.codigo in ('CAND-004', 'CAND-005') order by c.codigo, vp.ordem", String.class))
+                + "where c.codigo in ('CAND-004', 'CAND-005') and c.estudo_id = cast(? as uuid) "
+                + "order by c.codigo, vp.ordem", String.class, ESTUDO_ACOMPANHAMENTO))
                 .containsExactly("CAND-004:Triagem:REALIZADA:D-35:-", "CAND-004:Retorno 30 dias:AUSENTE:D-4:-",
                         "CAND-004:Retorno 60 dias:CANCELADA:D25:Participante em viagem",
                         "CAND-005:Triagem:CANCELADA:D-8:Consulta remarcada pelo centro",
@@ -237,11 +236,12 @@ class DemoDataIntegrationTest {
         // Visitas do P5 sem agendamento: o Retorno 60
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va join participacoes p on p.id = va.participacao_id "
                 + "join candidatos c on c.id = p.candidato_id join visitas_planejadas vp on vp.id = va.visita_planejada_id "
-                + "where c.codigo = 'CAND-005' and vp.nome = 'Retorno 60 dias'", Integer.class)).isZero();
+                + "where c.estudo_id = cast('d6300000-0000-4000-8000-000000001901' as uuid) and c.codigo = 'CAND-005' and vp.nome = 'Retorno 60 dias'", Integer.class)).isZero();
 
         // Todas as situacoes presentes no estudo, respeitando as constraints da T73 (inclui P6 da T105)
         assertThat(jdbc.queryForList("select va.situacao || ':' || count(*) from visitas_agendadas va "
-                + "group by va.situacao order by va.situacao", String.class))
+                + "join participacoes p on p.id = va.participacao_id where p.estudo_id in (cast('" + ESTUDO_ACOMPANHAMENTO
+                + "' as uuid)) group by va.situacao order by va.situacao", String.class))
                 .containsExactly("AGENDADA:3", "AUSENTE:1", "CANCELADA:3", "REALIZADA:3");
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas where situacao = 'REALIZADA' "
                 + "and data_hora_realizada is null", Integer.class)).isZero();
@@ -249,7 +249,9 @@ class DemoDataIntegrationTest {
                 + "and motivo is null", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va join usuarios u on u.id = va.criado_por_id "
                 + "join usuarios a on a.id = va.alterado_por_id where u.email = 'demo.coordenador@clinicalstudy.test' "
-                + "and a.email = 'demo.coordenador@clinicalstudy.test'", Integer.class)).isEqualTo(10);
+                + "and a.email = 'demo.coordenador@clinicalstudy.test' and va.participacao_id in "
+                + "(select id from participacoes where estudo_id = cast('" + ESTUDO_ACOMPANHAMENTO + "' as uuid))",
+                Integer.class)).isEqualTo(10);
 
         // Ids no padrao 0000000020NN e o P4 sem visitas duplicadas pelo script da T95 (demo 22)
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas where id in ("
@@ -257,7 +259,7 @@ class DemoDataIntegrationTest {
                 + "cast('d6300000-0000-4000-8000-000000002083' as uuid), cast('d6300000-0000-4000-8000-000000002084' as uuid), "
                 + "cast('d6300000-0000-4000-8000-000000002085' as uuid))", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va join participacoes p on p.id = va.participacao_id "
-                + "join candidatos c on c.id = p.candidato_id where c.codigo = 'CAND-004'", Integer.class)).isEqualTo(3);
+                + "join candidatos c on c.id = p.candidato_id where c.estudo_id = cast('d6300000-0000-4000-8000-000000001901' as uuid) and c.codigo = 'CAND-004'", Integer.class)).isEqualTo(3);
 
         // O estudo de recrutamento da T63 e o estudo de acompanhamento (limite) seguem intactos
         assertThat(jdbc.queryForObject("select count(*) from participacoes where estudo_id = cast(? as uuid)",
@@ -375,7 +377,10 @@ class DemoDataIntegrationTest {
                 """, Integer.class)).isEqualTo(1);
 
         // Registro formal da retirada em D-2 pelo coordenador demo
-        assertThat(jdbc.queryForObject("select count(*) from retiradas_participacao", Integer.class)).isEqualTo(1);
+        // T142: o estudo de solicitações também tem uma retirada (CAND-005), por isso a contagem é do estudo de acompanhamento
+        assertThat(jdbc.queryForObject("select count(*) from retiradas_participacao r join participacoes p "
+                + "on p.id = r.participacao_id where p.estudo_id = cast(? as uuid)", Integer.class,
+                ESTUDO_ACOMPANHAMENTO)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 select r.motivo || ':' || r.solicitante || ':D-' || datediff('DAY', r.data_retirada, current_date)
                        || ':' || u.email
@@ -446,10 +451,11 @@ class DemoDataIntegrationTest {
                 + "where u.email = 'participante@clinicalstudy.test'", String.class)).isEqualTo("CAND-001");
         assertThat(jdbc.queryForObject("select c.codigo from candidatos c join usuarios u on u.id = c.usuario_id "
                 + "where u.email = 'demo.participante@clinicalstudy.test'", String.class)).isEqualTo("CAND-006");
+        // T128: o estudo da Sprint 4 tem uma conta propria; o total nao entra na contagem da Sprint 3
         assertThat(jdbc.queryForObject("select count(usuario_id) from candidatos", Integer.class))
                 .as("um vinculo por conta (o indice uk_candidatos_usuario vale na carga do perfil demo)")
-                .isEqualTo(jdbc.queryForObject("select count(distinct usuario_id) from candidatos", Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(jdbc.queryForObject("select count(distinct usuario_id) from candidatos", Integer.class));
+        assertThat(vinculosDaSprint3(jdbc)).isEqualTo(2);
 
         Map<String, Integer> antes = contagens(jdbc);
         try (Connection conexao = banco.getConnection()) {
@@ -459,7 +465,12 @@ class DemoDataIntegrationTest {
         }
 
         assertThat(contagens(jdbc)).isEqualTo(antes);
-        assertThat(jdbc.queryForObject("select count(usuario_id) from candidatos", Integer.class)).isEqualTo(2);
+        assertThat(vinculosDaSprint3(jdbc)).isEqualTo(2);
+    }
+
+    private static Integer vinculosDaSprint3(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("select count(usuario_id) from candidatos where estudo_id in (cast(? as uuid), "
+                + "cast(? as uuid), cast(? as uuid), cast(? as uuid), cast(? as uuid))", Integer.class, BancoDemo.ESTUDOS_DA_SPRINT3.toArray());
     }
 
     private static Flyway migrarDemo(SingleConnectionDataSource banco) throws Exception {
@@ -480,10 +491,7 @@ class DemoDataIntegrationTest {
     }
 
     private static Map<String, Integer> contagens(JdbcTemplate jdbc) {
-        Map<String, Integer> contagens = new LinkedHashMap<>();
-        for (String tabela : TABELAS) {
-            contagens.put(tabela, jdbc.queryForObject("select count(*) from " + tabela, Integer.class));
-        }
-        return contagens;
+        // T128: escopo dos estudos da Sprint 3; o estudo de solicitacoes (Sprint 4) nao entra nestes numeros
+        return BancoDemo.contagens(jdbc, BancoDemo.ESTUDOS_DA_SPRINT3);
     }
 }

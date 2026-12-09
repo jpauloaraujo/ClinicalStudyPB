@@ -74,12 +74,14 @@ public class DesfechoVisitaService {
 
     private final VisitaAgendadaRepository visitaRepository;
     private final UsuarioAutenticado usuarioAutenticado;
+    private final FechamentoDeSolicitacoes fechamentoDeSolicitacoes;
     private final Clock clock;
 
     public DesfechoVisitaService(VisitaAgendadaRepository visitaRepository, UsuarioAutenticado usuarioAutenticado,
-            Clock clock) {
+            FechamentoDeSolicitacoes fechamentoDeSolicitacoes, Clock clock) {
         this.visitaRepository = visitaRepository;
         this.usuarioAutenticado = usuarioAutenticado;
+        this.fechamentoDeSolicitacoes = fechamentoDeSolicitacoes;
         this.clock = clock;
     }
 
@@ -118,12 +120,18 @@ public class DesfechoVisitaService {
         visita.setAlteradoPor(usuario);
         visita.setAlteradoEm(agora);
 
+        VisitaAgendada salva;
         try {
             // saveAndFlush: a violação da versão acontece aqui dentro, e não só no commit
-            return visitaRepository.saveAndFlush(visita);
+            salva = visitaRepository.saveAndFlush(visita);
         } catch (ConcurrencyFailureException ex) {
             throw visitaAlteradaConcorrentemente(ex);
         }
+
+        // T130 (RQ-T130-08): visita com desfecho (realizada, ausente ou cancelada) recusa reagendamento pendente
+        // na mesma transação, mantendo a ordem de bloqueio visita → solicitação.
+        fechamentoDeSolicitacoes.recusarPendentesDaVisita(salva, usuario, agora);
+        return salva;
     }
 
     /** Regra 1: o estudo precisa estar em recrutamento ou execução; planejamento e encerrado recusam. */

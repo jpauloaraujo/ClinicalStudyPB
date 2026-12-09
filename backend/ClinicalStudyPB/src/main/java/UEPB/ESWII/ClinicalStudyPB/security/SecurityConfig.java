@@ -96,6 +96,8 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(origensPermitidas.stream().map(String::trim).filter(o -> !o.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        // A web lê o nome do arquivo das exportações CSV (RF22, T153) neste cabeçalho; sem expô-lo o navegador o esconde
+        configuration.setExposedHeaders(List.of("Content-Disposition"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

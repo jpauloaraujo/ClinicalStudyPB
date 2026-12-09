@@ -1,6 +1,6 @@
-# Modelo de domínio das Sprints 2 e 3 (T36, T73, T87 e T101)
+# Modelo de domínio das Sprints 2 a 4 (T36, T73, T87, T101 e T122)
 
-> Diagrama de classes, matriz de estados, pré-condições e regras de negócio do recrutamento (RF05 a RF11), **como estão implementados** no backend. É o produto da T36 e a base do diagrama atualizado da T69. Código em `backend/ClinicalStudyPB/src/main/java/UEPB/ESWII/ClinicalStudyPB/domain`; migrations `V4` e `V5`. A **seção 5** acrescenta a **visita agendada** da Sprint 3 (T73, migration `V6_19_1`): é o diagrama de projeto dessa task, a ser mantido conforme o código for implementado. A **seção 6** acrescenta o **resultado das avaliações** (T87, migration `V6_21_1`). A **seção 7** acrescenta a **retirada de participante** (T101, migration `V6_23_1`).
+> Diagrama de classes, matriz de estados, pré-condições e regras de negócio do recrutamento (RF05 a RF11), **como estão implementados** no backend. É o produto da T36 e a base do diagrama atualizado da T69. Código em `backend/ClinicalStudyPB/src/main/java/UEPB/ESWII/ClinicalStudyPB/domain`; migrations `V4` e `V5`. A **seção 5** acrescenta a **visita agendada** da Sprint 3 (T73, migration `V6_19_1`): é o diagrama de projeto dessa task, a ser mantido conforme o código for implementado. A **seção 6** acrescenta o **resultado das avaliações** (T87, migration `V6_21_1`). A **seção 7** acrescenta a **retirada de participante** (T101, migration `V6_23_1`). A **seção 8** acrescenta a **confirmação de presença** e a **solicitação do participante** da Sprint 4 (T122, migration `V7_26_1`).
 
 ## 1. Diagrama de classes
 
@@ -121,8 +121,12 @@ classDiagram
         Long versao
         LocalDateTime criadoEm
         LocalDateTime alteradoEm
+        LocalDateTime presencaConfirmadaEm
         boolean estaAgendada()
         LocalDate dataAgendada()
+        void confirmarPresenca(LocalDateTime)
+        void limparConfirmacao()
+        boolean presencaConfirmada()
     }
     class SituacaoVisita {
         <<enumeration>>
@@ -130,6 +134,11 @@ classDiagram
         REALIZADA
         AUSENTE
         CANCELADA
+    }
+    class SolicitacaoParticipante {
+        UUID id
+        TipoSolicitacao tipo
+        SituacaoSolicitacao situacao
     }
     class ResultadoAtividade {
         UUID id
@@ -170,6 +179,9 @@ classDiagram
     Participacao "1" *-- "0..1" RetiradaParticipacao : retirada
     RetiradaParticipacao --> SolicitanteRetirada
     Usuario "1" <-- "0..*" RetiradaParticipacao : registrado por
+    Participacao "1" -- "0..*" SolicitacaoParticipante : pedidos
+    VisitaAgendada "0..1" <-- "0..*" SolicitacaoParticipante : visita do pedido
+    Usuario "0..1" <-- "0..*" SolicitacaoParticipante : respondido por
 ```
 
 Regras de domínio puras, sem banco nem Spring: `domain/regra/RegraElegibilidade` (elegibilidade) e `domain/regra/MaquinaEstadosEstudo` (estados do estudo).
@@ -190,6 +202,7 @@ Regras de domínio puras, sem banco nem Spring: `domain/regra/RegraElegibilidade
 | ScheduledVisit (Sprint 3, T73) | `VisitaAgendada` | `visitas_agendadas` | participação, visita prevista, data e hora agendadas, situação, data e hora reais, motivo, observação, versão, quem criou e alterou e quando |
 | EvaluationResult (Sprint 3, T87) | `ResultadoAtividade` | `resultados_atividade` | visita agendada, atividade, valor (texto curto), unidade, observação, quem registrou e alterou e quando |
 | ParticipantWithdrawal (Sprint 3, T101) | `RetiradaParticipacao` | `retiradas_participacao` | participação (única), motivo, solicitante, data da retirada, quem registrou e quando |
+| ParticipantRequest (Sprint 4, T122) | `SolicitacaoParticipante` | `solicitacoes_participante` | participação, tipo, visita agendada (só no reagendamento), motivo, preferência de data, situação, resposta, quem respondeu, criação e resposta, versão |
 
 Diferenças dos nomes do planejamento: as tabelas seguem o português já usado na Sprint 1 (`usuarios`, `estudos`). Os critérios ficam em uma tabela só (herança de tabela única), e a `ordem` do critério do planejamento não foi criada (os critérios saem ordenados por título).
 
@@ -328,6 +341,8 @@ classDiagram
     VisitaAgendada "0..*" --> "1" Usuario : criadoPor
     VisitaAgendada "0..*" --> "1" Usuario : alteradoPor
 ```
+
+A Sprint 4 acrescentou à visita agendada a confirmação de presença (seção 8).
 
 Regras de leitura:
 
@@ -580,4 +595,107 @@ erDiagram
 | `uk_retiradas_participacao` | No máximo uma retirada por participação (irreversibilidade garantida no banco) |
 | `chk_retiradas_participacao_solicitante` | `solicitante` só aceita `PARTICIPANTE`, `PESQUISADOR` ou `COORDENACAO` |
 | Chaves estrangeiras | Para `participacoes` e `usuarios`, ambas `ON DELETE RESTRICT`, preservando o histórico |
+
+## 8. Solicitação do participante (Sprint 4 · T122)
+
+A **solicitação** (`SolicitacaoParticipante`) é o pedido que o participante faz pelo app: `REAGENDAMENTO` de uma visita (RF19) ou `RETIRADA` do estudo (RF20). A tabela já aceita os dois tipos. A T122 entrega só os dados: quem pode confirmar ou pedir, e quando, é regra de serviço (T124, T130, T136 e T138).
+
+### 8.1 Classes e relacionamentos
+
+```mermaid
+classDiagram
+    direction LR
+    class SolicitacaoParticipante {
+        UUID id
+        TipoSolicitacao tipo
+        String motivo
+        LocalDate dataPreferida
+        SituacaoSolicitacao situacao
+        String resposta
+        LocalDateTime criadoEm
+        LocalDateTime respondidoEm
+        Long versao
+        boolean pendente()
+        void atender(Usuario, LocalDateTime)
+        void recusar(String, Usuario, LocalDateTime)
+    }
+    class TipoSolicitacao {
+        <<enumeration>>
+        REAGENDAMENTO
+        RETIRADA
+    }
+    class SituacaoSolicitacao {
+        <<enumeration>>
+        PENDENTE
+        ATENDIDA
+        RECUSADA
+    }
+    class VisitaAgendada {
+        UUID id
+        LocalDateTime presencaConfirmadaEm
+        void confirmarPresenca(LocalDateTime)
+        void limparConfirmacao()
+        boolean presencaConfirmada()
+    }
+
+    Participacao "1" -- "0..*" SolicitacaoParticipante : participacao
+    VisitaAgendada "0..1" <-- "0..*" SolicitacaoParticipante : visitaAgendada
+    Usuario "0..1" <-- "0..*" SolicitacaoParticipante : respondidoPor
+    SolicitacaoParticipante --> TipoSolicitacao : tipo
+    SolicitacaoParticipante --> SituacaoSolicitacao : situacao
+```
+
+Regras de leitura:
+
+- A solicitação nasce `PENDENTE` e é respondida **uma vez**: `atender` ou `recusar`. Uma segunda resposta lança `IllegalStateException`. `situacao`, `resposta`, `respondidoPor` e `respondidoEm` não têm setter.
+- A **confirmação de presença** não é uma solicitação: é a coluna `presenca_confirmada_em` da visita agendada e **não muda a situação** da visita. A limpeza no reagendamento entra na T130.
+- O banco **não garante** um único pedido pendente por visita (o H2 não suporta índice único parcial) nem que a visita pertence à participação do pedido. As duas garantias são do serviço (T124).
+
+### 8.2 Ciclo de vida
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDENTE
+    PENDENTE --> ATENDIDA : atender
+    PENDENTE --> RECUSADA : recusar (só reagendamento)
+    ATENDIDA --> [*]
+    RECUSADA --> [*]
+```
+
+### 8.3 Alteração em `visitas_agendadas` e tabela `solicitacoes_participante` (migration `V7_26_1__participant_requests.sql`)
+
+```mermaid
+erDiagram
+    PARTICIPACOES ||--o{ SOLICITACOES_PARTICIPANTE : "faz"
+    VISITAS_AGENDADAS |o--o{ SOLICITACOES_PARTICIPANTE : "e alvo de"
+    USUARIOS |o--o{ SOLICITACOES_PARTICIPANTE : "responde"
+
+    VISITAS_AGENDADAS {
+        uuid id PK
+        timestamp presenca_confirmada_em "nula por padrao"
+    }
+    SOLICITACOES_PARTICIPANTE {
+        uuid id PK
+        uuid participacao_id FK "NOT NULL"
+        varchar tipo "NOT NULL, 20"
+        uuid visita_agendada_id FK "opcional"
+        varchar motivo "500"
+        date data_preferida
+        varchar situacao "NOT NULL, padrao PENDENTE, 20"
+        varchar resposta "500"
+        uuid respondido_por_id FK "usuarios, opcional"
+        timestamp criado_em "NOT NULL"
+        timestamp respondido_em
+        bigint versao "NOT NULL, padrao 0"
+    }
+```
+
+| Constraint ou índice | O que garante |
+|---|---|
+| `pk_solicitacoes_participante` | Chave primária (`id`) |
+| `chk_solicitacoes_tipo` e `chk_solicitacoes_situacao` | Só os valores dos enums |
+| `chk_solicitacoes_campos_por_tipo` | `REAGENDAMENTO` exige visita e motivo; `RETIRADA` não tem visita nem preferência de data |
+| `chk_solicitacoes_resposta` | `PENDENTE` sem data de resposta e as demais com ela; `RECUSADA` exige resposta; `RETIRADA` nunca é `RECUSADA` (regra 5) |
+| `fk_solicitacoes_participacao`, `fk_solicitacoes_visita_agendada`, `fk_solicitacoes_respondido_por` | `ON DELETE RESTRICT`, preservando o histórico |
+| `idx_solicitacoes_participacao`, `idx_solicitacoes_visita`, `idx_solicitacoes_situacao_tipo` | Consultas por participação, por visita e por situação com tipo |
 

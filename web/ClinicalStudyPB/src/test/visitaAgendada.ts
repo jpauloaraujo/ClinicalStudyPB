@@ -21,4 +21,5 @@ export const visitaAgendadaBase: VisitaAgendadaResponse = {
   alteradoPor: 'Coordenador Demo (Ficticio)',
   alteradoEm: '2026-11-11T10:00:00-03:00',
   versao: 0,
+  presencaConfirmadaEm: null,
 }

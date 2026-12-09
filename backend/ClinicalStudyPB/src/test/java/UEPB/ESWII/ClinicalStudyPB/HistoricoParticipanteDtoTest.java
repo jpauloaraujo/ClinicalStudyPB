@@ -20,11 +20,14 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.P
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.ResumoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.RetiradaDoHistorico;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.SolicitacaoDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.HistoricoParticipanteResponse.VisitaDoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoNoHistorico;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoSolicitacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SolicitanteRetirada;
+import UEPB.ESWII.ClinicalStudyPB.domain.enums.TipoSolicitacao;
 
 /** T95: vocabulário de situações e DTOs de leitura do histórico (sem Spring, sem banco). */
 class HistoricoParticipanteDtoTest {
@@ -34,7 +37,11 @@ class HistoricoParticipanteDtoTest {
         return new VisitaDoHistorico(UUID.randomUUID(), "Visita " + ordem, ordem, ordem * 30, 3,
                 LocalDate.of(2026, 10, 20).plusDays(ordem * 30L), situacao, agendada ? UUID.randomUUID() : null,
                 agendada ? OffsetDateTime.of(2026, 10, 20, 9, 0, 0, 0, ZoneOffset.ofHours(-3)) : null,
-                null, null, null, List.of());
+                null, null, null, List.of(),
+                agendada ? OffsetDateTime.of(2026, 10, 19, 15, 0, 0, 0, ZoneOffset.ofHours(-3)) : null,
+                agendada ? List.of(new SolicitacaoDoHistorico(UUID.randomUUID(), TipoSolicitacao.REAGENDAMENTO,
+                        SituacaoSolicitacao.PENDENTE, "Consulta no mesmo horário", null,
+                        OffsetDateTime.of(2026, 10, 18, 10, 0, 0, 0, ZoneOffset.ofHours(-3)), null)) : List.of());
     }
 
     @Test
@@ -99,7 +106,8 @@ class HistoricoParticipanteDtoTest {
                 new ParticipanteDoHistorico(UUID.randomUUID(), UUID.randomUUID(), "CAND-001",
                         "Pessoa Teta (Ficticia)", LocalDate.of(2026, 10, 20), SituacaoParticipacao.RETIRADO,
                         new RetiradaDoHistorico(LocalDate.of(2026, 11, 18), "Mudança de cidade",
-                                SolicitanteRetirada.PARTICIPANTE)),
+                                SolicitanteRetirada.PARTICIPANTE),
+                        null),
                 ResumoDoHistorico.de(visitas), visitas);
 
         JsonNode no = json.readTree(json.writeValueAsString(resposta));
@@ -110,10 +118,14 @@ class HistoricoParticipanteDtoTest {
         assertThat(no.at("/participante/retirada/motivo").asText()).isEqualTo("Mudança de cidade");
         assertThat(no.at("/participante/retirada/solicitante").asText()).isEqualTo("PARTICIPANTE");
         assertThat(no.at("/visitas/0/dataHoraAgendada").asText()).isEqualTo("2026-10-20T09:00:00-03:00");
+        assertThat(no.at("/visitas/0/presencaConfirmadaEm").asText()).isEqualTo("2026-10-19T15:00:00-03:00");
+        assertThat(no.at("/visitas/0/solicitacoes/0/tipo").asText()).isEqualTo("REAGENDAMENTO");
         assertThat(no.at("/visitas/0/situacao").asText()).isEqualTo("AGENDADA");
         assertThat(no.at("/visitas/1/situacao").asText()).isEqualTo("NAO_AGENDADA");
         assertThat(no.at("/visitas/1/visitaAgendadaId").isNull()).isTrue();
         assertThat(no.at("/visitas/1/dataHoraAgendada").isNull()).isTrue();
+        assertThat(no.at("/visitas/1/presencaConfirmadaEm").isNull()).isTrue();
+        assertThat(no.at("/visitas/1/solicitacoes").isEmpty()).isTrue();
         assertThat(no.at("/resumo/pendentes").asInt()).isEqualTo(2);
     }
 }

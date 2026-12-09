@@ -1,5 +1,6 @@
 package UEPB.ESWII.ClinicalStudyPB.service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -33,14 +34,16 @@ public class CandidatoService {
     private final AvaliacaoElegibilidadeRepository avaliacaoRepository;
     private final ConsentimentoRepository consentimentoRepository;
     private final EstudoAcesso estudoAcesso;
+    private final Clock clock;
 
     public CandidatoService(CandidatoRepository candidatoRepository,
             AvaliacaoElegibilidadeRepository avaliacaoRepository, ConsentimentoRepository consentimentoRepository,
-            EstudoAcesso estudoAcesso) {
+            EstudoAcesso estudoAcesso, Clock clock) {
         this.candidatoRepository = candidatoRepository;
         this.avaliacaoRepository = avaliacaoRepository;
         this.consentimentoRepository = consentimentoRepository;
         this.estudoAcesso = estudoAcesso;
+        this.clock = clock;
     }
 
     public CandidatoResponse criar(UUID estudoId, CandidatoRequest dados) {
@@ -58,6 +61,7 @@ public class CandidatoService {
         candidato.setCodigo(String.format("CAND-%03d", candidatoRepository.countByEstudoId(estudoId) + 1));
         preencher(candidato, dados);
         candidato.setSituacao(SituacaoCandidato.CADASTRADO);
+        candidato.setCriadoEm(LocalDateTime.now(clock));
         return montar(candidatoRepository.save(candidato));
     }
 

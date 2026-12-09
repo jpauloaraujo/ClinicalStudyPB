@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # só PRs cancelam a execução anterior; push em main/develop sempre termina
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -48,7 +49,11 @@ jobs:
           ./mvnw -B verify -Djacoco.haltOnFailure=${{ env.COBERTURA_BLOQUEAR }}
       - name: Resumo da cobertura
         if: always() && hashFiles('backend/ClinicalStudyPB/target/site/jacoco/jacoco.csv') != ''
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/resumo-cobertura.py" target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+        env:
+          # Classes detalhadas no resumo (T148: cobertura do painel do RF21; T155: do relatório do RF22)
+          COBERTURA_CLASSES: PainelService,AgendaService,RelatorioService,ExportadorCsv
+        # tee: o resumo também fica no log do job, além do resumo da execução
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/resumo-cobertura.py" target/site/jacoco/jacoco.csv | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Relatório de cobertura (JaCoCo)
         if: always()
         uses: actions/upload-artifact@v4
@@ -223,7 +228,13 @@ jobs:
 
       - name: Instala o Chromium
         working-directory: web/ClinicalStudyPB
-        run: npx playwright install --with-deps chromium
+        # O download dos pacotes apt às vezes falha ou é cancelado; tenta de novo até 3 vezes
+        run: |
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "Tentativa $i falhou"; sleep 10
+          done
+          exit 1
 
       - name: Testes E2E
         working-directory: web/ClinicalStudyPB

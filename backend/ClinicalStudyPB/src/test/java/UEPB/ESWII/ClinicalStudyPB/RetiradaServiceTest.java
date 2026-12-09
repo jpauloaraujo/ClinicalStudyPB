@@ -3,9 +3,11 @@ package UEPB.ESWII.ClinicalStudyPB;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao;
 import UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita;
@@ -38,6 +41,7 @@ import UEPB.ESWII.ClinicalStudyPB.repository.ParticipacaoRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.RetiradaParticipacaoRepository;
 import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
 import UEPB.ESWII.ClinicalStudyPB.service.ConflitoRegraException;
+import UEPB.ESWII.ClinicalStudyPB.service.FechamentoDeSolicitacoes;
 import UEPB.ESWII.ClinicalStudyPB.service.RecursoNaoEncontradoException;
 import UEPB.ESWII.ClinicalStudyPB.service.RetiradaService;
 import UEPB.ESWII.ClinicalStudyPB.service.RetiradaService.ComandoRetirada;
@@ -58,6 +62,7 @@ class RetiradaServiceTest {
     private RetiradaParticipacaoRepository retiradas;
     private VisitaAgendadaRepository visitasAgendadas;
     private UsuarioAutenticado usuarioAutenticado;
+    private FechamentoDeSolicitacoes fechamento;
     private RetiradaService service;
 
     private Estudo estudo;
@@ -71,8 +76,10 @@ class RetiradaServiceTest {
         retiradas = mock(RetiradaParticipacaoRepository.class);
         visitasAgendadas = mock(VisitaAgendadaRepository.class);
         usuarioAutenticado = mock(UsuarioAutenticado.class);
+        fechamento = mock(FechamentoDeSolicitacoes.class);
         Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
-        service = new RetiradaService(participacoes, retiradas, visitasAgendadas, usuarioAutenticado, relogio);
+        service = new RetiradaService(participacoes, retiradas, visitasAgendadas, fechamento, usuarioAutenticado,
+                relogio);
 
         estudo = new Estudo();
         estudo.setId(UUID.randomUUID());
@@ -320,5 +327,69 @@ class RetiradaServiceTest {
 
         when(retiradas.findByParticipacaoId(participacaoId)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.buscar(participacaoId)).isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    // ---- T138 (RF20, regra 5): fechamento dos pedidos na mesma transação ----
+
+    @ParameterizedTest(name = "T138 RQ-04/06: a retirada, pelo solicitante {0}, atende o pedido de retirada e recusa os reagendamentos")
+    @EnumSource(SolicitanteRetirada.class)
+    void fechaOsPedidosQualquerQueSejaOSolicitante(SolicitanteRetirada solicitante) {
+        service.registrar(participacaoId, new ComandoRetirada("Mudança de cidade", solicitante, HOJE),
+                coordenador.getId());
+
+        verify(fechamento).atenderPedidoDeRetirada(participacao, coordenador, AGORA);
+        verify(fechamento).recusarReagendamentosDaParticipacao(participacao, coordenador, AGORA);
+    }
+
+    @Test
+    @DisplayName("T138 RQ-05: cancela as visitas e só depois fecha os pedidos (ordem de bloqueio participação, visita, solicitação)")
+    void fechaOsPedidosDepoisDeCancelarAsVisitas() {
+        VisitaAgendada futura = visitaAgendada(SituacaoVisita.AGENDADA, AGORA.plusDays(3));
+        when(visitasAgendadas.listarFuturasPorSituacao(participacaoId, SituacaoVisita.AGENDADA, AGORA))
+                .thenReturn(List.of(futura));
+
+        service.registrar(participacaoId, comandoValido(), coordenador.getId());
+
+        InOrder ordem = inOrder(participacoes, visitasAgendadas, fechamento);
+        ordem.verify(participacoes).buscarComBloqueio(participacaoId);
+        ordem.verify(visitasAgendadas).saveAndFlush(futura);
+        ordem.verify(fechamento).atenderPedidoDeRetirada(participacao, coordenador, AGORA);
+        ordem.verify(fechamento).recusarReagendamentosDaParticipacao(participacao, coordenador, AGORA);
+        assertThat(futura.getMotivo()).isEqualTo(RetiradaService.MOTIVO_CANCELAMENTO_RETIRADA);
+    }
+
+    @Test
+    @DisplayName("T138 RQ-09: se o fechamento falhar, a exceção sai do serviço (a transação é desfeita)")
+    void falhaNoFechamentoPropaga() {
+        org.mockito.Mockito.doThrow(new IllegalStateException("falha simulada"))
+                .when(fechamento).recusarReagendamentosDaParticipacao(any(), any(), any());
+
+        assertThatThrownBy(() -> service.registrar(participacaoId, comandoValido(), coordenador.getId()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("T138: nenhuma regra violada, nenhum pedido é fechado (retirado, encerrado, motivo ou data inválidos)")
+    void semFecharQuandoARetiradaNaoAcontece() {
+        participacao.retirar();
+        assertThatThrownBy(() -> service.registrar(participacaoId, comandoValido(), coordenador.getId()))
+                .isInstanceOf(ConflitoRegraException.class);
+
+        participacao = new Participacao();
+        participacao.setId(participacaoId);
+        participacao.setEstudo(estudo);
+        when(participacoes.buscarComBloqueio(participacaoId)).thenReturn(Optional.of(participacao));
+        assertThatThrownBy(() -> service.registrar(participacaoId,
+                new ComandoRetirada("abc", SolicitanteRetirada.PARTICIPANTE, HOJE), coordenador.getId()))
+                .isInstanceOf(ValidacaoRegraException.class);
+        assertThatThrownBy(() -> service.registrar(participacaoId,
+                new ComandoRetirada("Mudança de cidade", SolicitanteRetirada.PARTICIPANTE, HOJE.plusDays(1)),
+                coordenador.getId())).isInstanceOf(ValidacaoRegraException.class);
+
+        estudo.setStatus(StatusEstudo.ENCERRADO);
+        assertThatThrownBy(() -> service.registrar(participacaoId, comandoValido(), coordenador.getId()))
+                .isInstanceOf(ConflitoRegraException.class);
+
+        verifyNoInteractions(fechamento);
     }
 }

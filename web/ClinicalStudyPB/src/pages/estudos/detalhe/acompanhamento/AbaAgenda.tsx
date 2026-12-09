@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { agendamentoApi } from '../../../../api/agendamento'
 import type { SituacaoVisita } from '../../../../api/tipos'
 import { Campo } from '../../../../components/ui/Campo'
@@ -21,13 +21,17 @@ const TAMANHO_PAGINA = 20
 // participante (AgendamentoParticipantePage) não pode ser cortado.
 export function AbaAgenda() {
   const { estudo } = useEstudoDetalhe()
-  const [de, setDe] = useState('')
-  const [ate, setAte] = useState('')
-  const [situacao, setSituacao] = useState<SituacaoVisita | ''>('')
+  const [searchParams, setSearchParams] = useSearchParams()
   const [pagina, setPagina] = useState(0)
 
+  // T146: todos os filtros vêm da URL, para os indicadores do painel abrirem a agenda já filtrada
+  const de = lerData(searchParams.get('de'))
+  const ate = lerData(searchParams.get('ate'))
+  const situacao = lerSituacao(searchParams.get('situacao'))
+  const somenteConfirmadas = searchParams.get('confirmada') === 'true'
+  const atrasada = lerAtrasada(searchParams.get('atrasada'))
   const periodoInvalido = de !== '' && ate !== '' && de > ate
-  const filtrando = de !== '' || ate !== '' || situacao !== ''
+  const filtrando = de !== '' || ate !== '' || situacao !== '' || somenteConfirmadas || atrasada !== undefined
 
   const carregar = useCallback(
     () =>
@@ -35,21 +39,36 @@ export function AbaAgenda() {
       periodoInvalido
         ? Promise.resolve(null)
         : agendamentoApi.agenda(estudo.id, {
-            de: de || undefined,
-            ate: ate || undefined,
-            situacao: situacao || undefined,
-            pagina,
-            tamanho: TAMANHO_PAGINA,
-          }),
-    [estudo.id, de, ate, situacao, pagina, periodoInvalido],
+          de: de || undefined,
+          ate: ate || undefined,
+          situacao: situacao || undefined,
+          confirmada: somenteConfirmadas ? true : undefined,
+          atrasada,
+          pagina,
+          tamanho: TAMANHO_PAGINA,
+        }),
+    [estudo.id, de, ate, situacao, somenteConfirmadas, atrasada, pagina, periodoInvalido],
   )
   const { dados: lista, erro, carregando, recarregar } = useCarregamento(carregar)
 
-  function limparFiltros() {
-    setDe('')
-    setAte('')
-    setSituacao('')
+  // Grava (ou remove, com valor vazio) filtros na URL e volta para a primeira página
+  function alterarFiltros(valores: Record<string, string>) {
+    const proximos = new URLSearchParams(searchParams)
+    for (const [chave, valor] of Object.entries(valores)) {
+      if (valor) proximos.set(chave, valor)
+      else proximos.delete(chave)
+    }
+    setSearchParams(proximos, { replace: true })
     setPagina(0)
+  }
+
+  function alterarSituacao(valor: SituacaoVisita | '') {
+    // "Atrasadas"/"a partir de agora" só valem para visitas agendadas: outra situação desfaz esse filtro
+    alterarFiltros(valor !== '' && valor !== 'AGENDADA' ? { situacao: valor, atrasada: '' } : { situacao: valor })
+  }
+
+  function limparFiltros() {
+    alterarFiltros({ de: '', ate: '', situacao: '', confirmada: '', atrasada: '' })
   }
 
   return (
@@ -62,29 +81,20 @@ export function AbaAgenda() {
             <input
               type="date"
               value={de}
-              onChange={(e) => {
-                setDe(e.target.value)
-                setPagina(0)
-              }}
+              onChange={(e) => alterarFiltros({ de: e.target.value })}
             />
           </Campo>
           <Campo rotulo="Até">
             <input
               type="date"
               value={ate}
-              onChange={(e) => {
-                setAte(e.target.value)
-                setPagina(0)
-              }}
+              onChange={(e) => alterarFiltros({ ate: e.target.value })}
             />
           </Campo>
           <Campo rotulo="Situação">
             <select
               value={situacao}
-              onChange={(e) => {
-                setSituacao(e.target.value as SituacaoVisita | '')
-                setPagina(0)
-              }}
+              onChange={(e) => alterarSituacao(e.target.value as SituacaoVisita | '')}
             >
               <option value="">Todas</option>
               {situacoesVisita.map((s) => (
@@ -94,6 +104,14 @@ export function AbaAgenda() {
               ))}
             </select>
           </Campo>
+          <label className="filtro-checkbox">
+            <input
+              type="checkbox"
+              checked={somenteConfirmadas}
+              onChange={(e) => alterarFiltros({ confirmada: e.target.checked ? 'true' : '' })}
+            />
+            Somente confirmadas
+          </label>
           <button
             type="button"
             className="botao botao--secundario botao--pequeno"
@@ -104,6 +122,22 @@ export function AbaAgenda() {
           </button>
         </div>
 
+        {atrasada !== undefined && (
+          <p className="filtro-ativo" role="status">
+            <span className="etiqueta">
+              {atrasada
+                ? 'Somente visitas atrasadas (agendadas, horário já passou, participantes ativos)'
+                : 'Somente visitas pendentes (agendadas a partir de agora, participantes ativos)'}
+            </span>
+            <button
+              type="button"
+              className="botao botao--secundario botao--pequeno"
+              onClick={() => alterarFiltros({ atrasada: '' })}
+            >
+              Remover este filtro
+            </button>
+          </p>
+        )}
         {periodoInvalido && (
           <p className="alerta alerta--erro" role="alert">
             A data inicial não pode ser posterior à data final.
@@ -168,6 +202,7 @@ export function AbaAgenda() {
                             dataHora: item.dataHora,
                             visitaNome: item.visitaNome,
                             participanteNome: item.participanteNome,
+                            presencaConfirmadaEm: item.presencaConfirmadaEm,
                           }}
                           aoAlterar={recarregar}
                         />
@@ -204,4 +239,19 @@ export function AbaAgenda() {
       </section>
     </div>
   )
+}
+
+// Leitura tolerante da URL: valor desconhecido é ignorado e a lista continua funcionando sem o filtro (RQ-T146-09)
+function lerData(valor: string | null): string {
+  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : ''
+}
+
+function lerSituacao(valor: string | null): SituacaoVisita | '' {
+  return situacoesVisita.includes(valor as SituacaoVisita) ? (valor as SituacaoVisita) : ''
+}
+
+function lerAtrasada(valor: string | null): boolean | undefined {
+  if (valor === 'true') return true
+  if (valor === 'false') return false
+  return undefined
 }
