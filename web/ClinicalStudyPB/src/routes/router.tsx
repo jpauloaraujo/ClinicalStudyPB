@@ -11,6 +11,7 @@ import { AbaResumo } from '../pages/estudos/detalhe/abas/AbaResumo'
 import { AbaVisitas } from '../pages/estudos/detalhe/abas/AbaVisitas'
 import { FichaParticipantePage } from '../pages/estudos/detalhe/acompanhamento/FichaParticipantePage'
 import { FichaCandidatoPage } from '../pages/estudos/detalhe/candidato/FichaCandidatoPage'
+import { RelatorioPage } from '../pages/estudos/detalhe/relatorio/RelatorioPage'
 import { AbaSolicitacoes } from '../pages/estudos/detalhe/solicitacoes/AbaSolicitacoes'
 import { perfisDaAba } from '../pages/estudos/detalhe/abas'
 import { EstudoDetalhePage } from '../pages/estudos/detalhe/EstudoDetalhePage'
@@ -133,6 +134,16 @@ export const rotas: RouteObject[] = [
                 element: (
                   <RequerPerfil perfis={perfisDaAba('solicitacoes')}>
                     <AbaSolicitacoes />
+                  </RequerPerfil>
+                ),
+              },
+              // Relatório de recrutamento e acompanhamento (RF22, T154): aberto pelo botão do painel, sem aba própria;
+              // leitura para pesquisador e coordenador
+              {
+                path: 'relatorio',
+                element: (
+                  <RequerPerfil perfis={['PESQUISADOR', 'COORDENADOR']}>
+                    <RelatorioPage />
                   </RequerPerfil>
                 ),
               },

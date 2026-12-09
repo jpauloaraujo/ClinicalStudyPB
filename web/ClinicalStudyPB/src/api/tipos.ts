@@ -92,6 +92,18 @@ export type VisitasDoPainel = EsquemasSprint4['VisitasDoPainel']
 export type PedidosDoPainel = EsquemasSprint4['PedidosDoPainel']
 export type ResumoDoEstudoResponse = EsquemasSprint4['ResumoDoEstudoResponse']
 
+// Relatório de recrutamento e acompanhamento (Sprint 4, RF22, T150/T153)
+export type RelatorioEstudoResponse = EsquemasSprint4['RelatorioEstudoResponse']
+export type CabecalhoDoRelatorio = EsquemasSprint4['CabecalhoDoRelatorio']
+export type RecrutamentoDoRelatorio = EsquemasSprint4['RecrutamentoDoRelatorio']
+export type CriterioDeInelegibilidade = EsquemasSprint4['CriterioDeInelegibilidade']
+export type AcompanhamentoDoRelatorio = EsquemasSprint4['AcompanhamentoDoRelatorio']
+export type VisitaDoRelatorio = EsquemasSprint4['VisitaDoRelatorio']
+export type TotaisDeVisitasDoRelatorio = EsquemasSprint4['TotaisDeVisitasDoRelatorio']
+export type RetiradaDoRelatorio = EsquemasSprint4['RetiradaDoRelatorio']
+export type PedidosDoRelatorio = EsquemasSprint4['PedidosDoRelatorio']
+export type SituacoesDePedidoDoRelatorio = EsquemasSprint4['SituacoesDePedidoDoRelatorio']
+
 export const categoriasAcao: CategoriaAcao[] = [
   'AVALIACAO_CLINICA',
   'EXAME_LABORATORIAL',
