@@ -165,8 +165,12 @@ class RelatorioServiceTest {
     }
 
     private void solicitacao(UUID participacaoId, String tipo, UUID visitaId, String situacao) {
+        solicitacao(participacaoId, tipo, visitaId, situacao, AGORA.minusDays(1));
+    }
+
+    private void solicitacao(UUID participacaoId, String tipo, UUID visitaId, String situacao, LocalDateTime criadoEm) {
         boolean pendente = "PENDENTE".equals(situacao);
-        Timestamp criacao = Timestamp.valueOf(AGORA.minusDays(1));
+        Timestamp criacao = Timestamp.valueOf(criadoEm);
         jdbc.update("INSERT INTO solicitacoes_participante (id, participacao_id, tipo, visita_agendada_id, motivo, "
                 + "situacao, resposta, respondido_em, criado_em, versao) VALUES (CAST(? AS UUID), CAST(? AS UUID), ?, "
                 + "CAST(? AS UUID), ?, ?, ?, ?, ?, 0)", UUID.randomUUID().toString(), participacaoId.toString(), tipo,
@@ -539,6 +543,179 @@ class RelatorioServiceTest {
         assertThat(gerar(estudoId, null, null).recrutamento().cadastrados()).isEqualTo(1);
         assertThat(gerar(estudoId, HOJE.minusDays(3650), HOJE.plusDays(3650)).recrutamento().cadastrados()).isZero();
         assertThat(gerar(estudoId, null, HOJE.plusDays(3650)).recrutamento().cadastrados()).isZero();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // T155 RQ-01: o período nas bordas, para cada fato (dia anterior, próprio dia e dia seguinte)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** O dia do período nas bordas: o período é sempre [DIA, DIA]. */
+    private static final int DIA = -10;
+
+    /** Instantes ao redor do dia: um segundo antes, a meia-noite, o último segundo e a meia-noite seguinte. */
+    private static List<LocalDateTime> instantesAoRedorDoDia() {
+        LocalDate dia = HOJE.plusDays(DIA);
+        return List.of(dia.atStartOfDay().minusSeconds(1), dia.atStartOfDay(), dia.atTime(23, 59, 59),
+                dia.plusDays(1).atStartOfDay());
+    }
+
+    private RelatorioEstudoResponse sobreODia(UUID estudoId) {
+        return gerar(estudoId, HOJE.plusDays(DIA), HOJE.plusDays(DIA));
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: cadastro do candidato nas bordas do dia: só 00:00:00 e 23:59:59 do próprio dia entram")
+    void bordaDoCadastro() {
+        UUID estudoId = estudo(10);
+        instantesAoRedorDoDia().forEach(instante -> candidato(estudoId, "CADASTRADO", instante));
+
+        assertThat(sobreODia(estudoId).recrutamento().cadastrados()).isEqualTo(2);
+        // sem período, os quatro entram
+        assertThat(gerar(estudoId, null, null).recrutamento().cadastrados()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: inclusão nas bordas: só a inclusão do próprio dia conta como incluído")
+    void bordaDaInclusao() {
+        UUID estudoId = estudo(10);
+        for (int dia = DIA - 1; dia <= DIA + 1; dia++) {
+            participacao(estudoId, "ATIVO", HOJE.plusDays(dia), meioDia(-100));
+        }
+
+        assertThat(sobreODia(estudoId).recrutamento().incluidos()).isEqualTo(1);
+        assertThat(gerar(estudoId, null, null).recrutamento().incluidos()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: visita agendada nas bordas: a data e hora agendada entra no período pelo dia, até 23:59:59")
+    void bordaDaVisitaAgendada() {
+        UUID estudoId = estudo(10);
+        UUID triagem = prevista(estudoId, 0, "Triagem");
+        for (LocalDateTime instante : instantesAoRedorDoDia()) {
+            UUID participacao = participacao(estudoId, "ATIVO", HOJE.minusDays(60), meioDia(-61));
+            agendada(participacao, triagem, instante, "REALIZADA");
+        }
+
+        assertThat(sobreODia(estudoId).acompanhamento().totais().realizadas()).isEqualTo(2);
+        assertThat(gerar(estudoId, null, null).acompanhamento().totais().realizadas()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: visita não agendada nas bordas: a data sugerida (inclusão + dia previsto) decide")
+    void bordaDaVisitaNaoAgendada() {
+        UUID estudoId = estudo(10);
+        prevista(estudoId, 5, "Retorno");
+        // sugeridas em DIA-1, DIA e DIA+1
+        for (int inclusao = DIA - 6; inclusao <= DIA - 4; inclusao++) {
+            participacao(estudoId, "ATIVO", HOJE.plusDays(inclusao), meioDia(-100));
+        }
+
+        assertThat(sobreODia(estudoId).acompanhamento().totais().naoAgendadas()).isEqualTo(1);
+        assertThat(gerar(estudoId, null, null).acompanhamento().totais().naoAgendadas()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: retirada nas bordas: só a retirada do próprio dia entra")
+    void bordaDaRetirada() {
+        UUID estudoId = estudo(10);
+        for (int dia = DIA - 1; dia <= DIA + 1; dia++) {
+            UUID participacao = participacao(estudoId, "RETIRADO", HOJE.minusDays(60), meioDia(-61));
+            retirada(participacao, HOJE.plusDays(dia), "Retirada do dia " + dia, "PARTICIPANTE");
+        }
+
+        var retiradas = sobreODia(estudoId).acompanhamento().retiradas();
+
+        assertThat(retiradas).extracting(r -> r.motivo()).containsExactly("Retirada do dia " + DIA);
+        assertThat(gerar(estudoId, null, null).acompanhamento().retiradas()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: pedido nas bordas: a data de criação entra pelo dia, até 23:59:59")
+    void bordaDoPedido() {
+        UUID estudoId = estudo(10);
+        UUID participacao = participacao(estudoId, "ATIVO", HOJE.minusDays(60), meioDia(-61));
+        instantesAoRedorDoDia().forEach(instante -> solicitacao(participacao, "RETIRADA", null, "PENDENTE", instante));
+
+        assertThat(sobreODia(estudoId).acompanhamento().pedidos().retirada().pendentes()).isEqualTo(2);
+        assertThat(gerar(estudoId, null, null).acompanhamento().pedidos().retirada().pendentes()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("T155 RQ-01: os dois limites são inclusivos e só um limite deixa o outro lado aberto, em cada fato")
+    void limitesInclusivosEAbertos() {
+        UUID estudoId = estudo(10);
+        LocalDate dia = HOJE.plusDays(DIA);
+        candidato(estudoId, "CADASTRADO", dia.minusDays(1).atTime(12, 0));
+        candidato(estudoId, "CADASTRADO", dia.atTime(12, 0));
+        candidato(estudoId, "CADASTRADO", dia.plusDays(1).atTime(12, 0));
+
+        assertThat(gerar(estudoId, dia, null).recrutamento().cadastrados()).isEqualTo(2); // dia e dia + 1
+        assertThat(gerar(estudoId, null, dia).recrutamento().cadastrados()).isEqualTo(2); // dia - 1 e dia
+        assertThat(gerar(estudoId, dia, dia.plusDays(1)).recrutamento().cadastrados()).isEqualTo(2);
+        assertThat(gerar(estudoId, dia.minusDays(1), dia.plusDays(1)).recrutamento().cadastrados()).isEqualTo(3);
+        assertThat(gerar(estudoId, dia.plusDays(2), dia.plusDays(9)).recrutamento().cadastrados()).isZero();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // T155 RQ-02: taxa de comparecimento
+    // ---------------------------------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("T155 RQ-02: só canceladas, pendentes e atrasadas deixam a taxa nula (nada entra na conta)")
+    void taxaNulaSemRealizadaNemAusente() {
+        UUID estudoId = estudo(10);
+        UUID triagem = prevista(estudoId, 0, "Triagem");
+        UUID p = participacao(estudoId, "ATIVO", HOJE.minusDays(5), meioDia(-6));
+        UUID q = participacao(estudoId, "ATIVO", HOJE.minusDays(5), meioDia(-6));
+        UUID r = participacao(estudoId, "ATIVO", HOJE.minusDays(5), meioDia(-6));
+        agendada(p, triagem, em(-2, 9, 0), "CANCELADA");
+        agendada(q, triagem, em(3, 9, 0), "AGENDADA");
+        agendada(r, triagem, em(-1, 9, 0), "AGENDADA");
+
+        var acompanhamento = gerar(estudoId, null, null).acompanhamento();
+
+        assertThat(acompanhamento.totais()).isEqualTo(totais(0, 0, 1, 1, 1, 0));
+        assertThat(acompanhamento.taxaComparecimento()).isNull();
+    }
+
+    @Test
+    @DisplayName("T155 RQ-02: a taxa arredonda para o inteiro mais próximo (1/3 = 33, 1/2 = 50, 2/3 = 67, 5/6 = 83)")
+    void taxaArredondada() {
+        record Caso(int realizadas, int ausentes, int esperada) {
+        }
+        for (Caso caso : List.of(new Caso(1, 2, 33), new Caso(1, 1, 50), new Caso(2, 1, 67), new Caso(5, 1, 83),
+                new Caso(0, 3, 0), new Caso(4, 0, 100))) {
+            UUID estudoId = estudo(10);
+            UUID triagem = prevista(estudoId, 0, "Triagem");
+            for (int i = 0; i < caso.realizadas(); i++) {
+                agendada(participacao(estudoId, "ATIVO", HOJE.minusDays(9), meioDia(-10)), triagem, em(-3, 9, 0),
+                        "REALIZADA");
+            }
+            for (int i = 0; i < caso.ausentes(); i++) {
+                agendada(participacao(estudoId, "ATIVO", HOJE.minusDays(9), meioDia(-10)), triagem, em(-3, 9, 0),
+                        "AUSENTE");
+            }
+
+            assertThat(gerar(estudoId, null, null).acompanhamento().taxaComparecimento())
+                    .as("%s realizadas e %s ausentes", caso.realizadas(), caso.ausentes()).isEqualTo(caso.esperada());
+        }
+    }
+
+    @Test
+    @DisplayName("T155 RQ-02: com período, a taxa usa só as visitas do período (taxa nula quando o período não tem nenhuma)")
+    void taxaSoDoPeriodo() {
+        UUID estudoId = estudo(10);
+        UUID triagem = prevista(estudoId, 0, "Triagem");
+        agendada(participacao(estudoId, "ATIVO", HOJE.minusDays(50), meioDia(-51)), triagem, em(-30, 9, 0), "REALIZADA");
+        agendada(participacao(estudoId, "ATIVO", HOJE.minusDays(50), meioDia(-51)), triagem, em(-3, 9, 0), "AUSENTE");
+
+        assertThat(gerar(estudoId, null, null).acompanhamento().taxaComparecimento()).isEqualTo(50);
+        assertThat(gerar(estudoId, HOJE.minusDays(40), HOJE.minusDays(20)).acompanhamento().taxaComparecimento())
+                .isEqualTo(100);
+        assertThat(gerar(estudoId, HOJE.minusDays(5), HOJE.minusDays(2)).acompanhamento().taxaComparecimento())
+                .isZero();
+        assertThat(gerar(estudoId, HOJE.minusDays(2), HOJE.plusDays(5)).acompanhamento().taxaComparecimento())
+                .isNull();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
