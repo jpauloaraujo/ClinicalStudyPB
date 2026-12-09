@@ -77,8 +77,13 @@ class SwaggerSprint4Test {
     @ParameterizedTest(name = "T125 RQ-10 (CT-20): Swagger de {0} devolve o schema de sucesso do contrato")
     @FieldSource("CATALOGO")
     void schemaDeSucessoDoSwagger(Operacao esperada) {
-        JsonNode schema = operacao(esperada).get("responses").get(esperada.sucesso()).get("content")
-                .get("*/*").get("schema");
+        JsonNode conteudo = operacao(esperada).get("responses").get(esperada.sucesso()).get("content");
+        if ("string".equals(esperada.schema())) {
+            // T153: as exportações CSV devolvem um arquivo de texto, sem $ref (operações 13 e 14)
+            assertThat(conteudo.get("text/csv").get("schema").get("type").asText()).isEqualTo("string");
+            return;
+        }
+        JsonNode schema = conteudo.get("*/*").get("schema");
         boolean lista = esperada.schema().endsWith("[]");
         JsonNode alvo = lista ? schema.get("items") : schema;
 
