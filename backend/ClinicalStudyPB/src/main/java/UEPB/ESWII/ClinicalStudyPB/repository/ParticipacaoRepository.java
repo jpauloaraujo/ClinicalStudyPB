@@ -1,5 +1,6 @@
 package UEPB.ESWII.ClinicalStudyPB.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Collection;
 import java.util.Optional;
@@ -72,4 +73,11 @@ public interface ParticipacaoRepository extends JpaRepository<Participacao, UUID
             group by p.estudo.id, p.situacao
             """)
     List<ContagemPorEstudoESituacao> contarPorEstudoESituacao(@Param("estudos") Collection<UUID> estudos);
+
+    /** Participações do estudo com data de inclusão em {@code [de, ate]}, retirados inclusive (relatório, T151). */
+    @Query("""
+            select count(p.id) from Participacao p
+            where p.estudo.id = :estudoId and p.dataInclusao >= :de and p.dataInclusao <= :ate
+            """)
+    long contarIncluidosEntre(@Param("estudoId") UUID estudoId, @Param("de") LocalDate de, @Param("ate") LocalDate ate);
 }

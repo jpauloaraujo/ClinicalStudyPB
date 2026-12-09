@@ -1,5 +1,6 @@
 package UEPB.ESWII.ClinicalStudyPB.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -255,4 +256,29 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
             """)
     List<ContagemPorEstudoETipo> contarPorEstudoETipo(@Param("estudos") Collection<UUID> estudos,
             @Param("situacao") SituacaoSolicitacao situacao);
+
+    /** Pedidos do estudo de um tipo e uma situação (relatório, T151). */
+    interface ContagemPorTipoESituacao {
+        TipoSolicitacao getTipo();
+
+        SituacaoSolicitacao getSituacao();
+
+        long getTotal();
+    }
+
+    /**
+     * Pedidos do estudo por tipo e situação (relatório, T151). Com {@code comPeriodo}, só os criados em
+     * {@code [de, antesDe)}. As {@code PENDENTE} sem período são as do painel.
+     */
+    @Query("""
+            select s.tipo as tipo, s.situacao as situacao, count(s.id) as total
+            from SolicitacaoParticipante s
+            join s.participacao p
+            where p.estudo.id = :estudoId
+              and (:comPeriodo = false or (s.criadoEm >= :de and s.criadoEm < :antesDe))
+            group by s.tipo, s.situacao
+            """)
+    List<ContagemPorTipoESituacao> contarPorTipoESituacaoNoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("comPeriodo") boolean comPeriodo, @Param("de") LocalDateTime de,
+            @Param("antesDe") LocalDateTime antesDe);
 }

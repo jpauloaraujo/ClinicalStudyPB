@@ -118,3 +118,14 @@ WHERE u.email = 'demo.coordenador@clinicalstudy.test'
   AND EXISTS (SELECT 1 FROM participacoes p WHERE p.id = CAST('d7300000-0000-4000-8000-000000002625' AS UUID))
   AND NOT EXISTS (SELECT 1 FROM solicitacoes_participante s WHERE s.id = CAST('d7300000-0000-4000-8000-000000002694' AS UUID))
   AND NOT EXISTS (SELECT 1 FROM solicitacoes_participante s WHERE s.participacao_id = CAST('d7300000-0000-4000-8000-000000002625' AS UUID) AND s.tipo = 'RETIRADA');
+
+-- T151 (RF22): os candidatos de demonstração são carregados depois das migrations e ficariam sem data de cadastro, o
+-- que os tiraria de qualquer relatório com período. A data é um dia antes da avaliação de cada um (relativa a
+-- CURRENT_DATE); quem não tem avaliação recebe uma data de 30 dias atrás. Só candidatos de demonstração (ids d6300000 e
+-- d7300000), só os ainda sem data, então rodar de novo não muda nada. Fica no fim deste script, o último da carga.
+UPDATE candidatos
+SET criado_em = COALESCE(
+        (SELECT MIN(a.data_avaliacao) FROM avaliacoes_elegibilidade a WHERE a.candidato_id = candidatos.id),
+        CAST(CURRENT_DATE AS TIMESTAMP) - INTERVAL '30' DAY + INTERVAL '10' HOUR) - INTERVAL '1' DAY
+WHERE criado_em IS NULL
+  AND (CAST(id AS VARCHAR(36)) LIKE 'd6300000-%' OR CAST(id AS VARCHAR(36)) LIKE 'd7300000-%');

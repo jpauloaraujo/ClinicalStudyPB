@@ -265,4 +265,72 @@ public interface VisitaAgendadaRepository extends JpaRepository<VisitaAgendada, 
             """)
     List<ContagemDoPainel> contarParaOPainel(@Param("estudos") Collection<UUID> estudos,
             @Param("agora") LocalDateTime agora, @Param("fimDaJanela") LocalDateTime fimDaJanela);
+
+    /** Contagens de visitas de uma visita prevista para o relatório (T151); mesmas definições do painel. */
+    interface ContagemPorVisitaPrevista {
+        UUID getVisitaPlanejadaId();
+
+        Long getRealizadas();
+
+        Long getAusentes();
+
+        Long getCanceladas();
+
+        Long getPendentes();
+
+        Long getAtrasadas();
+    }
+
+    /**
+     * Contagens do relatório por visita prevista, numa consulta só (RQ-T151-06). As fórmulas são as de
+     * {@link #contarParaOPainel}: histórico para realizadas, ausentes e canceladas; só participantes ativos para
+     * pendentes e atrasadas. Com {@code comPeriodo}, só visitas agendadas em {@code [de, antesDe)}. Visita prevista sem
+     * nenhum agendamento não aparece: quem lê completa com zero.
+     */
+    @Query("""
+            select vp.id as visitaPlanejadaId,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.REALIZADA then 1L else 0L end), 0L) as realizadas,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AUSENTE then 1L else 0L end), 0L) as ausentes,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.CANCELADA then 1L else 0L end), 0L) as canceladas,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AGENDADA
+                                 and p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO
+                                 and va.dataHoraAgendada >= :agora then 1L else 0L end), 0L) as pendentes,
+              coalesce(sum(case when va.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoVisita.AGENDADA
+                                 and p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO
+                                 and va.dataHoraAgendada < :agora then 1L else 0L end), 0L) as atrasadas
+            from VisitaAgendada va
+            join va.participacao p
+            join va.visitaPlanejada vp
+            where p.estudo.id = :estudoId
+              and (:comPeriodo = false or (va.dataHoraAgendada >= :de and va.dataHoraAgendada < :antesDe))
+            group by vp.id
+            """)
+    List<ContagemPorVisitaPrevista> contarParaORelatorio(@Param("estudoId") UUID estudoId,
+            @Param("agora") LocalDateTime agora, @Param("comPeriodo") boolean comPeriodo,
+            @Param("de") LocalDateTime de, @Param("antesDe") LocalDateTime antesDe);
+
+    /** Um par (participante ativo, visita prevista) sem agendamento em nenhuma situação. */
+    interface VisitaNaoAgendada {
+        UUID getVisitaPlanejadaId();
+
+        int getDiaPrevisto();
+
+        java.time.LocalDate getDataInclusao();
+    }
+
+    /**
+     * Pares de participante ativo e visita prevista sem nenhum agendamento (as "não agendadas" do painel). O relatório
+     * conta as linhas por visita prevista; com período, filtra pela data sugerida, {@code dataInclusao + diaPrevisto}
+     * (RQ-T150-04). Uma consulta, qualquer que seja o número de participantes.
+     */
+    @Query("""
+            select vp.id as visitaPlanejadaId, vp.diaPrevisto as diaPrevisto, p.dataInclusao as dataInclusao
+            from Participacao p, VisitaPlanejada vp
+            where p.estudo.id = :estudoId
+              and vp.estudo.id = :estudoId
+              and p.situacao = UEPB.ESWII.ClinicalStudyPB.domain.enums.SituacaoParticipacao.ATIVO
+              and not exists (select 1 from VisitaAgendada va
+                              where va.participacao = p and va.visitaPlanejada = vp)
+            """)
+    List<VisitaNaoAgendada> listarNaoAgendadasDeAtivos(@Param("estudoId") UUID estudoId);
 }
