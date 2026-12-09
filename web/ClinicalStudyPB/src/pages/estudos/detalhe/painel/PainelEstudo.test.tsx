@@ -53,6 +53,14 @@ describe('PainelEstudo (T146)', () => {
     expect(screen.getByText(/Atualizado em 30\/11\/2026/)).toBeInTheDocument()
   })
 
+  it('RQ-T154-01: o painel tem o botão "Gerar relatório", que abre o relatório do estudo sem aba nova', async () => {
+    renderizar()
+
+    const link = await screen.findByRole('link', { name: 'Gerar relatório' })
+    expect(link).toHaveAttribute('href', `${base}/relatorio`)
+    expect(link).not.toHaveAttribute('target')
+  })
+
   it('RQ-T146-05: cada indicador abre a lista filtrada', async () => {
     renderizar()
     await screen.findByRole('heading', { name: 'Indicadores' })

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback } from 'react'
+import { Link } from 'react-router'
 import { painelApi } from '../../../../api/painel'
 import { rotulosSituacao, situacoesCandidato } from '../../../../api/tipos'
 import { useUsuarioLogado } from '../../../../contexts/sessao'
@@ -59,6 +60,9 @@ export function PainelEstudo({ estudoId, dimensoesDoGrafico, hoje }: Props) {
     <section className="painel" aria-labelledby="titulo-painel">
       <div className="barra-titulo">
         <h3 id="titulo-painel">Indicadores</h3>
+        <Link to={`/estudos/${estudoId}/relatorio`} className="botao botao--secundario botao--pequeno">
+          Gerar relatório
+        </Link>
         <span className="texto-suave painel__atualizado">
           Atualizado em {formatarDataHora(painel.geradoEm)}{' '}
           <button type="button" className="botao botao--secundario botao--pequeno" onClick={recarregar}>
