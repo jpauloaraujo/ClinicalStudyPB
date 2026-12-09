@@ -2,7 +2,8 @@
 # código, no mesmo Pull Request. Este arquivo cresce a cada PBI e cada PBI acrescenta só os seus caminhos, para evitar
 # conflito de merge. A T123 trouxe as três operações do RF19 no app (PBI-26); a T129 trouxe as quatro operações do
 # atendimento na web (PBI-27); a T136 trouxe as duas operações da retirada voluntária (PBI-28); a T143 trouxe as duas
-# operações do painel (PBI-29), publicadas pela T145.
+# operações do painel (PBI-29), publicadas pela T145; a T150 trouxe as três operações do relatório (PBI-30), que a
+# T153 publica.
 #
 # Para estender: acrescente os caminhos aqui e uma entrada no catálogo do ContratoOpenApiSprint4Test (o Javadoc da
 # classe traz o roteiro).
@@ -34,6 +35,7 @@ tags:
 - name: Participante (me)
 - name: Solicitações
 - name: Painel
+- name: Relatório
 paths:
   /api/me/visitas/{visitaAgendadaId}/confirmacao:
     post:
@@ -644,6 +646,190 @@ paths:
           $ref: '#/components/responses/Erro401'
         '403':
           $ref: '#/components/responses/Erro403'
+  /api/estudos/{estudoId}/relatorio:
+    get:
+      tags:
+      - Relatório
+      summary: Gerar o relatório de recrutamento e acompanhamento de um estudo
+      operationId: gerarRelatorioDoEstudo
+      description: |-
+        Devolve o relatório simplificado do estudo (RF22) em JSON, com cabeçalho (estudo, estado, responsável, datas,
+        período, quem gerou, quando e o aviso de dados fictícios), recrutamento e acompanhamento. As seções, as fórmulas
+        e as colunas dos CSV estão em `docs/sprint4/conteudo-do-relatorio.md`.
+
+        - **Recrutamento:** cadastrados, avaliados, elegíveis, com consentimento e incluídos, pela mesma fórmula por
+          situação do funil do painel, e os critérios que causaram inelegibilidade, do que mais reprovou para o que menos
+          reprovou. Com período, o funil pode não ser decrescente: os incluídos usam a data de inclusão.
+        - **Acompanhamento:** por visita prevista, na ordem, realizadas, ausentes, canceladas, pendentes, atrasadas e não
+          agendadas; totais; `taxaComparecimento` = round(100 × realizadas ÷ (realizadas + ausentes)), nula sem nenhuma
+          das duas; retiradas com motivo e solicitante; pedidos por tipo e situação.
+
+        Parâmetros opcionais `de` e `ate` (`aaaa-mm-dd`, inclusivos): o período filtra cada seção pela data indicada
+        em `docs/sprint4/conteudo-do-relatorio.md`. Sem eles, vale o estudo inteiro e os números são os do painel.
+        Candidato antigo, sem data de cadastro, entra só no relatório sem período.
+
+        **Erros:** 400 `PARAMETRO_INVALIDO` se uma data é malformada, se `de` é posterior a `ate` ou se o id não é
+        um UUID; 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe. Os erros saem em JSON, também nas
+        exportações CSV.
+
+        Perfis: PESQUISADOR e COORDENADOR; ADMINISTRADOR e PARTICIPANTE recebem 403. O relatório é gerado na hora,
+        sem ser armazenado, e nunca traz o nome do participante, só o código.
+      parameters:
+      - $ref: '#/components/parameters/EstudoId'
+      - $ref: '#/components/parameters/PeriodoDe'
+      - $ref: '#/components/parameters/PeriodoAte'
+      responses:
+        '200':
+          description: Relatório do estudo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioEstudoResponse'
+        '400':
+          description: Data malformada, `de` posterior a `ate` ou id do estudo que não é um UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: A data inicial do período não pode ser posterior à data final.
+                codigo: PARAMETRO_INVALIDO
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '404':
+          description: Estudo não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: 'Estudo não encontrado: d7300000-0000-4000-8000-000000002601'
+                codigo: RECURSO_NAO_ENCONTRADO
+  /api/estudos/{estudoId}/relatorio/recrutamento.csv:
+    get:
+      tags:
+      - Relatório
+      summary: Exportar o relatório de recrutamento em CSV
+      operationId: exportarRelatorioDeRecrutamento
+      description: |-
+        Exporta a seção de recrutamento do relatório (RF22) em `text/csv`: UTF-8 com BOM, separador `;`, fim de linha
+        `\r\n`, aviso de dados fictícios na primeira linha, estudo, período, quem gerou e quando, uma linha em branco e a
+        tabela `seção; item; quantidade` (funil e critérios de inelegibilidade). Campos de texto que começam com `=`,
+        `+`, `-`, `@`, tabulação ou retorno recebem `'` antes, para o Excel não os tratar como fórmula.
+
+        Parâmetros opcionais `de` e `ate` (`aaaa-mm-dd`, inclusivos): o período filtra cada seção pela data indicada
+        em `docs/sprint4/conteudo-do-relatorio.md`. Sem eles, vale o estudo inteiro e os números são os do painel.
+        Candidato antigo, sem data de cadastro, entra só no relatório sem período.
+
+        **Erros:** 400 `PARAMETRO_INVALIDO` se uma data é malformada, se `de` é posterior a `ate` ou se o id não é
+        um UUID; 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe. Os erros saem em JSON, também nas
+        exportações CSV.
+
+        Perfis: PESQUISADOR e COORDENADOR; ADMINISTRADOR e PARTICIPANTE recebem 403. O relatório é gerado na hora,
+        sem ser armazenado, e nunca traz o nome do participante, só o código.
+      parameters:
+      - $ref: '#/components/parameters/EstudoId'
+      - $ref: '#/components/parameters/PeriodoDe'
+      - $ref: '#/components/parameters/PeriodoAte'
+      responses:
+        '200':
+          description: Arquivo CSV do relatório de recrutamento.
+          headers:
+            Content-Disposition:
+              description: 'Nome do arquivo: `relatorio-recrutamento-<8 primeiros caracteres do id do estudo>-<aaaa-mm-dd>.csv`.'
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+                example: "Dados fictícios, gerados para fins acadêmicos.\r\n..."
+        '400':
+          description: Data malformada, `de` posterior a `ate` ou id do estudo que não é um UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: A data inicial do período não pode ser posterior à data final.
+                codigo: PARAMETRO_INVALIDO
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '404':
+          description: Estudo não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: 'Estudo não encontrado: d7300000-0000-4000-8000-000000002601'
+                codigo: RECURSO_NAO_ENCONTRADO
+  /api/estudos/{estudoId}/relatorio/acompanhamento.csv:
+    get:
+      tags:
+      - Relatório
+      summary: Exportar o relatório de acompanhamento em CSV
+      operationId: exportarRelatorioDeAcompanhamento
+      description: |-
+        Exporta a seção de acompanhamento do relatório (RF22) em `text/csv`, no mesmo formato do CSV de recrutamento.
+        A tabela de visitas tem as colunas `visita; realizadas; ausentes; canceladas; pendentes; atrasadas; não agendadas`,
+        com a linha `Total`; depois, em blocos separados por linha em branco, a taxa de comparecimento (— quando nula),
+        as retiradas (`participante; data da retirada; motivo; solicitante`) e os pedidos por tipo e situação
+        (`tipo; pendentes; atendidos; recusados`).
+
+        Parâmetros opcionais `de` e `ate` (`aaaa-mm-dd`, inclusivos): o período filtra cada seção pela data indicada
+        em `docs/sprint4/conteudo-do-relatorio.md`. Sem eles, vale o estudo inteiro e os números são os do painel.
+        Candidato antigo, sem data de cadastro, entra só no relatório sem período.
+
+        **Erros:** 400 `PARAMETRO_INVALIDO` se uma data é malformada, se `de` é posterior a `ate` ou se o id não é
+        um UUID; 404 `RECURSO_NAO_ENCONTRADO` se o estudo não existe. Os erros saem em JSON, também nas
+        exportações CSV.
+
+        Perfis: PESQUISADOR e COORDENADOR; ADMINISTRADOR e PARTICIPANTE recebem 403. O relatório é gerado na hora,
+        sem ser armazenado, e nunca traz o nome do participante, só o código.
+      parameters:
+      - $ref: '#/components/parameters/EstudoId'
+      - $ref: '#/components/parameters/PeriodoDe'
+      - $ref: '#/components/parameters/PeriodoAte'
+      responses:
+        '200':
+          description: Arquivo CSV do relatório de acompanhamento.
+          headers:
+            Content-Disposition:
+              description: 'Nome do arquivo: `relatorio-acompanhamento-<8 primeiros caracteres do id do estudo>-<aaaa-mm-dd>.csv`.'
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+                example: "Dados fictícios, gerados para fins acadêmicos.\r\n..."
+        '400':
+          description: Data malformada, `de` posterior a `ate` ou id do estudo que não é um UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: A data inicial do período não pode ser posterior à data final.
+                codigo: PARAMETRO_INVALIDO
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '404':
+          description: Estudo não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro: 'Estudo não encontrado: d7300000-0000-4000-8000-000000002601'
+                codigo: RECURSO_NAO_ENCONTRADO
 components:
   securitySchemes:
     bearerAuth:
@@ -667,6 +853,22 @@ components:
       schema:
         type: string
         format: uuid
+    PeriodoDe:
+      name: de
+      in: query
+      required: false
+      description: Início do período do relatório, inclusivo (`aaaa-mm-dd`). Sem ele, não há limite inferior.
+      schema:
+        type: string
+        format: date
+    PeriodoAte:
+      name: ate
+      in: query
+      required: false
+      description: Fim do período do relatório, inclusivo (`aaaa-mm-dd`); o dia inteiro entra. Sem ele, não há limite superior.
+      schema:
+        type: string
+        format: date
     VisitaAgendadaId:
       name: visitaAgendadaId
       in: path
@@ -1275,6 +1477,476 @@ components:
         limite: 8
         visitasAtrasadas: 1
         pedidosPendentes: 3
+    RelatorioEstudoResponse:
+      type: object
+      description: Relatório simplificado de recrutamento e acompanhamento de um estudo (RF22), gerado na hora e sem o nome do participante.
+      properties:
+        cabecalho:
+          $ref: '#/components/schemas/CabecalhoDoRelatorio'
+        recrutamento:
+          $ref: '#/components/schemas/RecrutamentoDoRelatorio'
+        acompanhamento:
+          $ref: '#/components/schemas/AcompanhamentoDoRelatorio'
+      required:
+      - cabecalho
+      - recrutamento
+      - acompanhamento
+      example:
+        cabecalho:
+          estudoId: d7300000-0000-4000-8000-000000002601
+          titulo: Demo - Solicitações do participante
+          status: EXECUCAO
+          responsavel: Pesquisador Demo
+          dataInicio: '2026-11-01'
+          dataFim: '2027-05-01'
+          periodoDe: null
+          periodoAte: null
+          geradoPor: Coordenador Demo
+          geradoEm: '2026-11-30T10:00:00-03:00'
+          aviso: Dados fictícios, gerados para fins acadêmicos.
+        recrutamento:
+          cadastrados: 5
+          avaliados: 5
+          elegiveis: 5
+          comConsentimento: 5
+          incluidos: 5
+          criteriosDeInelegibilidade:
+          - criterioId: d7300000-0000-4000-8000-000000002610
+            titulo: Idade entre 18 e 65 anos
+            tipo: INCLUSAO
+            quantidade: 2
+        acompanhamento:
+          visitas:
+          - visitaPlanejadaId: d7300000-0000-4000-8000-000000002611
+            nome: Triagem
+            ordem: 1
+            realizadas: 1
+            ausentes: 0
+            canceladas: 0
+            pendentes: 0
+            atrasadas: 1
+            naoAgendadas: 2
+          totais:
+            realizadas: 1
+            ausentes: 0
+            canceladas: 1
+            pendentes: 5
+            atrasadas: 1
+            naoAgendadas: 5
+          taxaComparecimento: 100
+          retiradas:
+          - participanteCodigo: CAND-005
+            dataRetirada: '2026-11-28'
+            motivo: Mudança de cidade
+            solicitante: PARTICIPANTE
+          pedidos:
+            reagendamento:
+              pendentes: 2
+              atendidos: 0
+              recusados: 0
+            retirada:
+              pendentes: 1
+              atendidos: 1
+              recusados: 0
+    CabecalhoDoRelatorio:
+      type: object
+      description: Estudo, estado, responsável, datas, período, quem gerou, quando e o aviso de dados fictícios.
+      properties:
+        estudoId:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+        status:
+          $ref: './openapi-sprint2.yaml#/components/schemas/StatusEstudo'
+        responsavel:
+          type: string
+          description: Nome do usuário responsável pelo estudo.
+        dataInicio:
+          type: string
+          format: date
+        dataFim:
+          type: string
+          format: date
+        periodoDe:
+          type: string
+          format: date
+          nullable: true
+          description: Início do período pedido (inclusivo); nulo sem período.
+        periodoAte:
+          type: string
+          format: date
+          nullable: true
+          description: Fim do período pedido (inclusivo); nulo sem período.
+        geradoPor:
+          type: string
+          description: Nome do usuário que gerou o relatório.
+        geradoEm:
+          type: string
+          format: date-time
+          description: Instante da geração, no fuso do centro.
+        aviso:
+          type: string
+          description: Aviso de dados fictícios, igual no relatório, nos CSV e na impressão.
+          example: Dados fictícios, gerados para fins acadêmicos.
+      required:
+      - estudoId
+      - titulo
+      - status
+      - responsavel
+      - dataInicio
+      - dataFim
+      - periodoDe
+      - periodoAte
+      - geradoPor
+      - geradoEm
+      - aviso
+      example:
+        estudoId: d7300000-0000-4000-8000-000000002601
+        titulo: Demo - Solicitações do participante
+        status: EXECUCAO
+        responsavel: Pesquisador Demo
+        dataInicio: '2026-11-01'
+        dataFim: '2027-05-01'
+        periodoDe: null
+        periodoAte: null
+        geradoPor: Coordenador Demo
+        geradoEm: '2026-11-30T10:00:00-03:00'
+        aviso: Dados fictícios, gerados para fins acadêmicos.
+    RecrutamentoDoRelatorio:
+      type: object
+      description: |-
+        Funil de recrutamento e critérios que causaram inelegibilidade. Sem período, os cinco números são os do
+        painel (mesma fórmula por situação); com período, cada etapa usa a data indicada em
+        `docs/sprint4/conteudo-do-relatorio.md` e o funil pode não ser decrescente.
+      properties:
+        cadastrados:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Candidatos cadastrados.
+        avaliados:
+          type: integer
+          format: int64
+          minimum: 0
+          description: '`elegivel + naoElegivel + consentido + incluido`.'
+        elegiveis:
+          type: integer
+          format: int64
+          minimum: 0
+          description: '`elegivel + consentido + incluido`.'
+        comConsentimento:
+          type: integer
+          format: int64
+          minimum: 0
+          description: '`consentido + incluido`.'
+        incluidos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: '`incluido`.'
+        criteriosDeInelegibilidade:
+          type: array
+          description: Critérios que reprovaram candidatos, do que mais reprovou para o que menos reprovou.
+          items:
+            $ref: '#/components/schemas/CriterioDeInelegibilidade'
+      required:
+      - cadastrados
+      - avaliados
+      - elegiveis
+      - comConsentimento
+      - incluidos
+      - criteriosDeInelegibilidade
+      example:
+        cadastrados: 5
+        avaliados: 5
+        elegiveis: 5
+        comConsentimento: 5
+        incluidos: 5
+        criteriosDeInelegibilidade:
+        - criterioId: d7300000-0000-4000-8000-000000002610
+          titulo: Idade entre 18 e 65 anos
+          tipo: INCLUSAO
+          quantidade: 2
+    CriterioDeInelegibilidade:
+      type: object
+      description: Critério que causou inelegibilidade e quantos candidatos reprovou.
+      properties:
+        criterioId:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+        tipo:
+          type: string
+          enum:
+          - INCLUSAO
+          - EXCLUSAO
+        quantidade:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - criterioId
+      - titulo
+      - tipo
+      - quantidade
+      example:
+        criterioId: d7300000-0000-4000-8000-000000002610
+        titulo: Idade entre 18 e 65 anos
+        tipo: INCLUSAO
+        quantidade: 2
+    AcompanhamentoDoRelatorio:
+      type: object
+      description: Visitas por visita prevista, totais, taxa de comparecimento, retiradas e pedidos.
+      properties:
+        visitas:
+          type: array
+          description: Uma linha para cada visita prevista do estudo, na ordem da visita.
+          items:
+            $ref: '#/components/schemas/VisitaDoRelatorio'
+        totais:
+          $ref: '#/components/schemas/TotaisDeVisitasDoRelatorio'
+        taxaComparecimento:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: round(100 × realizadas ÷ (realizadas + ausentes)); nulo quando não há realizadas nem ausentes. Canceladas não contam.
+        retiradas:
+          type: array
+          description: Retiradas do estudo, da mais antiga para a mais recente; só o código do participante.
+          items:
+            $ref: '#/components/schemas/RetiradaDoRelatorio'
+        pedidos:
+          $ref: '#/components/schemas/PedidosDoRelatorio'
+      required:
+      - visitas
+      - totais
+      - taxaComparecimento
+      - retiradas
+      - pedidos
+      example:
+        visitas:
+        - visitaPlanejadaId: d7300000-0000-4000-8000-000000002611
+          nome: Triagem
+          ordem: 1
+          realizadas: 1
+          ausentes: 0
+          canceladas: 0
+          pendentes: 0
+          atrasadas: 1
+          naoAgendadas: 2
+        totais:
+          realizadas: 1
+          ausentes: 0
+          canceladas: 1
+          pendentes: 5
+          atrasadas: 1
+          naoAgendadas: 5
+        taxaComparecimento: 100
+        retiradas:
+        - participanteCodigo: CAND-005
+          dataRetirada: '2026-11-28'
+          motivo: Mudança de cidade
+          solicitante: PARTICIPANTE
+        pedidos:
+          reagendamento:
+            pendentes: 2
+            atendidos: 0
+            recusados: 0
+          retirada:
+            pendentes: 1
+            atendidos: 1
+            recusados: 0
+    VisitaDoRelatorio:
+      type: object
+      description: Contagens de uma visita prevista do estudo, pelas definições do painel.
+      properties:
+        visitaPlanejadaId:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        ordem:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Posição da visita prevista no estudo, a partir de 1.
+        realizadas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Visitas com desfecho realizado.
+        ausentes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Visitas com desfecho ausência.
+        canceladas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Visitas canceladas, inclusive pela retirada.
+        pendentes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Agendadas ainda por acontecer, de participantes ativos.
+        atrasadas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Agendadas cujo horário já passou, sem desfecho, de participantes ativos.
+        naoAgendadas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Participantes ativos que ainda não têm a visita agendada.
+      required:
+      - visitaPlanejadaId
+      - nome
+      - ordem
+      - realizadas
+      - ausentes
+      - canceladas
+      - pendentes
+      - atrasadas
+      - naoAgendadas
+      example:
+        visitaPlanejadaId: d7300000-0000-4000-8000-000000002611
+        nome: Triagem
+        ordem: 1
+        realizadas: 1
+        ausentes: 0
+        canceladas: 0
+        pendentes: 0
+        atrasadas: 1
+        naoAgendadas: 2
+    TotaisDeVisitasDoRelatorio:
+      type: object
+      description: A soma de cada coluna das visitas previstas.
+      properties:
+        realizadas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Visitas com desfecho realizado.
+        ausentes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Visitas com desfecho ausência.
+        canceladas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Visitas canceladas, inclusive pela retirada.
+        pendentes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Agendadas ainda por acontecer, de participantes ativos.
+        atrasadas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Agendadas cujo horário já passou, sem desfecho, de participantes ativos.
+        naoAgendadas:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Participantes ativos que ainda não têm a visita agendada.
+      required:
+      - realizadas
+      - ausentes
+      - canceladas
+      - pendentes
+      - atrasadas
+      - naoAgendadas
+      example:
+        realizadas: 1
+        ausentes: 0
+        canceladas: 1
+        pendentes: 5
+        atrasadas: 1
+        naoAgendadas: 5
+    RetiradaDoRelatorio:
+      type: object
+      description: Retirada de um participante, com motivo e quem solicitou. Traz só o código do participante, nunca o nome.
+      properties:
+        participanteCodigo:
+          type: string
+          example: CAND-005
+        dataRetirada:
+          type: string
+          format: date
+        motivo:
+          type: string
+        solicitante:
+          type: string
+          enum:
+          - PARTICIPANTE
+          - PESQUISADOR
+          - COORDENACAO
+      required:
+      - participanteCodigo
+      - dataRetirada
+      - motivo
+      - solicitante
+      example:
+        participanteCodigo: CAND-005
+        dataRetirada: '2026-11-28'
+        motivo: Mudança de cidade
+        solicitante: PARTICIPANTE
+    PedidosDoRelatorio:
+      type: object
+      description: Pedidos do participante por tipo e situação.
+      properties:
+        reagendamento:
+          $ref: '#/components/schemas/SituacoesDePedidoDoRelatorio'
+        retirada:
+          $ref: '#/components/schemas/SituacoesDePedidoDoRelatorio'
+      required:
+      - reagendamento
+      - retirada
+      example:
+        reagendamento:
+          pendentes: 2
+          atendidos: 0
+          recusados: 0
+        retirada:
+          pendentes: 1
+          atendidos: 1
+          recusados: 0
+    SituacoesDePedidoDoRelatorio:
+      type: object
+      description: Pedidos de um tipo por situação.
+      properties:
+        pendentes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Situação `PENDENTE`.
+        atendidos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Situação `ATENDIDA`.
+        recusados:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Situação `RECUSADA`.
+      required:
+      - pendentes
+      - atendidos
+      - recusados
+      example:
+        pendentes: 2
+        atendidos: 0
+        recusados: 0
     Erro:
       type: object
       description: 'Formato único de erro da API. O status HTTP identifica a classe do erro: 400 validação ou regra
