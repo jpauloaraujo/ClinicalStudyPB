@@ -35,4 +35,24 @@ public interface VisitaPlanejadaRepository extends JpaRepository<VisitaPlanejada
     /** Quantidade de visitas previstas do estudo (painel, T144: base das não agendadas). */
     @Query("select count(v.id) from VisitaPlanejada v where v.estudo.id = :estudoId")
     long contarDoEstudo(@Param("estudoId") UUID estudoId);
+
+    /** Uma visita prevista do estudo, para as linhas do relatório (T151). */
+    interface LinhaDoRelatorio {
+        UUID getId();
+
+        String getNome();
+
+        int getOrdem();
+
+        int getDiaPrevisto();
+    }
+
+    /** Visitas previstas do estudo na ordem da visita, sem carregar as ações (relatório, T151). */
+    @Query("""
+            select v.id as id, v.nome as nome, v.ordem as ordem, v.diaPrevisto as diaPrevisto
+            from VisitaPlanejada v
+            where v.estudo.id = :estudoId
+            order by v.ordem asc, v.id asc
+            """)
+    List<LinhaDoRelatorio> listarParaORelatorio(@Param("estudoId") UUID estudoId);
 }

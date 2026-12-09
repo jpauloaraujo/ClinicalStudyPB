@@ -176,3 +176,24 @@ Pedidos individuais, visitas por participante, notas de resultados das avaliaç�
 | 09/12/2026 | PO, informado pelo responsável da T150 (I3) | Confirmou os cinco pontos como propostos | Não |
 
 Uma mudança futura em qualquer definição entra **neste arquivo, no contrato e no `RelatorioService` no mesmo Pull Request**, junto com os testes.
+
+## 10. Implementação (T151)
+
+`RelatorioService` (`service/RelatorioService.java`) monta o relatório e a `Candidato.criadoEm` (migration `V7_30_1`) guarda a data de cadastro. Cada bloco usa o `PainelService` sem período e as mesmas definições, com limites de data, com período:
+
+| Bloco | Sem período | Com período |
+|---|---|---|
+| Funil | `PainelService.candidatos` e a fórmula por situação da seção 3.1 | `CandidatoRepository.contarPorSituacaoNoEstudoCadastradosEntre` (cadastro em `[de, ate]`); incluídos por `ParticipacaoRepository.contarIncluidosEntre` (data de inclusão) |
+| Critérios | `AvaliacaoElegibilidadeRepository.reprovadasVigentesDoEstudo` e a própria `RegraElegibilidade` sobre as respostas | idem, só candidatos cadastrados no período |
+| Visitas por visita prevista | `VisitaAgendadaRepository.contarParaORelatorio` (mesmos `SUM(CASE)` do painel, agrupado por visita prevista); `totais` vêm de `PainelService.visitas` | a mesma consulta com a data agendada em `[de, ate]`; `totais` é a soma das linhas |
+| Não agendadas | pares participante ativo × visita prevista sem agendamento (`listarNaoAgendadasDeAtivos`) | os mesmos pares, filtrados em memória pela data sugerida (`inclusão + dia previsto`) |
+| Retiradas | `RetiradaParticipacaoRepository.listarDoEstudoParaORelatorio`, por data e código | idem, com a data da retirada em `[de, ate]` |
+| Pedidos | `contarPorTipoESituacaoNoEstudo`; as pendentes são as de `PainelService.pedidos` | idem, com a data de criação em `[de, ate]` |
+
+- O "agora" é lido **uma vez** (`PainelService.agora()`), vai para todas as consultas e para `geradoEm`.
+- **Número de consultas fixo** (RQ-T151-12): independe de participantes, candidatos e visitas agendadas; o `RelatorioServiceTest` confere com e sem período.
+- Sem período, `totais` e funil são **iguais aos do painel** (o teste compara os dois serviços); com período, as definições são as mesmas e só os limites mudam.
+- `de` posterior a `ate`: `ValidacaoRegraException` com `PARAMETRO_INVALIDO`; estudo inexistente: `RecursoNaoEncontradoException` (404). Os endpoints chegam na T153.
+- **Data de cadastro** (`V7_30_1`): `candidatos.criado_em`, preenchida para os antigos com a menor data entre a avaliação mais antiga, o consentimento e a inclusão (nula se não houver nenhuma); candidato novo recebe a data do `Clock` em `CandidatoService.criar`, e a API não a aceita nem a devolve. Os candidatos de demonstração são datados no fim de `R__demo_28_pedidos_retirada.sql`.
+- Testes: `RelatorioServiceTest`, `MigracaoSeguraTest` (`V7_30_1`), `CandidatoServiceTest` e `DemoCadastroDosCandidatosTest`.
+

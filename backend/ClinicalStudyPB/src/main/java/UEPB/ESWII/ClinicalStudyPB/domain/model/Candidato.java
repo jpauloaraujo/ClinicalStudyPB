@@ -1,6 +1,7 @@
 package UEPB.ESWII.ClinicalStudyPB.domain.model;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -69,6 +70,14 @@ public class Candidato {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private SituacaoCandidato situacao = SituacaoCandidato.CADASTRADO;
+
+    /**
+     * Quando o candidato foi cadastrado (T151, ajuste 10): filtro de período do relatório. Preenchida pelo serviço com o
+     * relógio da aplicação e nunca editável pela API; nula só em candidato antigo sem nenhuma data conhecida.
+     */
+    @JsonIgnore
+    @Column(name = "criado_em", updatable = false)
+    private LocalDateTime criadoEm;
 
     public boolean estaIncluido() {
         return situacao == SituacaoCandidato.INCLUIDO;

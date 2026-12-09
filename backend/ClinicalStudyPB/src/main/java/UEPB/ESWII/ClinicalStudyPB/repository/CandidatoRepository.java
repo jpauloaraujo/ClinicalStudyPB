@@ -1,5 +1,6 @@
 package UEPB.ESWII.ClinicalStudyPB.repository;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.Optional;
 import java.util.List;
@@ -64,4 +65,18 @@ public interface CandidatoRepository extends JpaRepository<Candidato, UUID> {
             group by c.situacao
             """)
     List<ContagemPorSituacao> contarPorSituacaoNoEstudo(@Param("estudoId") UUID estudoId);
+
+    /**
+     * Candidatos do estudo cadastrados no período, por situação (relatório, T151). O período é
+     * {@code [de, antesDe)}; candidato sem data de cadastro nunca entra (RQ-T150-05). Mesma forma da contagem do painel.
+     */
+    @Query("""
+            select c.situacao as situacao, count(c.id) as total
+            from Candidato c
+            where c.estudo.id = :estudoId
+              and c.criadoEm >= :de and c.criadoEm < :antesDe
+            group by c.situacao
+            """)
+    List<ContagemPorSituacao> contarPorSituacaoNoEstudoCadastradosEntre(@Param("estudoId") UUID estudoId,
+            @Param("de") LocalDateTime de, @Param("antesDe") LocalDateTime antesDe);
 }
