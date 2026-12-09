@@ -448,6 +448,26 @@ export class ApiE2E {
     }
   }
 
+  /** (Pesquisador ou coordenador) relatório do estudo, para o teste comparar a tela com a API (RF22). */
+  async relatorio(estudoId: string, periodo?: { de?: string; ate?: string }) {
+    const consulta = new URLSearchParams()
+    if (periodo?.de) consulta.set('de', periodo.de)
+    if (periodo?.ate) consulta.set('ate', periodo.ate)
+    const sufixo = consulta.size > 0 ? `?${consulta}` : ''
+    const resposta = await this.chamar('get', `/api/estudos/${estudoId}/relatorio${sufixo}`)
+    return (await resposta.json()) as {
+      cabecalho: { titulo: string; geradoPor: string; periodoDe: string | null; periodoAte: string | null }
+      recrutamento: {
+        cadastrados: number
+        avaliados: number
+        elegiveis: number
+        comConsentimento: number
+        incluidos: number
+      }
+      acompanhamento: { totais: Record<string, number>; taxaComparecimento: number | null }
+    }
+  }
+
   /** Consulta o status HTTP de GET /api/participacoes/{id}/retirada (útil para provar 404 quando não foi gravada). */
   async statusDaRetirada(participacaoId: string): Promise<number> {
     const resposta = await this.contexto.get(`/api/participacoes/${participacaoId}/retirada`)
