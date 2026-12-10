@@ -54,13 +54,24 @@ São **7 PBIs, 49 tasks e 146 horas**, um PBI por integrante, em janelas sequenc
 
 As atribuições seguem o planejamento; o histórico do Git e o Azure Boards registram quem executou cada task. Os nomes de cada integrante constam na tabela da equipe do README principal.
 
+
 ## 4. Burndown (RQ-T100-07)
 
-| Item | Registro |
+| Indicador do gráfico final do Azure DevOps | Registro |
 |---|---|
-| Imagem do burndown do dia do checkpoint (17/11) | `[A PREENCHER]`: `docs/imagens/sprint3/burndown-17-11.png` |
-| Imagem do burndown final (23/11) | `[COMPLETAR NA REVIEW]` |
-| Referência do planejamento | 146 horas em 49 tasks, sem margem entre janelas (os 14 dias estão todos ocupados) |
+| Período exibido | 10/11/2026 a 23/11/2026 |
+| Average burndown | 11 |
+| Remaining Work no início | Aproximadamente 144 |
+| Remaining Work no encerramento | 0 |
+| Items not estimated | 0 |
+| Total Scope Increase exibido | -144 |
+| Referência do planejamento | 146 horas em 49 tasks |
+
+**Análise do burndown:** o trabalho restante diminuiu ao longo do período e chegou a zero em 23/11/2026. O valor inicial de aproximadamente 144 foi obtido pela leitura visual do primeiro ponto do gráfico. Ele não substitui as 146 horas registradas no planejamento, pois são indicadores de fontes e naturezas diferentes.
+
+O painel também exibe o indicador "Completed 0%", embora o Remaining Work termine em zero. Os dois valores são preservados conforme apresentados pelo Azure DevOps, sem interpretar o percentual como taxa efetiva de conclusão.
+
+**Evidência visual:** gráfico final do burndown da Sprint 3, referente ao período de 10/11/2026 a 23/11/2026. A imagem pode ser armazenada em `docs/imagens/sprint3/burndown-final.png`.
 
 ## 5. Análise do planejado contra o realizado até o checkpoint
 
@@ -75,13 +86,14 @@ Com base no repositório em 20/11/2026 (detalhe e evidências na [ata do checkpo
 | Principais causas | Janelas em fim de semana e feriado, carga diária acima de 10 h e dependência em cadeia (riscos já previstos no planejamento) |
 | Defeitos do período | Registrados com identificador no [registro de defeitos](../testes/registro-de-defeitos.md) e na [rastreabilidade](../rastreabilidade/rastreabilidade-erros-e-alteracoes.md) |
 
-## 6. Revisão da Sprint (completar na Review de 23/11)
+
+## 6. Revisão da Sprint
 
 | Item | Registro |
 |---|---|
-| O que foi entregue | `[COMPLETAR NA REVIEW]` |
-| Resultado do burndown final | `[COMPLETAR NA REVIEW]` |
-| Impedimentos | `[COMPLETAR NA REVIEW]`. Já conhecidos: limite de requisições do Maven Central no job Docker (HTTP 429, mitigado com espelho), PBI-23 sem entregas visíveis, janelas em dias não úteis |
-| Resultado da retrospectiva | `[COMPLETAR NA REVIEW]` |
-| Ações de melhoria acordadas | `[COMPLETAR NA REVIEW]` |
-| Itens que vão para a Sprint 4 | `[COMPLETAR NA REVIEW]` |
+| O que foi entregue | O gráfico final registra Remaining Work igual a zero em 23/11/2026. As entregas funcionais e técnicas estão detalhadas nas seções anteriores e nos registros dos PBIs. |
+| Resultado do burndown final | Average burndown 11; Remaining Work inicial aproximado de 144 e final igual a zero. |
+| Impedimentos | Limite de requisições do Maven Central no job Docker (HTTP 429, mitigado com espelho), atraso na sequência dos PBIs e janelas em dias não úteis. |
+| Resultado da retrospectiva | A complementar com o registro oficial da retrospectiva. |
+| Ações de melhoria acordadas | A complementar com as decisões registradas pela equipe. |
+| Itens que vão para a Sprint 4 | Pendências e atividades não concluídas da Sprint 3, conforme o acompanhamento do backlog e a passagem de bastão. |
