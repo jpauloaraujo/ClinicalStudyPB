@@ -544,7 +544,7 @@ Comando para rodar exclusivamente os testes de autenticação e segurança:
 
 ### Testes E2E (Playwright, T65)
 
-Testes de ponta a ponta da aplicação web, rodando um navegador de verdade contra o backend e o banco reais. Cobrem o login (válido, inválido e logout, T65) e o fluxo da Release 1 (T66, detalhado abaixo); hoje cobrem login válido (administrador, pesquisador e coordenador), login inválido (senha errada e e-mail inexistente) e logout. O participante usa o app mobile e fica de fora.
+Testes de ponta a ponta da aplicação web, rodando um navegador de verdade contra o backend e o banco reais. A suíte única reúne cenários das três sprints, com `@smoke` para o caminho principal e `@regressao` para os requisitos web. O participante usa o app mobile e fica de fora.
 
 **Pré-requisitos:** Node 22 ou superior, JDK 21 e um PostgreSQL com o banco `clinicalstudypb` (os mesmos da seção de instalação do backend).
 
@@ -576,6 +576,8 @@ cp .env.e2e.example .env.e2e        # no PowerShell: Copy-Item .env.e2e.example 
 | Comando (em `web/ClinicalStudyPB`) | O que faz |
 |---|---|
 | `npm run test:e2e` | Roda todos os testes (Chromium sem janela) |
+| `npm run test:e2e:smoke` | Roda os cenários marcados `@smoke` (login, estudo, inclusão, agendamento e painel) |
+| `npm run test:e2e:regressao` | Roda todos os cenários marcados `@regressao` |
 | `npx playwright test e2e/tests/login.spec.ts` | Roda só um arquivo |
 | `npx playwright test -g "logout"` | Roda só os testes cujo nome contém o texto |
 | `npm run test:e2e:headed` | Roda com o navegador visível |
@@ -595,7 +597,7 @@ cp .env.e2e.example .env.e2e        # no PowerShell: Copy-Item .env.e2e.example 
 - **Setup a cada execução** (`e2e/setup/auth.setup.ts`): entra pela API como o administrador do seed, cria os usuários `e2e.*@clinicalstudy.test` (ou, se já existem, redefine senha e situação, então pode rodar quantas vezes quiser), faz login por API de cada perfil e salva o token em `e2e/.auth/<perfil>.json`. A senha fica como hash BCrypt no banco, como qualquer usuário.
 - **Sessão reaproveitada:** um arquivo de teste escolhe o perfil com `test.use(comoPerfil('PESQUISADOR'))` e já abre as páginas autenticado, sem passar pela tela de login. Os testes de login não usam sessão salva.
 - **Estrutura:** `e2e/pages` (page objects, sem seletores soltos nos testes; localizadores por papel e rótulo), `e2e/fixtures` (o `test` com os page objects e `comoPerfil`), `e2e/setup`, `e2e/support` (variáveis e caminhos) e `e2e/tests` (`*.spec.ts`). Para um novo cenário: crie o page object, registre-o em `e2e/fixtures/index.ts` e escreva o `*.spec.ts`; a configuração e o workflow não mudam.
-- **Convenções:** cada teste é independente (contexto novo, sem depender da ordem); nada de `waitForTimeout`, só as esperas automáticas e os `expect` do Playwright; e-mails de cenários de erro são inexistentes, para não bloquear contas reais.
+- **Convenções:** cada teste é independente (contexto novo, sem depender da ordem); nada de `waitForTimeout`, só as esperas automáticas e os `expect` do Playwright; e-mails de cenários de erro são inexistentes, para não bloquear contas reais. Cenários que alteram ou encerram registros criam seus próprios dados por API.
 - **Falhas:** geram captura de tela e vídeo; no CI (2 repetições) também o trace, que abre com `npx playwright show-trace <arquivo>.zip`.
 
 Explicação detalhada de cada arquivo e do fluxo: [docs/sprint2/T65 — Implementação da infraestrutura E2E.md](<docs/sprint2/T65 — Implementação da infraestrutura E2E.md>).
@@ -604,12 +606,13 @@ Explicação detalhada de cada arquivo e do fluxo: [docs/sprint2/T65 — Impleme
 
 | Arquivo (`e2e/tests`) | O que prova |
 |---|---|
-| `fluxo-completo.spec.ts` | O pesquisador cria o estudo, define critérios e visita e abre o recrutamento; o coordenador cadastra o candidato e o avalia como elegível. Segue com o consentimento, a inclusão, o participante na lista e o contador "1 de N". |
+| `fluxo-completo.spec.ts` | O pesquisador cria o estudo, define critérios e visita e abre o recrutamento; o coordenador cadastra o candidato e o avalia como elegível. Segue com o consentimento, a inclusão, o participante na lista e o contador "1 de N". O caminho principal é `@smoke` e `@regressao`. |
 | `vagas-esgotadas.spec.ts` | Estudo de limite 1: o primeiro candidato é incluído ("1 de 1") e o segundo é bloqueado por vagas esgotadas. |
 | `regras-recrutamento.spec.ts` | Estudo sem critério/visita não avança; candidato duplicado; cadastro desabilitado fora de recrutamento; avaliação incompleta; candidato não elegível com o critério reprovador e reavaliação preservando o histórico. |
 | `regressao-sprint1.spec.ts` | Cadastro de usuário (RF01) e de estudo, com validação (RF04). |
 | `acesso-por-perfil.spec.ts` | O que cada perfil enxerga (RF03): abas, botão de avançar o estado e menu. |
 | `agendamento.spec.ts` | Agendamento de visitas (RF12, T79): o coordenador agenda com a data sugerida, vê a visita na agenda e reagenda; data fora da janela é recusada com a janela na mensagem; o pesquisador vê Participantes e Agenda só em leitura. |
+| `desfecho-visita.spec.ts` | Desfecho da visita (RF13): pela interface, registra realização, ausência e cancelamento com motivo; confirma que o cancelamento sem motivo fica bloqueado. |
 | `fluxo-acompanhamento.spec.ts` | Fluxo completo de acompanhamento (RF12 a RF15, T99): agendamento, realização, resultado de avaliação e histórico nos dois perfis. |
 | `resultados-visita.spec.ts` | Resultados das avaliações (RF14, T93): o pesquisador abre a visita realizada pela agenda, registra valor e unidade (selo "registrado" e contador "1 de 2"), edita o valor e confere que ficou gravado; o coordenador abre a mesma aba somente leitura; valor vazio ou só com espaços mostra o erro, desabilita o Salvar e nada é gravado (conferido na tela recarregada e pela API). Só as atividades de avaliação aparecem na aba. |
 | `retirada.spec.ts` | Retirada de participante (RF16, T107): confirmação com irreversibilidade e contagem de visitas futuras, cancelamento em cascata no histórico com motivo `"retirada do estudo"`, preservação de visitas realizadas e resultados, bloqueio das ações de escrita e da aba Avaliações, manutenção das vagas e validação de motivo vazio ou curto. |
@@ -618,12 +621,12 @@ Explicação detalhada de cada arquivo e do fluxo: [docs/sprint2/T65 — Impleme
 | `painel.spec.ts` | Painel de indicadores e visão geral (RF21, T149): estudo montado pela API com valores conhecidos, a visita atrasada criada para hoje às 00:00 no fuso do centro; os cartões mostram os números da API e abrem a agenda filtrada; estudo sem dados; o pesquisador vê os mesmos números. |
 | `relatorio.spec.ts` | Relatório do estudo (RF22, T156): partida via API sem depender do perfil `demo`; o coordenador abre pelo painel e confere funil, totais de visitas, quem gerou e quando contra a API e o painel; aplica um período (URL com as datas e período antigo sem dados); baixa os dois CSV com o período da tela e confere nome, BOM e linhas de dados, sem nome de participante; período invertido mostra a mensagem sem chamar a API; a impressão (`emulateMedia print`) esconde menu, filtros e botões e mantém o aviso; o pesquisador vê os mesmos números. |
 
-**Estado da suíte:** 53 testes (2 de setup e 51 cenários), todos ativos. Antes de cada execução, `e2e/setup/ambiente.setup.ts` confirma que o backend responde, que a web abre e que o Mock Service Worker está desligado. As capturas dos passos-chave ficam em `test-results/capturas/` (artefato `playwright-report` no CI). Se um dia uma tela ainda não existir, os testes que dependem dela podem ser desligados em `e2e/support/pendencias.ts` (aparecem como "ignorados", com o motivo).
+**Estado da suíte:** 54 testes (2 de setup e 52 cenários), todos ativos. Antes de cada execução, `e2e/setup/ambiente.setup.ts` confirma que o backend responde, que a web abre e que o Mock Service Worker está desligado. As capturas dos passos-chave ficam em `test-results/capturas/` (artefato `playwright-report` no CI). Se um dia uma tela ainda não existir, os testes que dependem dela podem ser desligados em `e2e/support/pendencias.ts` (aparecem como "ignorados", com o motivo).
 
 Explicação do que foi implementado: [docs/sprint2/T50, T55, T59, T65 e T66 — implementação.md](<docs/sprint2/T50, T55, T59, T65 e T66 — implementação.md>) (inclui as telas T58 e T61).
 
 
-**No CI:** o job `E2E (Playwright)` de `.github/workflows/ci.yml` roda em todo push e pull request na `main` e na `develop`. Ele sobe um PostgreSQL como serviço, empacota e inicia o backend, constrói e serve o web (`vite preview`), espera `/v3/api-docs` e `/login` responderem, instala o Chromium (`npx playwright install --with-deps chromium`) e executa `npm run test:e2e` com o `.env.e2e.example`. O relatório HTML e os traces ficam no artefato `playwright-report` (14 dias).
+**No CI:** o workflow `.github/workflows/e2e-web.yml` usa PostgreSQL vazio e inicia o backend com o perfil `demo`, aplicando os dados consolidados do Flyway. Em Pull Requests para `main` executa somente `npm run test:e2e:smoke`; em push na `main`, executa `npm run test:e2e:regressao`. O Playwright usa 1 worker e até 2 retentativas no CI; o relatório e os traces são publicados em caso de falha. O job E2E histórico de `ci.yml` fica restrito a push na `develop`.
 
 ### Integração contínua (T05)
 
@@ -633,10 +636,12 @@ O workflow `.github/workflows/ci.yml` roda a cada push e pull request na `main` 
 |---|---|
 | Backend | JDK 21 → `./mvnw -B verify` (testes + JaCoCo) → resumo da cobertura de domínio e serviços na execução (`$GITHUB_STEP_SUMMARY`) → publica o relatório do JaCoCo (`cobertura-jacoco`) e os do Surefire como artefatos. A regra de 80% **bloqueia** o build (`COBERTURA_BLOQUEAR: 'true'` em `.github/workflows/ci.yml`; para voltar a só informar, troque para `'false'`) |
 | Backend (PostgreSQL) | JDK 21 → serviço `postgres:16` → `./mvnw -B test` com `SPRING_DATASOURCE_*` apontando para o PostgreSQL, que valida as migrations e as consultas no banco de produção |
-| E2E | PostgreSQL como serviço → backend empacotado e iniciado → web construído e servido → Chromium → `npm run test:e2e` → publica relatório e traces como artefato (ver "Testes E2E") |
+| E2E (develop) | Apenas push na `develop`; Pull Requests e `main` usam o workflow E2E Web dedicado |
 | Web | Node 22 → `npm ci` → `npm run lint` → `npm test` (Vitest) → `npm run build` |
 | Mobile | Node 22 → `npm ci` → `npm run lint` → `npm run typecheck` |
 | Ambiente Docker (T67) | `docker compose up --build --wait` (PostgreSQL + backend + web/nginx) → `python3 scripts/verificar-ambiente.py`, que percorre o planejamento (estudo, critérios, visita, avanço de estado, permissões) e a regressão de RF01 a RF04 pela API → `python3 scripts/verificar-recrutamento.py` (T68), com o recrutamento de RF08 a RF11 nos casos de sucesso e de erro → publica os logs dos containers se falhar |
+
+O workflow `.github/workflows/e2e-web.yml` executa a smoke nos Pull Requests para `main` e a regressão completa no push para `main`.
 
 
 ## 7. Documentação da API

@@ -138,7 +138,7 @@ async function prepararEstudoComUmPedido(): Promise<{ estudoId: string; pedido: 
   }
 }
 
-test.describe('coordenador atende e recusa solicitações de reagendamento (RF19)', () => {
+test.describe('coordenador atende e recusa solicitações de reagendamento (RF19)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('COORDENADOR'))
 
   test('atende um pedido e recusa outro, e cada participante vê a situação e a resposta pela API', async ({
@@ -262,7 +262,7 @@ test.describe('coordenador atende e recusa solicitações de reagendamento (RF19
   })
 })
 
-test.describe('pesquisador consulta solicitações em modo somente leitura (RF19)', () => {
+test.describe('pesquisador consulta solicitações em modo somente leitura (RF19)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('PESQUISADOR'))
 
   test('abre a aba Solicitações, vê o pedido pendente e não vê botões de ação', async ({ paginaSolicitacoes }) => {

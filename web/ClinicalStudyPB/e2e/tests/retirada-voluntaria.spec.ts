@@ -56,7 +56,7 @@ async function prepararPedidoDeRetirada(): Promise<Cenario> {
   }
 }
 
-test.describe('coordenador efetiva o pedido de retirada do participante (RF20)', () => {
+test.describe('coordenador efetiva o pedido de retirada do participante (RF20)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('COORDENADOR'))
 
   test('efetiva pela aba Solicitações e o participante passa a RETIRADO, com o reagendamento pendente recusado', async ({
@@ -128,7 +128,7 @@ test.describe('coordenador efetiva o pedido de retirada do participante (RF20)',
   })
 })
 
-test.describe('pesquisador consulta o pedido de retirada sem ação (RF20)', () => {
+test.describe('pesquisador consulta o pedido de retirada sem ação (RF20)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('PESQUISADOR'))
 
   test('vê o pedido pendente na aba e na ficha, sem botões para efetivar', async ({ page, paginaSolicitacoes }) => {

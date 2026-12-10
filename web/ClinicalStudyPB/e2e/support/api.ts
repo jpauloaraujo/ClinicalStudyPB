@@ -110,6 +110,13 @@ export class ApiE2E {
     await this.contexto.dispose()
   }
 
+  async statusDaCriacaoDeCandidato(estudoId: string): Promise<number> {
+    const resposta = await this.contexto.post(`/api/estudos/${estudoId}/candidatos`, {
+      data: { nomeFicticio: 'Candidato E2E sem permissão', dataNascimento: '1990-04-12' },
+    })
+    return resposta.status()
+  }
+
   private async chamar(metodo: 'post' | 'put' | 'get', url: string, dados?: Corpo, esperado = [200, 201]) {
     const resposta =
       metodo === 'post'

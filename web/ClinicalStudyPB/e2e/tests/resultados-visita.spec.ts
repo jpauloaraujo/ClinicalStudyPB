@@ -69,7 +69,7 @@ async function abrirComo(browser: Browser, perfil: 'COORDENADOR' | 'PESQUISADOR'
   return { contexto, pagina, visita: new VisitaAgendadaPage(pagina) }
 }
 
-test.describe('resultados das avaliações da visita (RF14)', () => {
+test.describe('resultados das avaliações da visita (RF14)', { tag: '@regressao' }, () => {
   test('o pesquisador registra e edita o resultado pela agenda e o coordenador vê a mesma aba somente leitura', async ({
     browser,
   }) => {

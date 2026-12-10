@@ -3,7 +3,7 @@ import { exigirVariaveis, urlApi, urlBase } from '../support/env'
 
 // RQ-01 da T66: antes de qualquer teste de fluxo, confirma que o ambiente é o real. O backend responde, a web
 // abre e o Mock Service Worker NÃO está ativo (os testes E2E nunca devem rodar contra respostas fictícias).
-setup('o ambiente responde e a web não usa mocks', async ({ page }) => {
+setup('o ambiente responde e a web não usa mocks', { tag: ['@smoke', '@regressao'] }, async ({ page }) => {
   exigirVariaveis()
 
   const api = await request.newContext({ baseURL: urlApi() })

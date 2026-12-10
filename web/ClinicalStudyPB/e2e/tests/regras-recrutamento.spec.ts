@@ -7,7 +7,7 @@ import { comoPerfil, expect, test } from '../fixtures'
 // Erros de regra no fluxo de recrutamento (RQ-12 da T66). A preparação do cenário é feita pela API; a regra
 // violada é provada pela interface.
 
-test.describe('regras do planejamento (pesquisador)', () => {
+test.describe('regras do planejamento (pesquisador)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('PESQUISADOR'))
 
   test('um estudo sem critério de inclusão e sem visita não avança, e o motivo aparece na tela', async ({ page, paginaEstudo }) => {
@@ -27,7 +27,7 @@ test.describe('regras do planejamento (pesquisador)', () => {
   })
 })
 
-test.describe('regras do recrutamento (coordenador)', () => {
+test.describe('regras do recrutamento (coordenador)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('COORDENADOR'))
 
   test('candidato com o mesmo nome e nascimento no estudo é recusado como duplicado', async ({ page, paginaCandidatos }) => {

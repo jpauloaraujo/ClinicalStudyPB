@@ -1,9 +1,9 @@
 import { expect, perfisE2E, test } from '../fixtures'
 import { credenciaisDe } from '../support/env'
 
-test.describe('login', () => {
+test.describe('login', { tag: '@regressao' }, () => {
   for (const perfil of perfisE2E) {
-    test(`entra com credenciais válidas: ${perfil}`, async ({ paginaLogin }) => {
+    test(`entra com credenciais válidas: ${perfil}`, { tag: '@smoke' }, async ({ paginaLogin }) => {
       const { email, senha } = credenciaisDe(perfil)
 
       await paginaLogin.goto()
@@ -35,7 +35,7 @@ test.describe('login', () => {
   })
 })
 
-test.describe('logout', () => {
+test.describe('logout', { tag: '@regressao' }, () => {
   test('volta ao login, bloqueia rota protegida e o Voltar não reabre a área autenticada', async ({
     paginaLogin,
     barra,

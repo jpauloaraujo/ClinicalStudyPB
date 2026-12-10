@@ -56,7 +56,7 @@ function dataBr(iso: string) {
   return `${dia}/${mes}/${ano}`
 }
 
-test.describe('relatório do estudo (RF22)', () => {
+test.describe('relatório do estudo (RF22)', { tag: '@regressao' }, () => {
   let cenario: Cenario
 
   test.beforeAll(async () => {
