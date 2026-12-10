@@ -59,7 +59,7 @@ O painel também exibe "Completed 0%", embora o Remaining Work termine em zero. 
 
 **Prorrogação da Sprint:** o planejamento original previa o encerramento da Sprint 4 em 07/12/2026. Entretanto, a sprint foi prorrogada, e o gráfico final do Azure DevOps registra o período até 10/12/2026. Assim, 07/12 representa o prazo originalmente planejado, enquanto 10/12 representa o encerramento efetivo considerado nesta documentação.
 
-**Evidência visual:** gráfico final do burndown da Sprint 4, referente ao período de 24/11/2026 a 10/12/2026. A imagem pode ser armazenada em `docs/imagens/sprint4/burndown-final.png`.
+**Evidência visual:** gráfico final do burndown da Sprint 4, referente ao período de 24/11/2026 a 10/12/2026. A imagem está disponível em [`burndown-final.png`](burndown-final.png).
 
 ## 5. Planejado contra realizado
 

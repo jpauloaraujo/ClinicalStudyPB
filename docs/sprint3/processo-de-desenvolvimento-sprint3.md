@@ -71,7 +71,7 @@ As atribuições seguem o planejamento; o histórico do Git e o Azure Boards reg
 
 O painel também exibe o indicador "Completed 0%", embora o Remaining Work termine em zero. Os dois valores são preservados conforme apresentados pelo Azure DevOps, sem interpretar o percentual como taxa efetiva de conclusão.
 
-**Evidência visual:** gráfico final do burndown da Sprint 3, referente ao período de 10/11/2026 a 23/11/2026. A imagem pode ser armazenada em `docs/imagens/sprint3/burndown-final.png`.
+**Evidência visual:** gráfico final do burndown da Sprint 3, referente ao período de 10/11/2026 a 23/11/2026. A imagem está disponível em [`burndown-final.png`](burndown-final.png).
 
 ## 5. Análise do planejado contra o realizado até o checkpoint
 
