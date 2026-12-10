@@ -77,7 +77,7 @@ Aplicação Spring Boot com pacote raiz `UEPB.ESWII.ClinicalStudyPB`, organizada
 | `config` | Configuração do OpenAPI 3 / Swagger UI (`OpenApiConfig`) e liberação de rotas de documentação | ✅ concluído (T10) |
 | `domain.model` / `domain.enums` | Entidades JPA (`Usuario`, `Estudo`) e enumerações (`PerfilUsuario`, `StatusEstudo`) | ✅ concluído (T08) |
 | `controller` / `service` / `repository` | Endpoints REST, regras de negócio e interfaces Spring Data JPA | ✅ concluído (T06) |
-| `db/migration` | Migrations SQL versionadas do Flyway (`V1` a `V5`: tabelas e seed iniciais, normalização de e-mails, tabelas de recrutamento e histórico de estados do estudo) | ✅ concluído (T09, T38) |
+| `db/migration` | Migrations SQL versionadas do Flyway (`V1` a `V7`: tabelas e seed iniciais, normalização de e-mails, tabelas de recrutamento e histórico de estados do estudo) | ✅ concluído (T09, T38) |
 | `db/demo` | Script repetível com os dados fictícios de demonstração, carregado só com o perfil `demo` | ✅ concluído (T63) |
 | DTOs e validações | Objetos de entrada/saída da API com Bean Validation (`EstudoRequest`, `Usuario*Request`, `Login*Request`) | ✅ concluído (T15 / T27) |
 | Segurança | Configuração do Spring Security (`SecurityConfig`), autenticação stateless por JWT (`TokenService`), endpoints `/api/auth/login` e `/api/auth/me` (`AuthController`) e senhas com BCrypt | ✅ concluído (T19 / T20 — Tasks 3060 / 3063) |
