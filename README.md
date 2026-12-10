@@ -285,7 +285,7 @@ python3 scripts/verificar-ambiente.py # opcional: percorre o planejamento e a re
 | API | http://localhost:8081 | Swagger UI em http://localhost:8081/swagger-ui.html |
 | PostgreSQL | `localhost:5433` | porta 5433 no host para não conflitar com um PostgreSQL local |
 
-O backend sobe com o perfil `demo`: migrations comuns + dados fictícios da T63. Entre com qualquer conta do seed `V2` ou do perfil demo (senha `senha-de-teste`, ver "Credenciais de demonstração"). Os dados ficam no volume `dados-postgres`; `docker compose down` para os containers e `docker compose down -v` apaga também o banco. Depois de mudar o código, rode `docker compose up --build -d` de novo.
+O backend sobe com o perfil `demo`: migrations comuns + dados fictícios consolidados da Release 2 (T157). Entre com qualquer conta do seed `V2` ou do perfil demo (senha `senha-de-teste`, ver "Credenciais fictícias para demonstração"). Os dados ficam no volume `dados-postgres`; `docker compose down` para os containers e `docker compose down -v` apaga também o banco. Depois de mudar o código, rode `docker compose up --build -d` de novo.
 
 Os valores padrão são fictícios. Para mudar portas, segredo JWT, perfil (`prod` = só migrations) ou origens do CORS, copie `.env.example` para `.env` (ignorado pelo Git). O app mobile continua fora do Docker: rode-o como em "Aplicativo mobile", com `EXPO_PUBLIC_API_URL=http://<IP-da-máquina>:8081`.
 
@@ -680,7 +680,7 @@ Erros tratados pela API expõem `status`, `codigoRegra`, `mensagem` e `errosCamp
 
 Em Linux/macOS, use `./mvnw` no lugar de `.\mvnw.cmd`. A suíte local usa H2; a execução contra PostgreSQL é configurada no workflow. As telas correspondentes (critérios, visitas, estado, candidatos, avaliação, consentimento e inclusão) estão descritas na seção 3, e os testes de cada requisito estão no [relatório de testes](docs/testes/relatorio-de-testes-release1.md).
 
-**Demonstração da T63:** crie um banco PostgreSQL dedicado, por exemplo `clinicalstudypb_demo`, e configure `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` como descrito na seção de instalação. Então, no PowerShell:
+**Demonstração da Release 2 (perfil `demo`):** crie um banco PostgreSQL dedicado, por exemplo `clinicalstudypb_demo`, e configure `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` como descrito na seção de instalação. Então, no PowerShell:
 
 ```powershell
 cd backend/ClinicalStudyPB
@@ -689,20 +689,20 @@ $env:DB_URL='jdbc:postgresql://localhost:5432/clinicalstudypb_demo'
 .\mvnw.cmd spring-boot:run
 ```
 
-Para reutilizar configurações locais de desenvolvimento, o perfil pode ser `dev,demo`. A localização `db/demo` é adicional às migrations comuns e não é carregada sem `demo`. Como os dados já inseridos ficam no banco mesmo após desativar o perfil, mantenha o banco de demonstração separado dos demais ambientes. O script evita duplicação quando reaplicado e não reinicia o progresso da demonstração.
+Para reutilizar configurações locais de desenvolvimento, o perfil pode ser `dev,demo`. A localização `db/demo` é adicional às migrations comuns e não é carregada sem `demo`. Os scripts repetíveis são aplicados em ordem alfabética e podem ser reaplicados sem duplicar registros ou substituir alterações feitas durante a demonstração. Como os dados ficam no banco mesmo após desativar o perfil, mantenha o banco de demonstração separado dos demais ambientes.
 
-Contas **fictícias** adicionais, todas com senha **`senha-de-teste`** armazenada como hash BCrypt:
+### Credenciais fictícias para demonstração (perfil `demo`)
 
-| Perfil | E-mail |
-|---|---|
-| Administrador | `demo.admin@clinicalstudy.test` |
-| Pesquisador | `demo.pesquisador@clinicalstudy.test` |
-| Coordenador | `demo.coordenador@clinicalstudy.test` |
-| Participante | `demo.participante@clinicalstudy.test` |
-| Participante (RF19, Sprint 4) | `demo.solicitante@clinicalstudy.test` |
-| Participante (RF20, Sprint 4) | Sem conta própria: `CAND-004` (pedido de retirada pendente) e `CAND-005` (retirado) do estudo "Demo - Solicitações do participante"; para o fluxo do app use `demo.solicitante@clinicalstudy.test` |
+As quatro contas abaixo e a senha compartilhada são **fictícias**, destinadas somente a este ambiente e armazenadas como hash BCrypt:
 
-O conjunto traz dois estudos com critérios e visitas: um em planejamento (`d6300000-0000-4000-8000-000000000101`) e outro em recrutamento (`d6300000-0000-4000-8000-000000000102`), além de seis candidatos fictícios em situações diferentes. No segundo, uma das duas vagas já está ocupada; `CAND-004` e `CAND-006` estão elegíveis e consentidos. Incluir um ocupa a última vaga; tentar incluir o outro demonstra o bloqueio por `VAGAS_ESGOTADAS`.
+| Perfil | E-mail | Senha | Interface | Cenário pronto no banco |
+|---|---|---|---|---|
+| Administrador | `demo.admin@clinicalstudy.test` | `senha-de-teste` | Web | Gestão de usuários e perfis |
+| Pesquisador | `demo.pesquisador@clinicalstudy.test` | `senha-de-teste` | Web | Estudos em todos os estados, avaliações, painel e relatórios |
+| Coordenador | `demo.coordenador@clinicalstudy.test` | `senha-de-teste` | Web | Recrutamento, agenda, pedidos e retiradas |
+| Participante | `demo.solicitante@clinicalstudy.test` | `senha-de-teste` | Mobile | Estudo ativo, visita com presença confirmada e pedido de reagendamento |
+
+O cenário consolidado inclui estudos em planejamento, recrutamento, execução e encerrado; candidatos em diferentes etapas; visitas agendadas, realizadas, ausentes e canceladas; resultados de atividades; pedidos pendentes e atendidos; e participantes retirados sem visitas futuras ainda agendadas. A conta participante da tabela está vinculada ao cenário mobile da Sprint 4.
 
 ## 8. Releases
 

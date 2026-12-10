@@ -15,7 +15,7 @@ import UEPB.ESWII.ClinicalStudyPB.support.BancoDemo;
 
 /**
  * T128 (RF19): o script {@code R__demo_26_solicitacoes.sql} cria o estudo "Demo - Solicitações do participante" com três
- * participantes, a conta {@code demo.solicitante@clinicalstudy.test} e dois pedidos de reagendamento pendentes, sem
+ * participantes, a conta {@code demo.solicitante@clinicalstudy.test} e pedidos de reagendamento pendentes, sem
  * mexer nos estudos da Sprint 3. A T142 acrescenta {@code CAND-004} e {@code CAND-005} no mesmo estudo: por isso os
  * códigos dos participantes do script 26 são conferidos por inclusão ({@code containsAll}), não por contagem fixa.
  */
@@ -123,30 +123,32 @@ class DemoSolicitacoesTest {
     }
 
     @Test
-    @DisplayName("CT-04: exatamente dois pedidos de reagendamento PENDENTE, do Retorno A de CAND-002 e CAND-003 (os de retirada são do script 28)")
+    @DisplayName("CT-04: pedidos de reagendamento pendentes do estudo, inclusive o pedido mobile T157")
     void pedidosPendentes() throws Exception {
         JdbcTemplate jdbc = demo();
 
         assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante where tipo = 'REAGENDAMENTO'",
-                Integer.class)).isEqualTo(2);
+                Integer.class)).isEqualTo(3);
         assertThat(jdbc.queryForList("select c.codigo || ':' || s.tipo || ':' || s.situacao || ':' || vp.nome "
                 + "from solicitacoes_participante s join participacoes p on p.id = s.participacao_id "
                 + "join candidatos c on c.id = p.candidato_id "
                 + "join visitas_agendadas va on va.id = s.visita_agendada_id "
                 + "join visitas_planejadas vp on vp.id = va.visita_planejada_id where s.tipo = 'REAGENDAMENTO' "
                 + "order by c.codigo", String.class))
-                .containsExactly("CAND-002:REAGENDAMENTO:PENDENTE:Retorno A", "CAND-003:REAGENDAMENTO:PENDENTE:Retorno A");
+                .containsExactly("CAND-001:REAGENDAMENTO:PENDENTE:Retorno B",
+                        "CAND-002:REAGENDAMENTO:PENDENTE:Retorno A",
+                        "CAND-003:REAGENDAMENTO:PENDENTE:Retorno A");
         assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante where tipo = 'REAGENDAMENTO' "
                 + "and length(motivo) >= 5 and respondido_em is null and resposta is null and respondido_por_id is null and versao = 0",
-                Integer.class)).isEqualTo(2);
-        // uma com data preferida (D+9) e outra sem
+                Integer.class)).isEqualTo(3);
+        // duas com data preferida (D+9 e D+28) e uma sem
         assertThat(jdbc.queryForList("select datediff('DAY', current_date, data_preferida) from solicitacoes_participante "
-                + "where data_preferida is not null", Integer.class)).containsExactly(9);
+                + "where data_preferida is not null", Integer.class)).containsExactlyInAnyOrder(9, 28);
         assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante where tipo = 'REAGENDAMENTO' "
                 + "and data_preferida is null", Integer.class)).isEqualTo(1);
-        // o pedido ainda não mudou a visita: continua agendada e sem confirmação
+        // O pedido T157 não altera a visita; a confirmação T157 fica na outra visita do participante.
         assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas where presenca_confirmada_em is not null",
-                Integer.class)).isZero();
+                Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -187,7 +189,7 @@ class DemoSolicitacoesTest {
         assertThat(jdbc.queryForObject("select count(*) from participacoes where estudo_id = cast(? as uuid)",
                 Integer.class, BancoDemo.ESTUDO_ACOMPANHAMENTO)).isEqualTo(6);
         // o escopo separa os dois mundos: o banco inteiro tem o estudo e a conta a mais, o escopo não
-        assertThat(banco.contagens().get("estudos")).isEqualTo(escopo.get("estudos") + 1);
+        assertThat(banco.contagens().get("estudos")).isEqualTo(escopo.get("estudos") + 2);
         assertThat(banco.contagens().get("usuarios")).isEqualTo(escopo.get("usuarios") + 1);
         assertThat(banco.contagens().get("visitas_agendadas")).isEqualTo(escopo.get("visitas_agendadas") + 8);
     }
@@ -256,7 +258,7 @@ class DemoSolicitacoesTest {
                 + "on p.id = s.participacao_id where p.estudo_id = cast(? as uuid) order by 1", String.class, ESTUDO))
                 .containsExactly("ATENDIDA", "PENDENTE");
         assertThat(jdbc.queryForObject("select count(*) from solicitacoes_participante where situacao = 'PENDENTE'",
-                Integer.class)).isEqualTo(3);
+                Integer.class)).isEqualTo(4);
     }
 
     @Test

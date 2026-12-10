@@ -39,7 +39,8 @@ public final class BancoDemo implements AutoCloseable {
 
     public static final String[] TABELAS = {"usuarios", "estudos", "criterios", "visitas_planejadas", "acoes",
             "candidatos", "avaliacoes_elegibilidade", "respostas_avaliacao", "consentimentos", "participacoes",
-            "retiradas_participacao", "historico_status_estudo", "visitas_agendadas", "resultados_atividade"};
+            "retiradas_participacao", "historico_status_estudo", "visitas_agendadas", "resultados_atividade",
+            "solicitacoes_participante"};
 
     private final SingleConnectionDataSource dataSource;
     private final JdbcTemplate jdbc;
@@ -109,7 +110,7 @@ public final class BancoDemo implements AutoCloseable {
             case "avaliacoes_elegibilidade", "consentimentos" -> "candidato_id in " + candidatos;
             case "respostas_avaliacao" -> "avaliacao_id in (select id from avaliacoes_elegibilidade "
                     + "where candidato_id in " + candidatos + ")";
-            case "retiradas_participacao" -> "participacao_id in " + participacoes;
+            case "retiradas_participacao", "solicitacoes_participante" -> "participacao_id in " + participacoes;
             case "visitas_agendadas" -> "participacao_id in " + participacoes;
             case "resultados_atividade" -> "visita_agendada_id in (select id from visitas_agendadas "
                     + "where participacao_id in " + participacoes + ")";
