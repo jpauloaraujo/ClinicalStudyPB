@@ -1,0 +1,153 @@
+# T159 · Fluxo integrado das Sprints 3 e 4 contra os dados demo consolidados da T157.
+# O backend precisa usar um banco demo recém-criado: a retirada do RF20 altera a participação.
+appId: com.clinicalstudypb.mobile
+env:
+  EMAIL: demo.solicitante@clinicalstudy.test
+  SENHA: senha-de-teste
+  ESTUDO: Demo - Solicitações do participante
+  VISITA_A: Retorno A
+  VISITA_B: Retorno B
+  MOTIVO_RETIRADA: Indisponibilidade de agenda
+---
+- launchApp:
+    clearState: true
+
+# Login
+- extendedWaitUntil:
+    visible: "Aplicativo do participante"
+    timeout: 30000
+- tapOn:
+    id: campo-email
+- inputText: ${EMAIL}
+- tapOn:
+    id: campo-senha
+- inputText: ${SENHA}
+- hideKeyboard
+- tapOn:
+    id: botao-entrar
+
+# RF17: consultar o estudo fictício
+- extendedWaitUntil:
+    visible: "Estudos"
+    timeout: 30000
+- tapOn: "Estudos"
+- assertVisible: "Meus estudos"
+- extendedWaitUntil:
+    visible: ${ESTUDO}
+    timeout: 20000
+- tapOn:
+    id: cartao-estudo
+    index: 0
+- extendedWaitUntil:
+    visible: "Objetivo"
+    timeout: 20000
+- assertVisible: ${ESTUDO}
+- takeScreenshot: r2-rf17-estudo
+
+# RF18: consultar próximas visitas e o histórico
+- tapOn: "Ver visitas deste estudo"
+- extendedWaitUntil:
+    visible: ${VISITA_A}
+    timeout: 20000
+- assertVisible: ${VISITA_B}
+- tapOn:
+    id: cartao-visita
+    index: 0
+- extendedWaitUntil:
+    visible: "Atividades previstas"
+    timeout: 20000
+- assertVisible: ${ESTUDO}
+- takeScreenshot: r2-rf18-visita
+- back
+- tapOn:
+    id: segmento-historico
+- extendedWaitUntil:
+    visible: "Triagem"
+    timeout: 20000
+- assertVisible: "comparecimento: 1 de 1 visitas"
+- takeScreenshot: r2-rf18-historico
+
+# RF19: a T157 semeia Retorno A com presença confirmada e Retorno B com reagendamento pendente.
+# Conferir os estados persistidos evita repetir mutações sobre a massa base.
+- tapOn:
+    id: segmento-proximas
+- extendedWaitUntil:
+    visible: ${VISITA_A}
+    timeout: 20000
+- assertVisible: "Presença confirmada"
+- tapOn: ${VISITA_A}
+- extendedWaitUntil:
+    visible: "Atividades previstas"
+    timeout: 20000
+- assertVisible:
+    id: texto-presenca-confirmada
+- assertNotVisible:
+    id: botao-confirmar-presenca
+- back
+- extendedWaitUntil:
+    visible: ${VISITA_B}
+    timeout: 20000
+- assertVisible: "Reagendamento solicitado"
+- tapOn: ${VISITA_B}
+- extendedWaitUntil:
+    visible: "Atividades previstas"
+    timeout: 20000
+- assertNotVisible:
+    id: botao-pedir-reagendamento
+- takeScreenshot: r2-rf19-estados-semeados
+- back
+- tapOn: "Perfil"
+- tapOn:
+    id: link-meus-pedidos
+- extendedWaitUntil:
+    visible:
+      id: cartao-solicitacao
+    timeout: 20000
+- assertVisible: "Compromisso no horario"
+- assertVisible: "Pendente"
+- assertVisible: "Reagendamento"
+- back
+
+# RF20: solicitar retirada; a solicitação não altera o reagendamento pendente.
+- assertVisible: ${EMAIL}
+- tapOn: "Estudos"
+- extendedWaitUntil:
+    visible: ${ESTUDO}
+    timeout: 20000
+- tapOn:
+    id: cartao-estudo
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: botao-solicitar-retirada
+    timeout: 20000
+- tapOn:
+    id: botao-solicitar-retirada
+- extendedWaitUntil:
+    visible:
+      id: caixa-ciencia
+    timeout: 20000
+- assertVisible:
+    id: botao-enviar-retirada
+    enabled: false
+- tapOn:
+    id: caixa-ciencia
+- tapOn:
+    id: campo-motivo-retirada
+- inputText: ${MOTIVO_RETIRADA}
+- hideKeyboard
+- tapOn:
+    id: botao-enviar-retirada
+- extendedWaitUntil:
+    visible:
+      id: botao-confirmar-retirada
+    timeout: 20000
+- tapOn:
+    id: botao-confirmar-retirada
+- extendedWaitUntil:
+    visible:
+      id: texto-retirada-solicitada
+    timeout: 20000
+- assertNotVisible:
+    id: botao-solicitar-retirada
+- takeScreenshot: r2-rf20-retirada-solicitada

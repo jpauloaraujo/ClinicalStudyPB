@@ -60,41 +60,53 @@ Os mocks existem para desenvolvimento e testes de componente. **A entrega roda c
 
 ## E2E com Maestro
 
-Fluxos de ponta a ponta do app, com o [Maestro](https://maestro.mobile.dev), em `.maestro/`. Rodam **localmente em emulador Android** contra a API real (sem mocks); não há E2E mobile no CI (decisão do Planning, T94).
+Fluxos de ponta a ponta do app, com o [Maestro](https://maestro.mobile.dev), em `.maestro/`. O fluxo consolidado T159 roda contra a API real (sem mocks) no workflow manual ou em pushes para `main`.
 
 | Fluxo | O que faz |
 |---|---|
 | `.maestro/fluxo-participante.yaml` | Login com `participante@clinicalstudy.test`, aba **Estudos**, detalhe do estudo "Demo - Acompanhamento de participantes", aba **Visitas** (próximas, detalhe da visita e histórico com o resumo "comparecimento: 1 de 1 visitas") e **Sair** pelo Perfil (volta ao login) |
 | `.maestro/fluxo-visitas.yaml` | (T121, opcional) só as visitas: próximas, detalhe e histórico com o resumo |
 | `.maestro/login-perfil-recusado.yaml` | Login com `coordenador@clinicalstudy.test`: mensagem "exclusivo para participantes", sem abrir as abas |
-| `.maestro/fluxo-solicitacoes.yaml` | (T128, RF19) Login com `demo.solicitante@clinicalstudy.test`, confirma presença no **Retorno A**, tenta motivo curto e data no passado no **Retorno B**, envia o pedido de reagendamento e confere **Perfil > Meus pedidos**. **Muda os dados**: precisa de banco recém-criado (`docker compose down -v && docker compose up --build -d --wait`) a cada execução. Usa os subfluxos `.maestro/subfluxos/entrar.yaml` e `sair.yaml` (não rodam sozinhos). Capturas `rf19-*`; **não executado em emulador ainda** ([evidência](../../docs/sprint4/e2e-mobile-evidencia.md)); os identificadores são conferidos por `identificadores-solicitacoes-e2e.test.tsx` |
+| `.maestro/fluxo-solicitacoes.yaml` | (T128, legado) Fluxo anterior de RF19 que tenta confirmar Retorno A e pedir reagendamento de Retorno B. Esses estados já vêm semeados pela T157; não execute esse fluxo contra o banco demo consolidado. Use `.maestro/e2e-release2.yaml` para a Release 2. |
+| `.maestro/e2e-release2.yaml` | (T159) Fluxo integrado RF17–RF20 com o usuário T157 `demo.solicitante@clinicalstudy.test`: consulta estudo, próximas visitas e histórico; verifica a presença confirmada e o reagendamento pendente sem mutar esses estados; solicita retirada. A solicitação de retirada altera os dados, então use um banco demo recém-criado em cada execução. Em CI, PostgreSQL é novo por workflow. Gera capturas RF17–RF20 e relatório JUnit. |
 
-Os dois começam com `launchApp: clearState` (repetíveis) e usam texto visível e `testID` (`campo-email`, `campo-senha`, `botao-entrar`, `cartao-estudo`, `botao-sair`), nunca coordenadas.
+Os fluxos começam com `launchApp: clearState` e usam texto visível e `testID`, nunca coordenadas. O cenário consolidado compila como APK autossuficiente e permite HTTP para acessar o backend demo no emulador Android.
 
-**Pré-requisitos:** Java 17+, Android Studio com um AVD (Android 13+), [Expo Go](https://expo.dev/go) instalado no emulador e o Maestro CLI (`maestro --version`). Instalação do Maestro: <https://docs.maestro.dev/getting-started/installing-maestro> (no Windows, siga a seção do Windows ou use o WSL).
+**Pré-requisitos locais:** Java 17+, Android Studio com um AVD (Android 13+), Node/npm e o Maestro CLI (`maestro --version`). Instalação do Maestro: <https://docs.maestro.dev/getting-started/installing-maestro> (no Windows, siga a seção do Windows ou use o WSL).
 
 **Passo a passo:**
 
-1. Backend com o perfil `demo` (na raiz: `docker compose up -d db backend`, ou `SPRING_PROFILES_ACTIVE=demo`); `participante@` precisa estar vinculada ao P1 (T111).
-2. Neste diretório, `npm ci` e, com o emulador aberto, o Expo apontando para a API do emulador:
+1. Inicie um PostgreSQL vazio e o backend com perfil `demo` (na raiz: `docker compose up -d db backend`, ou `SPRING_PROFILES_ACTIVE=demo`); a migration T157 cria os dados de demonstração.
+2. Neste diretório, instale as dependências, gere o APK e execute o fluxo no emulador:
+   ```bash
+   npm ci
+   npx expo prebuild --platform android --non-interactive
+   # Bash
+   (cd android && ./gradlew assembleRelease --no-daemon)
+   adb install -r android/app/build/outputs/apk/release/app-release.apk
+   maestro test --format junit --output maestro-results.xml .maestro/e2e-release2.yaml
+   ```
+   Em PowerShell, substitua o passo Gradle e o caminho do APK por:
+   ```powershell
+   Push-Location android
+   .\gradlew.bat assembleRelease --no-daemon
+   Pop-Location
+   adb install -r android\app\build\outputs\apk\release\app-release.apk
+   ```
+3. Como o RF20 cria uma retirada pendente, recrie o banco demo antes de repetir o fluxo. No CI, cada execução usa um PostgreSQL novo.
+4. Para executar os fluxos legados que ainda usam Expo Go:
    ```bash
    # PowerShell
    $env:EXPO_PUBLIC_API_URL="http://10.0.2.2:8081"; npm start
    # Bash
    EXPO_PUBLIC_API_URL=http://10.0.2.2:8081 npm start
    ```
-3. Em outro terminal, também neste diretório:
+   Em outro terminal:
    ```bash
    maestro test .maestro/fluxo-participante.yaml
    maestro test .maestro/login-perfil-recusado.yaml
-   # RF19 (T128): banco recém-criado antes, o fluxo muda os dados
-   maestro test .maestro/fluxo-solicitacoes.yaml
-   # celular físico ou outro endereço do Expo:
-   maestro test -e EXPO_URL=exp://192.168.0.10:8082 .maestro/fluxo-participante.yaml
-   # gravar vídeo da execução:
-   maestro record .maestro/fluxo-participante.yaml
    ```
-4. As capturas (`takeScreenshot`) caem neste diretório como `rf17-*.png`; mova-as para `docs/imagens/sprint3/` (o `.gitignore` do app ignora as soltas).
+5. As capturas (`takeScreenshot`) caem no diretório de execução do Maestro.
 
 Para inspecionar a tela e achar identificadores: `maestro studio`. A evidência de cada execução fica em [`docs/sprint3/e2e-mobile-evidencia.md`](../../docs/sprint3/e2e-mobile-evidencia.md).
 

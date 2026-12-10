@@ -1,0 +1,143 @@
+name: E2E Mobile (Maestro + Android Emulator)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/ClinicalStudyPB/**'
+      - 'backend/ClinicalStudyPB/**'
+      - '.github/workflows/e2e-mobile.yml'
+
+concurrency:
+  group: e2e-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/clinicalstudypb
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: segredo-ficticio-e2e-clinicalstudy-com-mais-de-256-bits-0123456789
+      SPRING_PROFILES_ACTIVE: demo
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:8081
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: clinicalstudypb
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Habilita KVM para o emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Configura Java 21 para o backend
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/ClinicalStudyPB/pom.xml
+
+      - name: Configura Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/ClinicalStudyPB/package-lock.json
+
+      - name: Empacota e inicia backend com dados demo T157
+        working-directory: backend/ClinicalStudyPB
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -DskipTests package
+          nohup java -jar "$(ls target/*.jar | grep -v original | head -1)" > "$GITHUB_WORKSPACE/backend.log" 2>&1 &
+
+      - name: Aguarda o backend
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8081/v3/api-docs > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend não respondeu em 120 segundos"
+          cat backend.log
+          exit 1
+
+      - name: Instala dependências mobile
+        working-directory: mobile/ClinicalStudyPB
+        run: npm ci
+
+      - name: Configura Java 17 e compila APK autossuficiente
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gera APK release
+        working-directory: mobile/ClinicalStudyPB
+        run: |
+          npx expo prebuild --platform android --non-interactive
+          cd android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Instala Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Executa fluxo Maestro no emulador e grava a tela
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            mkdir -p mobile/ClinicalStudyPB/maestro-artifacts/debug
+            adb install -r mobile/ClinicalStudyPB/android/app/build/outputs/apk/release/app-release.apk
+            adb shell 'screenrecord --time-limit 180 /sdcard/e2e-mobile.mp4 >/dev/null 2>&1 &'
+
+            set +e
+            maestro test mobile/ClinicalStudyPB/.maestro/e2e-release2.yaml \
+              --format junit \
+              --output mobile/ClinicalStudyPB/maestro-artifacts/maestro-results.xml \
+              --debug-output mobile/ClinicalStudyPB/maestro-artifacts/debug
+            test_exit_code=$?
+            set -e
+
+            adb shell pkill -INT screenrecord || true
+            sleep 3
+            adb pull /sdcard/e2e-mobile.mp4 mobile/ClinicalStudyPB/maestro-artifacts/e2e-mobile.mp4 || true
+            exit "$test_exit_code"
+
+      - name: Publica gravação, relatório e logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-mobile-maestro-artifacts
+          path: |
+            mobile/ClinicalStudyPB/maestro-artifacts/
+            backend.log
+          retention-days: 14
+          if-no-files-found: ignore
