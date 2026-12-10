@@ -1,84 +1,198 @@
-# Arquitetura atualizada (T69)
 
-Visão dos componentes ao fim da Sprint 2, com o que cada parte faz e como são verificadas. O detalhamento por camadas e o modelo de dados anteriores estão em [docs/sprint1/arquitetura.md](../sprint1/arquitetura.md).
+# Arquitetura da Release 2
+
+Visão geral da arquitetura do ClinicalStudyPB ao final da Release 2, contemplando as Sprints 1 a 4, os módulos web e mobile, a API REST, a persistência e a integração contínua.
+
+## 1. Visão geral dos componentes
 
 ```mermaid
 flowchart TB
-    subgraph Clientes
-        WEB["Aplicação web<br/>React 19 + TypeScript + Vite<br/>administrador, pesquisador, coordenador"]
-        MOB["Aplicativo mobile<br/>React Native + Expo<br/>participante (só login na Sprint 2)"]
+    subgraph CLIENTES["Camada de apresentação"]
+        WEB["Aplicação Web<br/>React 19 + TypeScript + Vite<br/>Administrador, Pesquisador e Coordenador"]
+        MOBILE["Aplicativo Mobile<br/>React Native + Expo<br/>Participante"]
     end
 
-    subgraph Contrato["Contrato da API"]
-        YAML[("docs/api/openapi-sprint2.yaml")]
-        TIPOS["src/api/schema.d.ts<br/>tipos gerados"]
-        MSW["Mock Service Worker<br/>VITE_USE_MOCKS=true"]
+    subgraph CONTRATO["Contrato e integração"]
+        API["API REST<br/>OpenAPI 3"]
+        YAML2["openapi-sprint2.yaml"]
+        YAML3["openapi-sprint3.yaml"]
+        YAML4["openapi-sprint4.yaml"]
+        TYPES["Tipos TypeScript gerados<br/>schema-sprint3.d.ts<br/>schema-sprint4.d.ts"]
+        MSW["Mock Service Worker<br/>uso em desenvolvimento e testes"]
     end
 
-    subgraph Backend["Backend Spring Boot 4 (Java 21)"]
-        SEC["Segurança<br/>JWT stateless + RBAC @PreAuthorize"]
+    subgraph BACKEND["Backend — Java 21 + Spring Boot"]
+        AUTH["Autenticação e autorização<br/>JWT + RBAC + @PreAuthorize"]
         CTRL["Controllers REST<br/>/api/..."]
-        SVC["Services<br/>regras de negócio e transações"]
-        DOM["Domínio<br/>entidades + RegraElegibilidade + MaquinaEstadosEstudo"]
-        REPO["Repositórios Spring Data JPA"]
-        SEC --> CTRL --> SVC --> DOM
-        SVC --> REPO
+        SERVICES["Services<br/>regras de negócio e transações"]
+        DOMAIN["Domínio<br/>entidades, enums e regras"]
+        REPO["Repositórios<br/>Spring Data JPA"]
+        AUTH --> CTRL
+        CTRL --> SERVICES
+        SERVICES --> DOMAIN
+        SERVICES --> REPO
     end
 
-    DB[("PostgreSQL<br/>migrations Flyway V1 a V5")]
+    DB[("PostgreSQL 16<br/>persistência relacional")]
+    MIG["Flyway<br/>migrations V1 a V7"]
+    
+    WEB -->|"HTTPS + Bearer JWT"| API
+    MOBILE -->|"HTTPS + Bearer JWT"| API
+    API --> AUTH
 
-    WEB -->|"HTTPS + Bearer JWT"| SEC
-    MOB -->|"HTTPS + Bearer JWT"| SEC
+    YAML2 --> API
+    YAML3 --> API
+    YAML4 --> API
+    YAML3 --> TYPES
+    YAML4 --> TYPES
+    TYPES --> WEB
+    TYPES --> MOBILE
+    MSW -.-> WEB
+
     REPO --> DB
+    MIG --> DB
 
-    YAML -->|"npm run api:tipos"| TIPOS
-    TIPOS --> WEB
-    MSW -.->|"substitui a API em desenvolvimento e testes"| WEB
-    YAML -.->|"ContratoOpenApiTest compara com /v3/api-docs"| CTRL
-
-    subgraph CI["GitHub Actions"]
-        J1["Backend: testes + JaCoCo (resumo e artefato)"]
-        J2["Backend no PostgreSQL real"]
-        J3["Web: lint, Vitest, build"]
-        J4["E2E: Playwright com PostgreSQL + backend + web"]
-        J5["Mobile: lint e tipos"]
+    subgraph CI["Integração contínua — GitHub Actions"]
+        CI1["Backend<br/>Maven + testes + JaCoCo"]
+        CI2["Backend com PostgreSQL<br/>integração e migrations"]
+        CI3["Web<br/>lint + Vitest + build"]
+        CI4["E2E Web<br/>Playwright"]
+        CI5["Mobile<br/>lint + verificação de tipos"]
+        CI6["Ambiente Docker<br/>backend + web + banco"]
     end
-    J4 -.-> WEB
-    J4 -.-> Backend
-    J2 -.-> DB
+
+    CI1 -.-> BACKEND
+    CI2 -.-> DB
+    CI3 -.-> WEB
+    CI4 -.-> WEB
+    CI4 -.-> BACKEND
+    CI5 -.-> MOBILE
+    CI6 -.-> DB
 ```
 
-| Parte | Observação |
+## 2. Responsabilidade das camadas
+
+| Camada | Responsabilidade |
 |---|---|
-| Autenticação | `POST /api/auth/login` devolve um JWT (HS256, 30 minutos); `GET /api/auth/me` devolve o usuário do token |
-| Autorização | Matriz por perfil em `security/Permissoes`; sem token 401, perfil sem permissão 403 |
-| Erros | `{"erro", "codigo?"}`; 409 para regra de negócio violada, sempre com `codigo` |
-| Concorrência | A inclusão de participantes e a geração do código do candidato bloqueiam o estudo (`PESSIMISTIC_WRITE`) |
-| Cobertura | JaCoCo mede domínio e serviços; mínimo de 80% de linhas, com bloqueio ligado no CI (`COBERTURA_BLOQUEAR: 'true'`) |
+| Web | Interface da equipe do estudo: administração, planejamento, recrutamento, acompanhamento, painel e relatórios. |
+| Mobile | Interface do participante: consulta de estudos e visitas, confirmação de presença, pedido de reagendamento e pedido de retirada. |
+| API REST | Comunicação entre os clientes e o backend, com contrato documentado em OpenAPI 3. |
+| Controllers | Receber requisições HTTP, validar dados de entrada, aplicar autorização e encaminhar operações aos serviços. |
+| Services | Executar regras de negócio, coordenar operações e controlar transações. |
+| Domínio | Representar entidades, enums, estados e regras de negócio do sistema. |
+| Repositórios | Persistir e consultar entidades usando Spring Data JPA. |
+| PostgreSQL | Armazenar usuários, estudos, candidatos, participações, visitas, resultados e solicitações. |
+| Flyway | Controlar a evolução do banco por migrations versionadas. |
 
-## Implantação com Docker Compose (T67)
+## 3. Módulos funcionais
 
-O `docker-compose.yml` sobe o ambiente completo, sem mocks, com um comando (`docker compose up --build -d --wait`):
-
-```mermaid
-flowchart LR
-    NAV["Navegador<br/>http://localhost:5173"]
-    subgraph COMPOSE["docker compose (name: clinicalstudypb)"]
-        WEBC["web<br/>build do Vite servido por nginx<br/>porta 5173 → 80"]
-        BACK["backend<br/>Spring Boot (JRE 21)<br/>porta 8081"]
-        DBC[("db<br/>PostgreSQL 16<br/>porta 5433 → 5432<br/>volume dados-postgres")]
-    end
-    NAV -->|"HTML e JS"| WEBC
-    NAV -->|"API REST + Bearer JWT<br/>(VITE_API_URL, CORS_ALLOWED_ORIGINS)"| BACK
-    BACK -->|"JDBC + Flyway<br/>perfil demo: db/demo"| DBC
-    WEBC -.->|"depende de (healthcheck)"| BACK
-    BACK -.->|"depende de (healthcheck)"| DBC
-```
-
-| Serviço | Imagem | Observação |
+| Módulo | Requisitos | Principais responsabilidades |
 |---|---|---|
-| `db` | `postgres:16-alpine` | Healthcheck com `pg_isready`; dados no volume `dados-postgres` (`docker compose down -v` apaga) |
-| `backend` | Dockerfile em dois estágios (Maven + JDK 21, depois JRE 21 sem root) | Perfil `demo` por padrão (migrations e dados fictícios); `prod` só com as migrations |
-| `web` | Dockerfile em dois estágios (Node 22, depois nginx) | `VITE_API_URL` é o endereço da API **visto pelo navegador**; o nginx devolve o `index.html` nas rotas do React Router |
+| Acesso e estudos | RF01–RF04 | Usuários, autenticação, autorização e cadastro de estudos. |
+| Planejamento | RF05–RF07 | Critérios, visitas previstas, atividades e estados do estudo. |
+| Recrutamento | RF08–RF11 | Candidatos, elegibilidade, consentimento e inclusão. |
+| Acompanhamento | RF12–RF16 | Agendamento, desfecho, resultados, histórico e retirada. |
+| Aplicativo do participante | RF17–RF20 | Estudos, visitas, confirmação de presença e solicitações. |
+| Gestão e relatórios | RF21–RF22 | Indicadores do estudo e relatórios de recrutamento e acompanhamento. |
 
-O app mobile fica fora do Docker (o Expo roda no dispositivo ou emulador) e aponta para `http://<IP-da-máquina>:8081`. No CI, o job "Ambiente Docker (T67)" sobe este compose e roda `scripts/verificar-ambiente.py` e `scripts/verificar-recrutamento.py`.
+## 4. Segurança e autorização
+
+A API utiliza autenticação por JWT e autorização baseada nos perfis do sistema.
+
+- Administrador: gerenciamento de usuários.
+- Pesquisador: planejamento, consulta de dados, registro de resultados e consulta de indicadores e relatórios.
+- Coordenador: recrutamento, agendamento, desfechos, retirada e atendimento das solicitações.
+- Participante: acesso restrito aos próprios dados pelo aplicativo.
+
+As permissões são aplicadas nos controllers por meio de `@PreAuthorize` e das constantes da classe `security/Permissoes`.
+
+Respostas de segurança:
+- `401`: usuário não autenticado ou token inválido.
+- `403`: perfil sem permissão para a operação.
+
+## 5. Persistência e evolução do banco
+
+O PostgreSQL armazena os dados do sistema. O Flyway executa migrations versionadas para criar e alterar as estruturas.
+
+As migrations da Release 2 utilizam a sequência `V7_*`, pois o banco já possuía migrations da Sprint 3 na faixa `V6_*`.
+
+Os dados fictícios de demonstração ficam em scripts repetíveis no diretório `backend/ClinicalStudyPB/src/main/resources/db/demo/` e são carregados pelo perfil `demo`.
+
+## 6. Contrato da API
+
+A API segue o padrão OpenAPI 3 e possui contratos separados por evolução das entregas:
+
+- `docs/api/openapi-sprint2.yaml`
+- `docs/api/openapi-sprint3.yaml`
+- `docs/api/openapi-sprint4.yaml`
+
+O Swagger UI permite consultar as operações e testar endpoints autenticados utilizando Bearer JWT.
+
+Os tipos utilizados pelos clientes TypeScript são gerados a partir dos contratos OpenAPI.
+
+## 7. Testes e qualidade
+
+A integração contínua é executada pelo GitHub Actions.
+
+| Verificação | Objetivo |
+|---|---|
+| Testes do backend | Validar regras de negócio, serviços e endpoints. |
+| JaCoCo | Medir a cobertura de linhas e ramos do código de negócio. |
+| Backend com PostgreSQL | Verificar migrations e consultas no banco real. |
+| Vitest | Testar componentes e funcionalidades da aplicação web. |
+| Playwright | Executar testes ponta a ponta da aplicação web. |
+| Mobile | Verificar lint e tipos do aplicativo. |
+| Docker | Validar a inicialização integrada do banco, backend e web. |
+
+O projeto adota meta mínima de 80% de cobertura de linhas do código de negócio do backend, configurada para bloquear o CI quando não atingida.
+
+## 8. Tecnologias principais
+
+| Parte | Tecnologias |
+|---|---|
+| Backend | Java 21, Spring Boot, Maven, Spring Security, Spring Data JPA |
+| Web | React 19, TypeScript, Vite |
+| Mobile | React Native, Expo |
+| Banco de dados | PostgreSQL 16 |
+| Migrações | Flyway |
+| Contrato da API | OpenAPI 3, Swagger UI |
+| Testes backend | JUnit, Spring Boot Test, JaCoCo |
+| Testes web | Vitest, Playwright |
+| Integração contínua | GitHub Actions |
+| Ambiente integrado | Docker Compose |
+
+## 9. Organização do repositório
+
+```text
+ClinicalStudyPB/
+├── backend/
+│   └── ClinicalStudyPB/
+│       └── src/
+│           ├── main/java/UEPB/ESWII/ClinicalStudyPB/
+│           │   ├── config/
+│           │   ├── controller/
+│           │   ├── domain/
+│           │   ├── repository/
+│           │   ├── security/
+│           │   └── service/
+│           └── main/resources/
+│               └── db/
+│                   ├── migration/
+│                   └── demo/
+├── web/
+│   └── ClinicalStudyPB/
+├── mobile/
+│   └── ClinicalStudyPB/
+├── docs/
+│   ├── api/
+│   ├── diagramas/
+│   ├── design/
+│   ├── sprint3/
+│   ├── sprint4/
+│   └── testes/
+├── releases/
+├── scripts/
+├── docker-compose.yml
+└── .github/
+    └── workflows/
+```
