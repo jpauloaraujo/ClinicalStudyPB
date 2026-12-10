@@ -101,10 +101,10 @@ async function coordenadorCadastraEAvalia(browser: Browser, titulo: string) {
   return { contexto, pagina, codigo, nome, ficha, estudo, candidatos }
 }
 
-test.describe('fluxo completo da Release 1', () => {
+test.describe('fluxo completo da Release 1', { tag: '@regressao' }, () => {
   test.use(comoPerfil('PESQUISADOR'))
 
-  test('o pesquisador planeja e abre o recrutamento; o coordenador cadastra o candidato e o avalia como elegível', async ({
+  test('o pesquisador planeja e abre o recrutamento; o coordenador cadastra o candidato e o avalia como elegível', { tag: '@smoke' }, async ({
     browser,
     page,
     paginaEstudos,
@@ -117,7 +117,7 @@ test.describe('fluxo completo da Release 1', () => {
     await coordenador.contexto.close()
   })
 
-  test('fluxo completo: consentimento, inclusão, participante na lista e contador de vagas', async ({
+  test('fluxo completo: consentimento, inclusão, participante na lista e contador de vagas', { tag: '@smoke' }, async ({
     browser,
     page,
     paginaEstudos,

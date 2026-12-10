@@ -142,9 +142,10 @@ jobs:
       - name: Build (inclui verificação de tipos)
         run: npm run build
 
-  # T65: testes E2E do web com Playwright contra backend e PostgreSQL reais
+  # Suite histórica nas atualizações da develop; PRs/main usam o workflow e2e-web.yml.
   e2e:
-    name: E2E (Playwright)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    name: E2E (Playwright, develop)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:

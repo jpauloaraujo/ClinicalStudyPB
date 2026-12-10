@@ -17,10 +17,10 @@ export default defineConfig({
   outputDir: 'test-results',
   timeout: 30_000,
   expect: { timeout: 5_000 },
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: noCI,
   retries: noCI ? 2 : 0,
-  workers: noCI ? 2 : undefined,
+  workers: noCI ? 1 : undefined,
   reporter: noCI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],

@@ -5,7 +5,7 @@ import { comoPerfil, expect, test } from '../fixtures'
 // Controle de acesso por perfil na web (RQ-13 da T66, RF03). O backend também recusa (403); aqui se prova o
 // que cada perfil enxerga.
 
-test.describe('pesquisador', () => {
+test.describe('pesquisador', { tag: '@regressao' }, () => {
   test.use(comoPerfil('PESQUISADOR'))
 
   test('vê Critérios, Visitas, Participantes e Agenda (estas duas em leitura) e o botão de avançar, mas não Candidatos', async ({ page, paginaEstudo }) => {
@@ -28,10 +28,16 @@ test.describe('pesquisador', () => {
     await page.goto(`/estudos/${estudoId}/candidatos`)
 
     await expect(page.getByText(/acesso negado/i).first()).toBeVisible()
+    const apiDePermissao = await ApiE2E.como('PESQUISADOR')
+    try {
+      expect(await apiDePermissao.statusDaCriacaoDeCandidato(estudoId)).toBe(403)
+    } finally {
+      await apiDePermissao.encerrar()
+    }
   })
 })
 
-test.describe('coordenador', () => {
+test.describe('coordenador', { tag: '@regressao' }, () => {
   test.use(comoPerfil('COORDENADOR'))
 
   test('vê Candidatos, Participantes e Agenda, mas não Critérios, Visitas nem o botão de avançar o estado', async ({
@@ -52,7 +58,7 @@ test.describe('coordenador', () => {
   })
 })
 
-test.describe('administrador', () => {
+test.describe('administrador', { tag: '@regressao' }, () => {
   test.use(comoPerfil('ADMINISTRADOR'))
 
   test('não acessa os estudos: o menu só tem Início e Usuários e a URL de estudos mostra acesso negado', async ({ page }) => {
