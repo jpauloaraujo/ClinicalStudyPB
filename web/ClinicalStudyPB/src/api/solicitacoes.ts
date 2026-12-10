@@ -1,9 +1,11 @@
 import { api } from '../services/api'
 import type {
   AtendimentoRequest,
+  EfetivacaoRetiradaRequest,
   ContagemPendentesResponse,
   PaginaSolicitacoes,
   RecusaRequest,
+  RetiradaResponse,
   SituacaoSolicitacao,
   SolicitacaoResponse,
   TipoSolicitacao,
@@ -27,4 +29,7 @@ export const solicitacoesApi = {
     (await api.post<SolicitacaoResponse>(`/api/solicitacoes/${solicitacaoId}/atendimento`, dados)).data,
   recusar: async (solicitacaoId: string, dados: RecusaRequest) =>
     (await api.post<SolicitacaoResponse>(`/api/solicitacoes/${solicitacaoId}/recusa`, dados)).data,
+  // Efetiva o pedido de retirada feito pelo participante no app (RF20, T138/T140)
+  efetivarRetirada: async (solicitacaoId: string, dados: EfetivacaoRetiradaRequest) =>
+    (await api.post<RetiradaResponse>(`/api/solicitacoes/${solicitacaoId}/retirada`, dados)).data,
 }

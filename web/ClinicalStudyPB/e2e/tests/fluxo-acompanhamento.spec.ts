@@ -36,8 +36,8 @@ async function abrirComo(browser: Browser, perfil: 'COORDENADOR' | 'PESQUISADOR'
   return { contexto, pagina, ficha: new FichaParticipantePage(pagina) }
 }
 
-test.describe('fluxo de acompanhamento completo (RF12 a RF15)', () => {
-  test('o coordenador agenda e registra a realização, o pesquisador registra o resultado e o histórico mostra tudo', async ({
+test.describe('fluxo de acompanhamento completo (RF12 a RF15)', { tag: '@regressao' }, () => {
+  test('o coordenador agenda e registra a realização, o pesquisador registra o resultado e o histórico mostra tudo', { tag: '@smoke' }, async ({
     browser,
   }) => {
     let cenario!: Cenario

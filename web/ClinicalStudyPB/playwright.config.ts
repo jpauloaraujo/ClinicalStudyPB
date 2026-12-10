@@ -17,16 +17,20 @@ export default defineConfig({
   outputDir: 'test-results',
   timeout: 30_000,
   expect: { timeout: 5_000 },
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: noCI,
   retries: noCI ? 2 : 0,
-  workers: noCI ? 2 : undefined,
+  workers: noCI ? 1 : undefined,
   reporter: noCI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],
   use: {
     baseURL: process.env.E2E_BASE_URL,
     locale: 'pt-BR',
+    // O navegador usa o mesmo fuso do centro (app.fuso-horario do backend). Sem isso, o "hoje" das telas sai no fuso
+    // da máquina (UTC no CI) e, entre 21h e meia-noite de Brasília, cai no dia seguinte ao do servidor: a data padrão
+    // do diálogo de retirada vira "futura" e o backend recusa com DATA_RETIRADA_FUTURA.
+    timezoneId: process.env.APP_FUSO_HORARIO ?? 'America/Recife',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

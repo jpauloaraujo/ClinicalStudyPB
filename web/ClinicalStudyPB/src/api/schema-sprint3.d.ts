@@ -146,7 +146,12 @@ export interface paths {
         /**
          * Agenda do estudo por período e situação
          * @description Visitas agendadas de todos os participantes do estudo, paginadas e ordenadas por data e hora. Os filtros
-         *     `de` e `ate` (datas, inclusivas), `situacao` e `confirmada` são opcionais.
+         *     `de` e `ate` (datas, inclusivas), `situacao`, `confirmada` e `atrasada` são opcionais.
+         *
+         *     `atrasada` (Sprint 4, T146) usa as definições do painel do estudo (RF21): só visitas `AGENDADA` de
+         *     participantes ativos, com data e hora anterior a agora (`true`) ou maior ou igual a agora (`false`). Assim o
+         *     total da lista é o mesmo dos cartões "Atrasadas" e "Pendentes". Junto de `situacao` diferente de `AGENDADA`
+         *     responde 400 `PARAMETRO_INVALIDO`.
          *
          *     Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
          */
@@ -762,6 +767,26 @@ export interface components {
             situacao: components["schemas"]["SituacaoParticipacao"];
             /** @description Dados da retirada; nulo enquanto o participante estiver ativo. */
             retirada?: components["schemas"]["RetiradaDoHistorico"] | null;
+            /** @description Pedido de retirada pendente feito pelo participante pelo app (RF20, T140); nulo se não há. Sai das solicitações que a consulta já carrega, sem consulta a mais. */
+            pedidoRetirada?: components["schemas"]["PedidoRetiradaDoHistorico"] | null;
+        };
+        /** @description Pedido de retirada pendente do participante, mostrado na ficha e usado para efetivar a retirada (T140). */
+        PedidoRetiradaDoHistorico: {
+            /**
+             * Format: uuid
+             * @description Id da solicitação, usado em POST /api/solicitacoes/{id}/retirada.
+             */
+            solicitacaoId: string;
+            /**
+             * @description Motivo informado no app; nulo quando o participante não o informou.
+             * @example Mudança de cidade
+             */
+            motivo?: string | null;
+            /**
+             * Format: date-time
+             * @description Quando o pedido foi feito.
+             */
+            criadoEm: string;
         };
         /** @description Resumo da retirada do participante exibido na ficha e no histórico. */
         RetiradaDoHistorico: {
@@ -958,6 +983,19 @@ export interface components {
             /** Format: date */
             dataRetirada: string;
         };
+        /**
+         * @description Pedido de retirada pendente da participação (RF20): só o identificador e quando foi feito. O motivo não é
+         *     repetido aqui: o app o conhece do pedido (`GET /api/me/pedidos`, contrato da Sprint 4).
+         */
+        PedidoRetiradaPendenteDoMeuEstudo: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-08T09:30:00-03:00
+             */
+            criadoEm: string;
+        };
         /** @description Detalhe de um estudo do participante logado (os campos de `MeuEstudoResponse` mais os abaixo). */
         MeuEstudoDetalheResponse: {
             /** Format: uuid */
@@ -980,6 +1018,14 @@ export interface components {
             /** @description Nome do responsável pelo estudo. */
             responsavelNome: string;
             retirada?: components["schemas"]["RetiradaDoMeuEstudo"] | null;
+            /** @description Pedido de retirada pendente da participação; nulo se não houver (T137, RF20). */
+            pedidoRetiradaPendente?: components["schemas"]["PedidoRetiradaPendenteDoMeuEstudo"] | null;
+            /**
+             * @description O app pode mostrar o botão **Solicitar retirada**: estudo não encerrado, participação ativa e sem pedido de
+             *     retirada pendente. É a mesma regra que o servidor aplica ao pedido (`POST /api/me/estudos/{estudoId}/pedido-retirada`),
+             *     então o botão e o 409 não divergem.
+             */
+            podeSolicitarRetirada: boolean;
         };
         /**
          * @description Visita do participante logado, para o app (RF18). Traz só os **nomes** das atividades previstas e **nenhum
@@ -1437,6 +1483,8 @@ export interface operations {
                 situacao?: components["schemas"]["SituacaoVisita"];
                 /** @description Filtra por presença confirmada pelo participante (`true`: somente confirmadas; `false`: somente não confirmadas). */
                 confirmada?: boolean;
+                /** @description Visitas `AGENDADA` de participantes ativos antes de agora (`true`) ou a partir de agora (`false`). Só combina com `situacao=AGENDADA`. */
+                atrasada?: boolean;
                 /** @description Página, base 0. */
                 pagina?: number;
                 /** @description Itens por página (máximo 100). */

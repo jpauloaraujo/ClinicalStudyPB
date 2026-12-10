@@ -75,7 +75,7 @@ async function abrirComo(browser: Browser, perfil: 'COORDENADOR' | 'PESQUISADOR'
   }
 }
 
-test.describe('retirada de participante (RF16)', () => {
+test.describe('retirada de participante (RF16)', { tag: '@regressao' }, () => {
   test('o coordenador registra a retirada, visitas futuras são canceladas, ações somem e as vagas permanecem ocupadas', async ({
     browser,
   }) => {

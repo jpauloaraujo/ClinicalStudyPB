@@ -12,7 +12,7 @@ import { comoPerfil, expect, test } from '../fixtures'
 // mensagem de vagas esgotadas. O estudo, os candidatos elegíveis e o consentimento são preparados pela API
 // (helpers de support/api.ts); a inclusão e o bloqueio são provados pela interface.
 
-test.describe('limite de vagas', () => {
+test.describe('limite de vagas', { tag: '@regressao' }, () => {
   test.use(comoPerfil('COORDENADOR'))
 
   test('com uma vaga, o primeiro candidato é incluído ("1 de 1") e o segundo é bloqueado por vagas esgotadas', async ({ page }) => {

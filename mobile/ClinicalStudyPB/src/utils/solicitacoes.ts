@@ -2,7 +2,7 @@ import type { MinhaSolicitacao } from '@/api/solicitacoes';
 import type { MinhaVisita } from '@/api/visitas';
 import type { TomSelo } from '@/components/Selo';
 import { ErroApi } from '@/api/erro';
-import { formatarDataHora } from './datas';
+import { formatarData, formatarDataHora } from './datas';
 import { mensagemDaConsulta } from './erros';
 
 // Regras do RF19 no app (T126). Aqui só há texto e classificação: quem decide o que é permitido é o servidor
@@ -19,6 +19,11 @@ export const MENSAGEM_POR_CODIGO: Record<string, string> = {
   RETIRADA_PENDENTE: 'Há um pedido de retirada em análise; por isso esta ação está bloqueada.',
   PRESENCA_JA_CONFIRMADA: 'Sua presença nesta visita já foi confirmada.',
   PEDIDO_REAGENDAMENTO_PENDENTE: 'Já existe um pedido de reagendamento aguardando resposta para esta visita.',
+  // RF20 (T139): pedido de retirada
+  ESTUDO_ENCERRADO: 'Este estudo foi encerrado; não é possível pedir a retirada.',
+  PARTICIPANTE_JA_RETIRADO: 'Sua participação neste estudo já foi encerrada.',
+  PEDIDO_RETIRADA_PENDENTE: 'Você já tem um pedido de retirada aguardando resposta.',
+  CIENCIA_OBRIGATORIA: 'Marque que você entende os efeitos para enviar o pedido.',
 };
 
 /** Conflito de regra (409): a situação da visita mudou e a tela precisa ser atualizada. */
@@ -86,6 +91,23 @@ export function textoPresencaConfirmada(visita: MinhaVisita): string | null {
 
 export const MSG_PEDIDO_ENVIADO = 'Pedido enviado. Aguarde a resposta do coordenador.';
 export const MSG_VISITA_FORA_DAS_PROXIMAS = 'Esta visita não está mais entre as próximas.';
+
+// ---- Retirada voluntária (RF20, T139) ----
+// Texto neutro: não incentiva o participante a desistir nem a continuar (cuidado da T139).
+export const EFEITOS_DA_RETIRADA = [
+  'As visitas futuras agendadas serão canceladas.',
+  'Sua participação no estudo será encerrada.',
+  'O histórico das visitas e dos resultados já registrados é mantido.',
+  'A retirada só vale depois que o coordenador do estudo a efetivar.',
+];
+export const MSG_RETIRADA_ENVIADA = 'Pedido de retirada enviado. O coordenador vai analisá-lo.';
+export const MSG_RETIRADA_EM_ANALISE_NA_VISITA =
+  'Há um pedido de retirada deste estudo em análise; por isso confirmar presença e pedir reagendamento estão indisponíveis.';
+
+/** "Retirada solicitada em 24/11/2026" (RQ-T139-06). Só a data do pedido; o motivo nunca aparece (RQ-T137-03). */
+export function textoRetiradaSolicitada(pedido: { criadoEm: string }): string {
+  return `Retirada solicitada em ${formatarData(pedido.criadoEm)}`;
+}
 
 // ---- Pedidos (RQ-T126-07). Valor desconhecido aparece como veio, sem quebrar a tela. ----
 const ROTULO_TIPO: Record<string, string> = { REAGENDAMENTO: 'Reagendamento', RETIRADA: 'Retirada do estudo' };

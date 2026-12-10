@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { retiradaApi } from '../../../../api/retirada'
+import { solicitacoesApi } from '../../../../api/solicitacoes'
 import type { RetiradaResponse, VisitaDoHistorico } from '../../../../api/tipos'
 import { erroHttp } from '../../../../test/ambiente'
 import { DialogoRetirada, type ParticipanteParaRetirada } from './DialogoRetirada'
@@ -9,7 +10,10 @@ import { cancelada, participacaoId, retorno60, triagem } from './historicoFixtur
 
 vi.mock('../../../../api/retirada', () => ({ retiradaApi: { registrar: vi.fn(), buscar: vi.fn() } }))
 
+vi.mock('../../../../api/solicitacoes', () => ({ solicitacoesApi: { efetivarRetirada: vi.fn() } }))
+
 const registrar = vi.mocked(retiradaApi.registrar)
+const efetivarRetirada = vi.mocked(solicitacoesApi.efetivarRetirada)
 
 const participante: ParticipanteParaRetirada = {
   participacaoId,
@@ -257,5 +261,79 @@ describe('DialogoRetirada (T104)', () => {
     await userEvent.keyboard('{Escape}')
     expect(aoFechar).toHaveBeenCalledTimes(2)
     expect(registrar).not.toHaveBeenCalled()
+  })
+})
+
+describe('DialogoRetirada com pedido do participante (T140)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    efetivarRetirada.mockResolvedValue(respostaRetirada)
+  })
+
+  function abrirComPedido(motivo: string | null, extra: Partial<Parameters<typeof DialogoRetirada>[0]> = {}) {
+    const aoFechar = vi.fn()
+    const aoRetirar = vi.fn()
+    render(
+      <DialogoRetirada
+        participante={participante}
+        visitas={[triagem, visitaFutura1]}
+        pedido={{ solicitacaoId: 'sol-9', motivo }}
+        aoFechar={aoFechar}
+        aoRetirar={aoRetirar}
+        {...extra}
+      />,
+    )
+    return { aoFechar, aoRetirar }
+  }
+
+  it('preenche o motivo do pedido e fixa o solicitante como Participante', () => {
+    abrirComPedido('Mudança de cidade')
+
+    expect(screen.getByLabelText('Motivo da retirada')).toHaveValue('Mudança de cidade')
+    expect(screen.getByLabelText('Quem solicitou')).toHaveValue('PARTICIPANTE')
+    expect(screen.getByLabelText('Quem solicitou')).toBeDisabled()
+  })
+
+  it.each([null, '', '  abc '])('usa o motivo padrão quando o pedido tem motivo %j', (motivo) => {
+    abrirComPedido(motivo)
+
+    expect(screen.getByLabelText('Motivo da retirada')).toHaveValue(
+      'Retirada solicitada pelo participante pelo aplicativo',
+    )
+  })
+
+  it('envia pela operação 9 (sem solicitante) e não pelo RF16', async () => {
+    const { aoRetirar, aoFechar } = abrirComPedido('Mudança de cidade')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar retirada' }))
+
+    expect(efetivarRetirada).toHaveBeenCalledWith('sol-9', { motivo: 'Mudança de cidade', dataRetirada: hojeLocal() })
+    expect(registrar).not.toHaveBeenCalled()
+    expect(aoRetirar).toHaveBeenCalledWith(respostaRetirada)
+    expect(aoFechar).toHaveBeenCalled()
+  })
+
+  it('aceita um envio injetado no lugar dos padrões', async () => {
+    const enviar = vi.fn().mockResolvedValue(respostaRetirada)
+    abrirComPedido('Mudança de cidade', { enviar })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar retirada' }))
+
+    expect(enviar).toHaveBeenCalledWith({
+      motivo: 'Mudança de cidade',
+      solicitante: 'PARTICIPANTE',
+      dataRetirada: hojeLocal(),
+    })
+    expect(efetivarRetirada).not.toHaveBeenCalled()
+  })
+
+  it('não mostra aviso de reagendamentos quando não há pedidos pendentes', async () => {
+    abrirComPedido('Mudança de cidade')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/reagendamento/)
   })
 })

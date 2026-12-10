@@ -35,6 +35,7 @@ function Navegacao() {
       <Stack.Protected guard={!!usuario}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="estudos/[estudoId]" options={telaInterna('Estudo')} />
+        <Stack.Screen name="estudos/retirada" options={telaInterna('Solicitar retirada')} />
         <Stack.Screen name="visitas/[visitaId]" options={telaInterna('Visita')} />
         <Stack.Screen name="visitas/reagendar" options={telaInterna('Pedir reagendamento')} />
         <Stack.Screen name="pedidos" options={telaInterna('Meus pedidos')} />

@@ -12,6 +12,21 @@ type Corpo = Record<string, unknown>
 
 let sequenciaContaParticipante = 0
 
+/** Fuso do centro (app.fuso-horario do backend). O runner do CI usa UTC: "hoje" nunca vem do relógio local. */
+export const FUSO_DO_CENTRO = 'America/Recife'
+
+/**
+ * aaaa-mm-dd daqui a `dias` dias no fuso do centro (T149, ajuste 17). Entre 21h e meia-noite de Recife o dia em UTC
+ * já é o seguinte, e uma data calculada no relógio do runner cairia um dia adiante da do servidor.
+ */
+export function hojeNoFusoDoCentro(dias = 0): string {
+  const [ano, mes, dia] = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO_DO_CENTRO })
+    .format(new Date())
+    .split('-')
+    .map(Number)
+  return new Date(Date.UTC(ano, mes - 1, dia + dias)).toISOString().slice(0, 10)
+}
+
 export type ContaParticipanteE2E = {
   participacaoId: string
   codigo: string
@@ -93,6 +108,13 @@ export class ApiE2E {
 
   async encerrar() {
     await this.contexto.dispose()
+  }
+
+  async statusDaCriacaoDeCandidato(estudoId: string): Promise<number> {
+    const resposta = await this.contexto.post(`/api/estudos/${estudoId}/candidatos`, {
+      data: { nomeFicticio: 'Candidato E2E sem permissão', dataNascimento: '1990-04-12' },
+    })
+    return resposta.status()
   }
 
   private async chamar(metodo: 'post' | 'put' | 'get', url: string, dados?: Corpo, esperado = [200, 201]) {
@@ -375,6 +397,24 @@ export class ApiE2E {
     return (await resposta.json()) as MinhaSolicitacaoApi[]
   }
 
+  /** (Como participante) pede a retirada voluntária do estudo, ciente dos efeitos (RF20, T137). */
+  async pedirRetirada(estudoId: string, motivo?: string): Promise<MinhaSolicitacaoApi> {
+    const corpo: Corpo = motivo ? { cienteDosEfeitos: true, motivo } : { cienteDosEfeitos: true }
+    const resposta = await this.chamar('post', `/api/me/estudos/${estudoId}/pedido-retirada`, corpo)
+    return (await resposta.json()) as MinhaSolicitacaoApi
+  }
+
+  /** (Como participante) detalhe do próprio estudo: situação da participação e pedido de retirada pendente (RF20). */
+  async meuEstudo(estudoId: string) {
+    const resposta = await this.chamar('get', `/api/me/estudos/${estudoId}`)
+    return (await resposta.json()) as {
+      estudoId: string
+      situacaoParticipacao: 'ATIVO' | 'RETIRADO'
+      podeSolicitarRetirada: boolean
+      pedidoRetiradaPendente: { id: string; criadoEm: string } | null
+    }
+  }
+
   /** (Como coordenador) registra a retirada do participante (RF16). */
   async retirar(
     participacaoId: string,
@@ -392,6 +432,46 @@ export class ApiE2E {
       solicitante: string
       dataRetirada: string
       visitasCanceladas: number
+    }
+  }
+
+  /**
+   * (Como coordenador) cria uma visita atrasada pela própria API (T149, ajuste 17): agenda a visita prevista para hoje
+   * às 00:00 no fuso do centro. O servidor só recusa datas anteriores a hoje, então o agendamento é aceito e já nasce
+   * com data e hora passadas. A visita prevista precisa ter a janela no dia da inclusão (dia 0, tolerância 0).
+   */
+  async visitaAtrasada(participacaoId: string, visitaPlanejadaId: string): Promise<string> {
+    return this.agendar(participacaoId, visitaPlanejadaId, `${hojeNoFusoDoCentro()}T00:00`)
+  }
+
+  /** (Pesquisador ou coordenador) indicadores do estudo, para o teste comparar a tela com a API (RF21). */
+  async painel(estudoId: string) {
+    const resposta = await this.chamar('get', `/api/estudos/${estudoId}/painel`)
+    return (await resposta.json()) as {
+      candidatos: Record<string, number>
+      participantes: { ativos: number; retirados: number; limite: number; vagasRestantes: number }
+      visitas: Record<string, number>
+      pedidos: { reagendamentoPendentes: number; retiradaPendentes: number }
+    }
+  }
+
+  /** (Pesquisador ou coordenador) relatório do estudo, para o teste comparar a tela com a API (RF22). */
+  async relatorio(estudoId: string, periodo?: { de?: string; ate?: string }) {
+    const consulta = new URLSearchParams()
+    if (periodo?.de) consulta.set('de', periodo.de)
+    if (periodo?.ate) consulta.set('ate', periodo.ate)
+    const sufixo = consulta.size > 0 ? `?${consulta}` : ''
+    const resposta = await this.chamar('get', `/api/estudos/${estudoId}/relatorio${sufixo}`)
+    return (await resposta.json()) as {
+      cabecalho: { titulo: string; geradoPor: string; periodoDe: string | null; periodoAte: string | null }
+      recrutamento: {
+        cadastrados: number
+        avaliados: number
+        elegiveis: number
+        comConsentimento: number
+        incluidos: number
+      }
+      acompanhamento: { totais: Record<string, number>; taxaComparecimento: number | null }
     }
   }
 

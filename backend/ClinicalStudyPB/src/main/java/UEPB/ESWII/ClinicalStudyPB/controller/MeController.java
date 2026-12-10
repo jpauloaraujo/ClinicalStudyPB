@@ -24,6 +24,7 @@ import UEPB.ESWII.ClinicalStudyPB.controller.dto.MeuEstudoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.MinhaSolicitacaoResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.MinhaVisitaResponse;
 import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoReagendamentoRequest;
+import UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaRequest;
 import UEPB.ESWII.ClinicalStudyPB.security.Permissoes;
 import UEPB.ESWII.ClinicalStudyPB.service.MeusEstudosService;
 import UEPB.ESWII.ClinicalStudyPB.service.MinhasVisitasService;
@@ -175,5 +176,41 @@ public class MeController {
                     + "motivo da retirada nunca é exposto. Perfis: só PARTICIPANTE; os demais recebem 403.")
     public MeuEstudoDetalheResponse estudo(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID estudoId) {
         return meusEstudos.detalhar(Autenticacao.idDe(jwt), estudoId);
+    }
+
+    @PostMapping("/estudos/{estudoId}/pedido-retirada")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Solicitar retirada voluntária de um estudo",
+            description = "Regra 4 (RF20): registra um pedido de retirada PENDENTE do participante logado no estudo "
+                    + "informado, sem justificativa obrigatória (o motivo é opcional, até 500 caracteres) e com a "
+                    + "ciência dos efeitos obrigatória (cienteDosEfeitos verdadeiro). O pedido não altera a participação, "
+                    + "não cancela visitas e não altera pedidos de reagendamento já pendentes: quem efetiva a retirada é "
+                    + "o coordenador. Enquanto o pedido estiver pendente, confirmar presença e pedir reagendamento "
+                    + "respondem 409 `RETIRADA_PENDENTE`. O participante é identificado pelo token: o endpoint não "
+                    + "recebe id de participante. Verificações, nesta ordem: 404 (estudo inexistente ou de outra conta), "
+                    + "409 `ESTUDO_ENCERRADO`, 409 `PARTICIPANTE_JA_RETIRADO`, 409 `PEDIDO_RETIRADA_PENDENTE`, "
+                    + "400 `CIENCIA_OBRIGATORIA`. Perfis: só PARTICIPANTE; os demais recebem 403.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Pedido de retirada criado com situação PENDENTE",
+                    content = @Content(schema = @Schema(implementation = MinhaSolicitacaoResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Corpo inválido, ciência dos efeitos ausente ou motivo "
+                    + "acima de 500 caracteres",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Perfil sem permissão",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Estudo inexistente ou sem participação da conta",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Regra de negócio violada; o código identifica a regra",
+                    content = @Content(schema = @Schema(implementation = ErroResponse.class)))
+    })
+    public MinhaSolicitacaoResponse pedirRetirada(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID estudoId, @Valid @RequestBody PedidoRetiradaRequest corpo) {
+        return MinhaSolicitacaoResponse.de(
+                solicitacoes.pedirRetirada(Autenticacao.idDe(jwt), estudoId,
+                        corpo == null ? null : corpo.cienteDosEfeitos(),
+                        corpo == null ? null : corpo.motivo()),
+                clock);
     }
 }

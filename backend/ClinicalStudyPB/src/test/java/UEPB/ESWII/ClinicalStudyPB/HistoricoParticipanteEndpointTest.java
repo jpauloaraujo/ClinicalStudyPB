@@ -388,6 +388,32 @@ class HistoricoParticipanteEndpointTest {
                 .andExpect(jsonPath("$.visitas[0].solicitacoes[1].respondidoEm", nullValue()));
     }
 
+    @Test
+    @DisplayName("T140 (RQ-T140-05): participante.pedidoRetirada traz o pedido pendente e é nulo quando não há")
+    void historicoTrazOPedidoDeRetiradaPendente() throws Exception {
+        UUID estudo = criarEstudo("Historico T140 " + UUID.randomUUID(), "EXECUCAO");
+        UUID participacao = incluirParticipante(estudo, "CAND-140", "Pessoa Pedido (Ficticia)", 10);
+
+        enviar(mvc, "GET", "/api/participacoes/" + participacao + "/historico", pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participante.pedidoRetirada", nullValue()));
+
+        UUID pedido = UUID.randomUUID();
+        jdbc.update("INSERT INTO solicitacoes_participante (id, participacao_id, tipo, visita_agendada_id, motivo, "
+                + "situacao, resposta, respondido_por_id, criado_em, respondido_em, versao) VALUES "
+                + "(CAST(? AS UUID), CAST(? AS UUID), 'RETIRADA', NULL, 'Mudança de cidade', 'PENDENTE', "
+                + "NULL, NULL, ?, NULL, 0)",
+                pedido.toString(), participacao.toString(),
+                Timestamp.valueOf(LocalDateTime.of(2026, 11, 19, 8, 0)));
+
+        enviar(mvc, "GET", "/api/participacoes/" + participacao + "/historico", pesquisador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participante.pedidoRetirada.solicitacaoId").value(pedido.toString()))
+                .andExpect(jsonPath("$.participante.pedidoRetirada.motivo").value("Mudança de cidade"))
+                .andExpect(jsonPath("$.participante.pedidoRetirada.criadoEm",
+                        matchesPattern("2026-11-19T08:00:00-03:00")));
+    }
+
     // ---- demonstração: P4 e P3 ----
 
     private void executarScriptDeDemonstracao() throws Exception {

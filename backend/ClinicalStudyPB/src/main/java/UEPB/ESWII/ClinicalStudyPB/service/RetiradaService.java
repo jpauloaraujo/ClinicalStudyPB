@@ -42,6 +42,11 @@ import UEPB.ESWII.ClinicalStudyPB.repository.VisitaAgendadaRepository;
  *   <li>Grava {@link RetiradaParticipacao}, muda {@link Participacao} para {@code RETIRADO} e cancela as visitas
  *       futuras ({@code dataHoraAgendada > agora}) ainda {@code AGENDADA} usando {@link MaquinaEstadosVisita} com o
  *       motivo automático {@value #MOTIVO_CANCELAMENTO_RETIRADA}.</li>
+ *   <li><strong>Fechamento dos pedidos (T138):</strong> depois de cancelar as visitas, e na mesma transação, marca o
+ *       pedido de retirada pendente da participação como {@code ATENDIDA} e recusa os pedidos de reagendamento
+ *       pendentes com a resposta "participante retirado". Vale para a efetivação a partir do pedido e para a retirada
+ *       direta, com qualquer solicitante. A ordem de bloqueio é participação, visita e solicitação; o cancelamento em
+ *       cascata não passa pelo {@code DesfechoVisitaService}, então a resposta gravada é a da retirada.</li>
  *   <li><strong>Visitas vencidas (RQ-T102-13):</strong> visitas {@code AGENDADA} cuja data e hora já passaram
  *       ({@code dataHoraAgendada <= agora}) <strong>não</strong> são canceladas pela retirada. Como o desfecho é
  *       bloqueado após a retirada, o coordenador deve registrá-las antes de retirar o participante (a tela da T104
@@ -82,20 +87,24 @@ public class RetiradaService {
     private final ParticipacaoRepository participacoes;
     private final RetiradaParticipacaoRepository retiradas;
     private final VisitaAgendadaRepository visitasAgendadas;
+    private final FechamentoDeSolicitacoes fechamentoDeSolicitacoes;
     private final UsuarioAutenticado usuarioAutenticado;
     private final Clock clock;
 
     public RetiradaService(ParticipacaoRepository participacoes, RetiradaParticipacaoRepository retiradas,
-            VisitaAgendadaRepository visitasAgendadas, UsuarioAutenticado usuarioAutenticado, Clock clock) {
+            VisitaAgendadaRepository visitasAgendadas, FechamentoDeSolicitacoes fechamentoDeSolicitacoes,
+            UsuarioAutenticado usuarioAutenticado, Clock clock) {
         this.participacoes = participacoes;
         this.retiradas = retiradas;
         this.visitasAgendadas = visitasAgendadas;
+        this.fechamentoDeSolicitacoes = fechamentoDeSolicitacoes;
         this.usuarioAutenticado = usuarioAutenticado;
         this.clock = clock;
     }
 
     /**
-     * Registra a retirada de um participante e cancela suas visitas futuras {@code AGENDADA} na mesma transação.
+     * Registra a retirada de um participante, cancela suas visitas futuras {@code AGENDADA} e fecha os pedidos
+     * pendentes da participação (retirada atendida e reagendamentos recusados) na mesma transação.
      *
      * @param participacaoId identificador da participação
      * @param comando        motivo, solicitante e data da retirada
@@ -142,6 +151,10 @@ public class RetiradaService {
         for (VisitaAgendada visita : futuras) {
             cancelarVisitaPorRetirada(visita, usuario, agora);
         }
+
+        // T138: só depois das visitas (ordem de bloqueio participação, visita, solicitação)
+        fechamentoDeSolicitacoes.atenderPedidoDeRetirada(participacao, usuario, agora);
+        fechamentoDeSolicitacoes.recusarReagendamentosDaParticipacao(participacao, usuario, agora);
 
         return new ResultadoRetirada(salva, futuras.size());
     }

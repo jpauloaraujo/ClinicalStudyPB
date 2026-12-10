@@ -54,6 +54,16 @@ export class SolicitacoesPage {
     if (detalhes.resposta) await expect(linha).toContainText(detalhes.resposta)
   }
 
+  async filtrarTipo(valor: '' | 'REAGENDAMENTO' | 'RETIRADA') {
+    await this.regiao().getByLabel('Tipo').selectOption(valor)
+    // espera a lista refeita: sem as linhas do outro tipo (a URL guarda o filtro, mas a tabela recarrega depois)
+    if (valor) {
+      await expect(this.page).toHaveURL(new RegExp(`tipo=${valor}`))
+      const outro = valor === 'RETIRADA' ? 'Reagendamento' : 'Retirada'
+      await expect(this.regiao().getByRole('row').filter({ has: this.page.locator('.etiqueta', { hasText: outro }) })).toHaveCount(0)
+    }
+  }
+
   async filtrarSituacao(valor: '' | 'PENDENTE' | 'ATENDIDA' | 'RECUSADA') {
     await this.regiao().getByLabel('Situação').selectOption(valor)
   }
@@ -131,10 +141,48 @@ export class SolicitacoesPage {
     return (await status.textContent()) ?? ''
   }
 
+  /** Abre o diálogo "Registrar retirada" do pedido de retirada do participante (RF20, T140). */
+  async abrirDialogoRetirada(codigo: string): Promise<Locator> {
+    await this.linha(codigo).getByRole('button', { name: 'Registrar retirada' }).click()
+    const dialogo = this.page.getByRole('dialog', { name: 'Registrar retirada' })
+    await expect(dialogo).toBeVisible()
+    return dialogo
+  }
+
+  /** O pedido de retirada pendente só tem "Registrar retirada": nunca Atender nem Recusar. */
+  async expectSoRegistrarRetirada(codigo: string) {
+    const linha = this.linha(codigo)
+    await expect(linha.getByRole('button', { name: 'Registrar retirada' })).toBeVisible()
+    await expect(linha.getByRole('button', { name: 'Recusar' })).toHaveCount(0)
+    await expect(linha.getByRole('button', { name: 'Atender' })).toHaveCount(0)
+  }
+
+  /** Efetiva o pedido pelas duas etapas do diálogo e devolve a mensagem de confirmação da aba. */
+  async efetivarRetirada(codigo: string, opcoes: { motivoEsperado: string; reagendamentos?: number }): Promise<string> {
+    const formulario = await this.abrirDialogoRetirada(codigo)
+    await expect(formulario.getByLabel(/^Motivo da retirada/)).toHaveValue(opcoes.motivoEsperado)
+    await expect(formulario.getByLabel('Quem solicitou')).toHaveValue('PARTICIPANTE')
+    await expect(formulario.getByLabel('Quem solicitou')).toBeDisabled()
+    await formulario.getByRole('button', { name: 'Continuar' }).click()
+
+    const confirmacao = this.page.getByRole('dialog', { name: 'Confirmar retirada do participante' })
+    await expect(confirmacao).toBeVisible()
+    if (opcoes.reagendamentos) {
+      await expect(confirmacao).toContainText(/pedidos? de reagendamento pendentes? (será|serão) recusados?/)
+    }
+    await confirmacao.getByRole('button', { name: 'Confirmar retirada' }).click()
+    await expect(confirmacao).toHaveCount(0)
+
+    const status = this.regiao().getByRole('status').filter({ hasText: `Retirada de ${codigo} registrada.` })
+    await expect(status).toBeVisible()
+    return (await status.textContent()) ?? ''
+  }
+
   /** Pesquisador consulta em modo somente leitura: aviso visível e nenhum botão de ação. */
   async expectSomenteLeitura() {
     await expect(this.page.getByText('Seu perfil tem acesso apenas para consulta das solicitações.')).toBeVisible()
     await expect(this.regiao().getByRole('button', { name: 'Atender' })).toHaveCount(0)
     await expect(this.regiao().getByRole('button', { name: 'Recusar' })).toHaveCount(0)
+    await expect(this.regiao().getByRole('button', { name: 'Registrar retirada' })).toHaveCount(0)
   }
 }

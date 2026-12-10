@@ -106,7 +106,8 @@ class HistoricoParticipanteDtoTest {
                 new ParticipanteDoHistorico(UUID.randomUUID(), UUID.randomUUID(), "CAND-001",
                         "Pessoa Teta (Ficticia)", LocalDate.of(2026, 10, 20), SituacaoParticipacao.RETIRADO,
                         new RetiradaDoHistorico(LocalDate.of(2026, 11, 18), "Mudança de cidade",
-                                SolicitanteRetirada.PARTICIPANTE)),
+                                SolicitanteRetirada.PARTICIPANTE),
+                        null),
                 ResumoDoHistorico.de(visitas), visitas);
 
         JsonNode no = json.readTree(json.writeValueAsString(resposta));

@@ -1,5 +1,6 @@
 package UEPB.ESWII.ClinicalStudyPB.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -66,6 +67,13 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
             SituacaoSolicitacao situacao);
 
     List<SolicitacaoParticipante> findByParticipacaoIdAndSituacao(UUID participacaoId, SituacaoSolicitacao situacao);
+
+    /**
+     * O pedido mais recente de um tipo e situação da participação. Para o pedido de retirada pendente (T137) devolve
+     * no máximo um, pela regra do serviço; o {@code First} evita um erro 500 na leitura se o banco tiver uma duplicata.
+     */
+    Optional<SolicitacaoParticipante> findFirstByParticipacaoIdAndTipoAndSituacaoOrderByCriadoEmDesc(
+            UUID participacaoId, TipoSolicitacao tipo, SituacaoSolicitacao situacao);
 
     /**
      * Solicitações das participações informadas, da mais recente para a mais antiga, com participação, estudo, visita
@@ -224,4 +232,53 @@ public interface SolicitacaoParticipanteRepository extends JpaRepository<Solicit
             @Param("estudoId") UUID estudoId,
             @Param("tipo") TipoSolicitacao tipo,
             @Param("situacao") SituacaoSolicitacao situacao);
+
+    /** Linha da contagem de solicitações por estudo e tipo (painel e visão geral, T144). */
+    interface ContagemPorEstudoETipo {
+        UUID getEstudoId();
+
+        TipoSolicitacao getTipo();
+
+        long getTotal();
+    }
+
+    /**
+     * Solicitações dos estudos informados numa situação (no painel, {@code PENDENTE}), agrupadas por estudo e tipo,
+     * numa consulta só (T144). A coleção não pode ser vazia.
+     */
+    @Query("""
+            select p.estudo.id as estudoId, s.tipo as tipo, count(s.id) as total
+            from SolicitacaoParticipante s
+            join s.participacao p
+            where p.estudo.id in :estudos
+              and s.situacao = :situacao
+            group by p.estudo.id, s.tipo
+            """)
+    List<ContagemPorEstudoETipo> contarPorEstudoETipo(@Param("estudos") Collection<UUID> estudos,
+            @Param("situacao") SituacaoSolicitacao situacao);
+
+    /** Pedidos do estudo de um tipo e uma situação (relatório, T151). */
+    interface ContagemPorTipoESituacao {
+        TipoSolicitacao getTipo();
+
+        SituacaoSolicitacao getSituacao();
+
+        long getTotal();
+    }
+
+    /**
+     * Pedidos do estudo por tipo e situação (relatório, T151). Com {@code comPeriodo}, só os criados em
+     * {@code [de, antesDe)}. As {@code PENDENTE} sem período são as do painel.
+     */
+    @Query("""
+            select s.tipo as tipo, s.situacao as situacao, count(s.id) as total
+            from SolicitacaoParticipante s
+            join s.participacao p
+            where p.estudo.id = :estudoId
+              and (:comPeriodo = false or (s.criadoEm >= :de and s.criadoEm < :antesDe))
+            group by s.tipo, s.situacao
+            """)
+    List<ContagemPorTipoESituacao> contarPorTipoESituacaoNoEstudo(@Param("estudoId") UUID estudoId,
+            @Param("comPeriodo") boolean comPeriodo, @Param("de") LocalDateTime de,
+            @Param("antesDe") LocalDateTime antesDe);
 }

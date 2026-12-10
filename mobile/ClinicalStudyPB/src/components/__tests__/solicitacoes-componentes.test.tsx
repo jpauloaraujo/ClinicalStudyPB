@@ -66,6 +66,24 @@ describe('AcoesDaVisita (T126, RQ-01 e 02)', () => {
     expect(aoPedirReagendamento).toHaveBeenCalledTimes(1);
   });
 
+  it('T139 RQ-07: com retirada pendente os botões somem (servidor) e o texto explica o motivo', async () => {
+    const { elemento } = acoes({ ...visita, podeConfirmar: false, podePedirReagendamento: false, retiradaPendente: true });
+
+    await render(elemento);
+
+    expect(screen.getByTestId('aviso-retirada-pendente')).toHaveTextContent(/pedido de retirada deste estudo em análise/);
+    expect(screen.queryByTestId('botao-confirmar-presenca')).toBeNull();
+    expect(screen.queryByTestId('botao-pedir-reagendamento')).toBeNull();
+  });
+
+  it('T139 RQ-07: sem retirada pendente e sem ações não mostra nada', async () => {
+    const { elemento } = acoes({ ...visita, podeConfirmar: false, podePedirReagendamento: false, retiradaPendente: false });
+
+    await render(elemento);
+
+    expect(screen.queryByTestId('aviso-retirada-pendente')).toBeNull();
+  });
+
   it('durante o envio os botões ficam desabilitados e o texto avisa', async () => {
     const { elemento, aoConfirmar, aoPedirReagendamento } = acoes(visita, true);
     await render(elemento);

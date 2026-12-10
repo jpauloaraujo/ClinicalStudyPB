@@ -1,7 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { MinhaVisita } from '@/api/visitas';
+import { MSG_RETIRADA_EM_ANALISE_NA_VISITA } from '@/utils/solicitacoes';
 import { espaco } from './tema';
-import { Botao } from './ui';
+import { Botao, estilos } from './ui';
 
 type Props = {
   visita: MinhaVisita;
@@ -11,10 +12,16 @@ type Props = {
 };
 
 // Ações do RF19 no detalhe. Cada botão só existe quando o servidor diz que a ação é permitida; a tela não recalcula regra.
+// Com retirada pendente (RF20, T139) os botões somem (vem dos booleanos do servidor) e o texto explica o motivo.
 export function AcoesDaVisita({ visita, enviando, aoConfirmar, aoPedirReagendamento }: Props) {
-  if (!visita.podeConfirmar && !visita.podePedirReagendamento) return null;
+  if (!visita.podeConfirmar && !visita.podePedirReagendamento && !visita.retiradaPendente) return null;
   return (
     <View style={local.acoes}>
+      {visita.retiradaPendente ? (
+        <Text style={estilos.textoSuave} testID="aviso-retirada-pendente">
+          {MSG_RETIRADA_EM_ANALISE_NA_VISITA}
+        </Text>
+      ) : null}
       {visita.podeConfirmar ? (
         <Botao
           rotulo={enviando ? 'Confirmando…' : 'Confirmar presença'}

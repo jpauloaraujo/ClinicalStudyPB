@@ -20,7 +20,8 @@ import { DialogoVincularConta } from './DialogoVincularConta'
  *   - T97: "Agendar visitas" (coordenador; some se a participação estiver retirada);
  *   - T111: "Vincular conta" (coordenador; só sem conta vinculada e com participação ativa);
  *   - T104: "Registrar retirada" (coordenador; desabilitado com explicação se o estudo estiver encerrado; some se a
- *     participação já estiver retirada).
+ *     participação já estiver retirada). Com `participacao.pedidoRetirada` (T140), o diálogo abre preenchido e efetiva
+ *     o pedido do participante (operação 9) em vez de registrar uma retirada nova.
  * Ações que gravam dados chamam `aoAlterar()` ao terminar para a ficha recarregar o histórico.
  * O pesquisador só lê: para ele a lista fica vazia e a área não é desenhada (sem botões de escrita).
  */
@@ -156,6 +157,11 @@ export function AreaAcoesParticipante({
         <DialogoRetirada
           participante={participacao}
           visitas={visitas}
+          pedido={
+            participacao.pedidoRetirada
+              ? { solicitacaoId: participacao.pedidoRetirada.solicitacaoId, motivo: participacao.pedidoRetirada.motivo }
+              : undefined
+          }
           aoFechar={() => setRetirando(false)}
           aoRetirar={(resposta) => {
             aoRetirar?.(resposta)

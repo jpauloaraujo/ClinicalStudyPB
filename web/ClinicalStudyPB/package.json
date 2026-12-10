@@ -12,6 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test --grep @smoke",
+    "test:e2e:regressao": "playwright test --grep @regressao",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report",
     "api:tipos": "npx --yes openapi-typescript@7.13.0 ../../docs/api/openapi-sprint2.yaml -o src/api/schema.d.ts && npx --yes openapi-typescript@7.13.0 ../../docs/api/openapi-sprint3.yaml -o src/api/schema-sprint3.d.ts && npx --yes openapi-typescript@7.13.0 ../../docs/api/openapi-sprint4.yaml -o src/api/schema-sprint4.d.ts"
@@ -20,7 +22,9 @@
     "axios": "^1.20.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^7.18.4"
+    "react-is": "^19.3.1",
+    "react-router": "^7.18.4",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

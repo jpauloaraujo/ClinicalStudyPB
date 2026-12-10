@@ -1,0 +1,166 @@
+/* Relatório de recrutamento e acompanhamento (RF22, T154) e a versão para impressão */
+
+.relatorio {
+  display: grid;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+.relatorio h2,
+.relatorio h3,
+.relatorio h4 {
+  margin: 0;
+}
+
+.relatorio__navegacao {
+  display: flex;
+}
+
+.relatorio__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espaco-4);
+}
+
+.relatorio__erro-periodo {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.relatorio__nota {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.relatorio__corpo,
+.relatorio__documento {
+  display: grid;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+.relatorio__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.relatorio__aviso {
+  margin: 0;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px dashed var(--cor-borda);
+  border-radius: var(--raio);
+  font-weight: 600;
+}
+
+.relatorio__secao {
+  display: grid;
+  gap: var(--espaco-3);
+  min-width: 0;
+}
+
+.relatorio__subtitulo {
+  margin-top: var(--espaco-2);
+  color: var(--cor-texto-suave);
+  font-size: 0.9375rem;
+}
+
+.relatorio caption {
+  padding: var(--espaco-2) var(--espaco-3);
+  color: var(--cor-texto-suave);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.relatorio .tabela th[scope='row'] {
+  color: inherit;
+  font-size: inherit;
+}
+
+.relatorio .tabela tfoot th,
+.relatorio .tabela tfoot td {
+  border-top: 2px solid var(--cor-borda);
+  font-weight: 700;
+}
+
+.relatorio .numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Versão para impressão (RQ-T154-07): só o relatório, uma seção por página, sem controles */
+@media print {
+  /* Menu, cabeçalho do sistema, rodapé, cabeçalho e abas do estudo */
+  .header,
+  .sidebar,
+  .app-layout__rodape,
+  .estudo-detalhe__topo,
+  .estudo-detalhe__cabecalho,
+  .abas,
+  .estados,
+  .estados-acoes,
+  .relatorio__navegacao,
+  .relatorio__filtros,
+  .relatorio__acoes,
+  .relatorio__nota#nota-do-periodo {
+    display: none !important;
+  }
+
+  .app-layout__conteudo {
+    padding: 0;
+  }
+
+  .relatorio {
+    gap: var(--espaco-3);
+  }
+
+  /* O aviso de dados fictícios continua visível em toda impressão */
+  .relatorio__aviso {
+    border-color: #000;
+    color: #000;
+  }
+
+  .relatorio__secao {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  /* A identificação fica na primeira página, junto do aviso */
+  .relatorio__secao:first-of-type {
+    break-before: auto;
+    page-break-before: auto;
+  }
+
+  .tabela-container {
+    overflow: visible;
+    border-color: #000;
+    break-inside: auto;
+  }
+
+  .relatorio table {
+    break-inside: auto;
+  }
+
+  /* Tabelas sem cortar linhas; o cabeçalho se repete se a tabela passar de uma página */
+  .relatorio tr,
+  .relatorio caption {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .relatorio thead {
+    display: table-header-group;
+  }
+
+  .relatorio tfoot {
+    display: table-footer-group;
+  }
+
+  .relatorio .tabela th,
+  .relatorio .tabela td {
+    border-bottom-color: #666;
+  }
+}

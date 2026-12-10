@@ -54,7 +54,7 @@ async function salvarSessao(perfil: PerfilE2E, token: string) {
   await fs.writeFile(arquivo, JSON.stringify(estado, null, 2))
 }
 
-setup('prepara usuários de teste e sessão de cada perfil', async () => {
+setup('prepara usuários de teste e sessão de cada perfil', { tag: ['@smoke', '@regressao'] }, async () => {
   exigirVariaveis()
   const api = await request.newContext({ baseURL: urlApi() })
 

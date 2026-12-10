@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -37,6 +38,9 @@ class CandidatoServiceTest {
 
     private static final LocalDate NASCIMENTO = LocalDate.of(1990, 4, 12);
     private CandidatoRepository candidatoRepository;
+    private static final java.time.Clock RELOGIO = java.time.Clock.fixed(
+            java.time.Instant.parse("2026-12-01T13:00:00Z"), java.time.ZoneId.of("America/Recife"));
+
     private EstudoRepository estudoRepository;
     private CandidatoService service;
     private Estudo estudo;
@@ -46,11 +50,24 @@ class CandidatoServiceTest {
         candidatoRepository = mock(CandidatoRepository.class);
         estudoRepository = mock(EstudoRepository.class);
         service = new CandidatoService(candidatoRepository, mock(AvaliacaoElegibilidadeRepository.class),
-                mock(ConsentimentoRepository.class), new EstudoAcesso(estudoRepository));
+                mock(ConsentimentoRepository.class), new EstudoAcesso(estudoRepository), RELOGIO);
         estudo = new Estudo();
         estudo.setId(UUID.randomUUID());
         estudo.setStatus(StatusEstudo.RECRUTAMENTO);
         when(estudoRepository.buscarComBloqueio(estudo.getId())).thenReturn(Optional.of(estudo));
+    }
+
+    @Test
+    @DisplayName("T151 RQ-02: o candidato novo recebe a data de cadastro do relógio da aplicação")
+    void cadastroGuardaADataDoRelogio() {
+        when(candidatoRepository.save(any(Candidato.class))).thenAnswer(chamada -> chamada.getArgument(0));
+
+        service.criar(estudo.getId(), dados("Candidato fictício"));
+
+        var capturado = org.mockito.ArgumentCaptor.forClass(Candidato.class);
+        verify(candidatoRepository).save(capturado.capture());
+        // 13:00 UTC no fuso do centro (America/Recife, UTC-3) são 10:00 do mesmo dia
+        assertThat(capturado.getValue().getCriadoEm()).isEqualTo(java.time.LocalDateTime.of(2026, 12, 1, 10, 0));
     }
 
     @Test

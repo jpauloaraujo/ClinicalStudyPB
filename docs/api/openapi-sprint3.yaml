@@ -302,7 +302,12 @@ paths:
       operationId: agendaDoEstudo
       description: |-
         Visitas agendadas de todos os participantes do estudo, paginadas e ordenadas por data e hora. Os filtros
-        `de` e `ate` (datas, inclusivas), `situacao` e `confirmada` são opcionais.
+        `de` e `ate` (datas, inclusivas), `situacao`, `confirmada` e `atrasada` são opcionais.
+
+        `atrasada` (Sprint 4, T146) usa as definições do painel do estudo (RF21): só visitas `AGENDADA` de
+        participantes ativos, com data e hora anterior a agora (`true`) ou maior ou igual a agora (`false`). Assim o
+        total da lista é o mesmo dos cartões "Atrasadas" e "Pendentes". Junto de `situacao` diferente de `AGENDADA`
+        responde 400 `PARAMETRO_INVALIDO`.
 
         Perfis: COORDENADOR e PESQUISADOR leem; ADMINISTRADOR e PARTICIPANTE recebem 403.
       parameters:
@@ -337,6 +342,12 @@ paths:
         in: query
         required: false
         description: 'Filtra por presença confirmada pelo participante (`true`: somente confirmadas; `false`: somente não confirmadas).'
+        schema:
+          type: boolean
+      - name: atrasada
+        in: query
+        required: false
+        description: 'Visitas `AGENDADA` de participantes ativos antes de agora (`true`) ou a partir de agora (`false`). Só combina com `situacao=AGENDADA`.'
         schema:
           type: boolean
       - name: pagina
@@ -1736,6 +1747,12 @@ components:
           description: Dados da retirada; nulo enquanto o participante estiver ativo.
           allOf:
           - $ref: '#/components/schemas/RetiradaDoHistorico'
+        pedidoRetirada:
+          nullable: true
+          description: Pedido de retirada pendente feito pelo participante pelo app (RF20, T140); nulo se não há. Sai
+            das solicitações que a consulta já carrega, sem consulta a mais.
+          allOf:
+          - $ref: '#/components/schemas/PedidoRetiradaDoHistorico'
       required:
       - participacaoId
       - candidatoId
@@ -1743,6 +1760,26 @@ components:
       - nomeFicticio
       - dataInclusao
       - situacao
+    PedidoRetiradaDoHistorico:
+      type: object
+      description: Pedido de retirada pendente do participante, mostrado na ficha e usado para efetivar a retirada (T140).
+      properties:
+        solicitacaoId:
+          type: string
+          format: uuid
+          description: Id da solicitação, usado em POST /api/solicitacoes/{id}/retirada.
+        motivo:
+          type: string
+          nullable: true
+          description: Motivo informado no app; nulo quando o participante não o informou.
+          example: Mudança de cidade
+        criadoEm:
+          type: string
+          format: date-time
+          description: Quando o pedido foi feito.
+      required:
+      - solicitacaoId
+      - criadoEm
     RetiradaDoHistorico:
       type: object
       description: Resumo da retirada do participante exibido na ficha e no histórico.
@@ -2101,6 +2138,22 @@ components:
           format: date
       required:
       - dataRetirada
+    PedidoRetiradaPendenteDoMeuEstudo:
+      type: object
+      description: |-
+        Pedido de retirada pendente da participação (RF20): só o identificador e quando foi feito. O motivo não é
+        repetido aqui: o app o conhece do pedido (`GET /api/me/pedidos`, contrato da Sprint 4).
+      properties:
+        id:
+          type: string
+          format: uuid
+        criadoEm:
+          type: string
+          format: date-time
+          example: '2026-12-08T09:30:00-03:00'
+      required:
+      - id
+      - criadoEm
     MeuEstudoDetalheResponse:
       type: object
       description: Detalhe de um estudo do participante logado (os campos de `MeuEstudoResponse` mais os abaixo).
@@ -2146,6 +2199,17 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/RetiradaDoMeuEstudo'
+        pedidoRetiradaPendente:
+          nullable: true
+          description: Pedido de retirada pendente da participação; nulo se não houver (T137, RF20).
+          allOf:
+          - $ref: '#/components/schemas/PedidoRetiradaPendenteDoMeuEstudo'
+        podeSolicitarRetirada:
+          type: boolean
+          description: |-
+            O app pode mostrar o botão **Solicitar retirada**: estudo não encerrado, participação ativa e sem pedido de
+            retirada pendente. É a mesma regra que o servidor aplica ao pedido (`POST /api/me/estudos/{estudoId}/pedido-retirada`),
+            então o botão e o 409 não divergem.
       required:
       - participacaoId
       - estudoId
@@ -2156,6 +2220,7 @@ components:
       - situacaoParticipacao
       - objetivo
       - responsavelNome
+      - podeSolicitarRetirada
     MinhaVisitaResponse:
       type: object
       description: |-

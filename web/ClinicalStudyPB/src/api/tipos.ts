@@ -53,6 +53,7 @@ export type ResumoDoHistorico = EsquemasSprint3['ResumoDoHistorico']
 export type VisitaDoHistorico = EsquemasSprint3['VisitaDoHistorico']
 export type ResultadoDoHistorico = EsquemasSprint3['ResultadoDoHistorico']
 export type SolicitacaoDoHistorico = EsquemasSprint3['SolicitacaoDoHistorico']
+export type PedidoRetiradaDoHistorico = EsquemasSprint3['PedidoRetiradaDoHistorico']
 
 // Resultados das avaliações (Sprint 3, T88) — valores fictícios
 export type BloqueioResultados = EsquemasSprint3['BloqueioResultados']
@@ -77,10 +78,31 @@ export type RetiradaDoHistorico = EsquemasSprint3['RetiradaDoHistorico']
 export type TipoSolicitacao = EsquemasSprint4['TipoSolicitacao']
 export type SituacaoSolicitacao = EsquemasSprint4['SituacaoSolicitacao']
 export type SolicitacaoResponse = EsquemasSprint4['SolicitacaoResponse']
+export type EfetivacaoRetiradaRequest = EsquemasSprint4['EfetivacaoRetiradaRequest']
 export type PaginaSolicitacoes = EsquemasSprint4['PaginaResponseSolicitacaoResponse']
 export type ContagemPendentesResponse = EsquemasSprint4['ContagemPendentesResponse']
 export type AtendimentoRequest = EsquemasSprint4['AtendimentoRequest']
 export type RecusaRequest = EsquemasSprint4['RecusaRequest']
+
+// Painel de indicadores (Sprint 4, RF21, T143/T145)
+export type PainelEstudoResponse = EsquemasSprint4['PainelEstudoResponse']
+export type CandidatosDoPainel = EsquemasSprint4['CandidatosDoPainel']
+export type ParticipantesDoPainel = EsquemasSprint4['ParticipantesDoPainel']
+export type VisitasDoPainel = EsquemasSprint4['VisitasDoPainel']
+export type PedidosDoPainel = EsquemasSprint4['PedidosDoPainel']
+export type ResumoDoEstudoResponse = EsquemasSprint4['ResumoDoEstudoResponse']
+
+// Relatório de recrutamento e acompanhamento (Sprint 4, RF22, T150/T153)
+export type RelatorioEstudoResponse = EsquemasSprint4['RelatorioEstudoResponse']
+export type CabecalhoDoRelatorio = EsquemasSprint4['CabecalhoDoRelatorio']
+export type RecrutamentoDoRelatorio = EsquemasSprint4['RecrutamentoDoRelatorio']
+export type CriterioDeInelegibilidade = EsquemasSprint4['CriterioDeInelegibilidade']
+export type AcompanhamentoDoRelatorio = EsquemasSprint4['AcompanhamentoDoRelatorio']
+export type VisitaDoRelatorio = EsquemasSprint4['VisitaDoRelatorio']
+export type TotaisDeVisitasDoRelatorio = EsquemasSprint4['TotaisDeVisitasDoRelatorio']
+export type RetiradaDoRelatorio = EsquemasSprint4['RetiradaDoRelatorio']
+export type PedidosDoRelatorio = EsquemasSprint4['PedidosDoRelatorio']
+export type SituacoesDePedidoDoRelatorio = EsquemasSprint4['SituacoesDePedidoDoRelatorio']
 
 export const categoriasAcao: CategoriaAcao[] = [
   'AVALIACAO_CLINICA',

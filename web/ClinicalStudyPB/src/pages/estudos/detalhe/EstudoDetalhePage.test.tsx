@@ -17,6 +17,18 @@ vi.mock('../../../services/recursos', () => ({
   estudosApi: { listar: vi.fn(), buscar: vi.fn() },
 }))
 
+// Painel da aba Resumo (T146): resolve com o estudo vazio, sem chamar o servidor
+vi.mock('../../../api/painel', async () => {
+  const { painelVazio } = await import('./painel/painelFixture')
+  return { painelApi: { doEstudo: vi.fn().mockResolvedValue(painelVazio), resumoDosEstudos: vi.fn().mockResolvedValue([]) } }
+})
+
+// Relatório (T154): abre pelo painel, na mesma página de detalhe
+vi.mock('../../../api/relatorio', async () => {
+  const { relatorioDemo } = await import('./relatorio/relatorioFixture')
+  return { relatorioApi: { gerar: vi.fn().mockResolvedValue(relatorioDemo), baixarCsv: vi.fn() }, salvarArquivo: vi.fn() }
+})
+
 vi.mock('../../../api/solicitacoes', () => ({
   solicitacoesApi: {
     listar: vi.fn(),
@@ -195,6 +207,27 @@ describe('EstudoDetalhePage', () => {
     expect(router.state.location.pathname).toBe(`/estudos/${estudo.id}/visitas`)
     expect(screen.getByRole('heading', { level: 2, name: 'Visitas previstas e atividades' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Visitas' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each<PerfilUsuario>(['PESQUISADOR', 'COORDENADOR'])(
+    'RQ-T154-01: o %s abre o relatório pelo botão do painel, sem aba nova',
+    async (perfil) => {
+      const router = renderizar(perfil, `/estudos/${estudo.id}`)
+      await userEvent.click(await screen.findByRole('link', { name: 'Gerar relatório' }))
+
+      expect(router.state.location.pathname).toBe(`/estudos/${estudo.id}/relatorio`)
+      expect(await screen.findByRole('heading', { name: 'Relatório de recrutamento e acompanhamento' })).toBeInTheDocument()
+      // o relatório não ganha aba própria: as abas continuam as do perfil
+      expect(rotulosDasAbas()).not.toContain('Relatório')
+    },
+  )
+
+  it.each<PerfilUsuario>(['ADMINISTRADOR', 'PARTICIPANTE'])('RQ-T154-01: o %s não abre o relatório pela URL', async (perfil) => {
+    renderizar(perfil, `/estudos/${estudo.id}/relatorio`)
+
+    expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Relatório de recrutamento e acompanhamento' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Funil de recrutamento' })).not.toBeInTheDocument()
   })
 
   it('bloqueia a aba de outro perfil acessada direto pela URL', async () => {

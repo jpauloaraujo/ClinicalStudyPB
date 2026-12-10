@@ -145,6 +145,93 @@ class MigracaoSeguraTest {
     }
 
     @Test
+    @DisplayName("T151 RQ-01 (CT-M1): sobre o banco da T122, a V7_30_1 preenche criado_em com a menor data conhecida")
+    void migracaoT151PreencheADataDeCadastro() throws Exception {
+        String urlPopulada = URL.replace("migracao_segura", "migracao_t151_populada");
+        SingleConnectionDataSource dataSource = new SingleConnectionDataSource(urlPopulada, "sa", "", true);
+        try {
+            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                    .target("7.26.1").load().migrate();
+            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+            var ids = CenarioVisitaAgendada.criar(jdbc);
+            String estudo = jdbc.queryForObject("SELECT estudo_id FROM participacoes WHERE id = CAST(? AS UUID)",
+                    String.class, ids.participacao().toString());
+            String usuario = ids.usuario().toString();
+
+            // A: avaliação D-9 10:00, consentimento D-5 e inclusão hoje -> a avaliação é a menor
+            String a = candidato(jdbc, estudo, "T151-A");
+            avaliar(jdbc, a, usuario, "CAST(CURRENT_DATE AS TIMESTAMP) - INTERVAL '9' DAY + INTERVAL '10' HOUR");
+            consentir(jdbc, a, usuario, "CURRENT_DATE - INTERVAL '5' DAY");
+            incluir(jdbc, a, estudo, usuario, "CURRENT_DATE");
+            // B: nenhuma data conhecida -> continua nulo
+            String b = candidato(jdbc, estudo, "T151-B");
+            // C: só consentimento (D-3)
+            String c = candidato(jdbc, estudo, "T151-C");
+            consentir(jdbc, c, usuario, "CURRENT_DATE - INTERVAL '3' DAY");
+            // D: só inclusão (hoje, vira meia-noite)
+            String d = candidato(jdbc, estudo, "T151-D");
+            incluir(jdbc, d, estudo, usuario, "CURRENT_DATE");
+            // E: consentimento D-4 anterior à avaliação D-2 -> o consentimento é a menor
+            String e = candidato(jdbc, estudo, "T151-E");
+            avaliar(jdbc, e, usuario, "CURRENT_DATE - INTERVAL '2' DAY");
+            consentir(jdbc, e, usuario, "CURRENT_DATE - INTERVAL '4' DAY");
+            long antes = contar(dataSource.getConnection(), "candidatos");
+
+            var resultado = Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                    .target("latest").load().migrate();
+
+            assertThat(resultado.success).isTrue();
+            assertThat(contar(dataSource.getConnection(), "candidatos")).isEqualTo(antes);
+            assertThat(diasAteHoje(jdbc, a)).isEqualTo(-9);
+            assertThat(jdbc.queryForObject("SELECT criado_em FROM candidatos WHERE id = CAST(? AS UUID)",
+                    java.sql.Timestamp.class, a).toLocalDateTime().getHour()).isEqualTo(10);
+            assertThat(jdbc.queryForObject("SELECT criado_em FROM candidatos WHERE id = CAST(? AS UUID)",
+                    java.sql.Timestamp.class, b)).isNull();
+            assertThat(diasAteHoje(jdbc, c)).isEqualTo(-3);
+            assertThat(diasAteHoje(jdbc, d)).isZero();
+            assertThat(diasAteHoje(jdbc, e)).isEqualTo(-4);
+            // o candidato do cenário (só inclusão hoje) também ganhou a data; nada foi apagado
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM candidatos WHERE criado_em IS NULL", Long.class))
+                    .isGreaterThanOrEqualTo(1);
+        } finally {
+            dataSource.destroy();
+        }
+    }
+
+    private static String candidato(JdbcTemplate jdbc, String estudo, String codigo) {
+        String id = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO candidatos (id, estudo_id, codigo, nome_ficticio, data_nascimento, situacao) "
+                + "VALUES (CAST(? AS UUID), CAST(? AS UUID), ?, ?, DATE '1990-01-01', 'CADASTRADO')", id, estudo,
+                codigo + "-" + id.substring(0, 6), "Candidato " + codigo + " (Ficticio)");
+        return id;
+    }
+
+    private static void avaliar(JdbcTemplate jdbc, String candidato, String usuario, String quando) {
+        jdbc.update("INSERT INTO avaliacoes_elegibilidade (id, candidato_id, data_avaliacao, avaliador_id, resultado, "
+                + "pontuacao, vigente) VALUES (CAST(? AS UUID), CAST(? AS UUID), CAST(" + quando + " AS TIMESTAMP), "
+                + "CAST(? AS UUID), 'APROVADO', 1, TRUE)", UUID.randomUUID().toString(), candidato, usuario);
+    }
+
+    private static void consentir(JdbcTemplate jdbc, String candidato, String usuario, String quando) {
+        jdbc.update("INSERT INTO consentimentos (id, candidato_id, data_hora, responsavel_id, versao_termo) "
+                + "VALUES (CAST(? AS UUID), CAST(? AS UUID), CAST(" + quando + " AS TIMESTAMP), CAST(? AS UUID), 'v1')",
+                UUID.randomUUID().toString(), candidato, usuario);
+    }
+
+    private static void incluir(JdbcTemplate jdbc, String candidato, String estudo, String usuario, String data) {
+        jdbc.update("INSERT INTO participacoes (id, candidato_id, estudo_id, data_inclusao, incluido_por_id) "
+                + "VALUES (CAST(? AS UUID), CAST(? AS UUID), CAST(? AS UUID), " + data + ", CAST(? AS UUID))",
+                UUID.randomUUID().toString(), candidato, estudo, usuario);
+    }
+
+    /** Dias entre hoje e a data de cadastro (negativo = no passado). */
+    private static long diasAteHoje(JdbcTemplate jdbc, String candidato) {
+        java.time.LocalDate data = jdbc.queryForObject("SELECT criado_em FROM candidatos WHERE id = CAST(? AS UUID)",
+                java.sql.Timestamp.class, candidato).toLocalDateTime().toLocalDate();
+        return java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), data);
+    }
+
+    @Test
     @DisplayName("T101 - Em banco já populado pela Sprint 2, participantes existentes recebem situacao = ATIVO")
     void migracaoT101DeixaParticipantesExistentesAtivos() throws Exception {
         String urlPopulada = URL.replace("migracao_segura", "migracao_t101_populada");

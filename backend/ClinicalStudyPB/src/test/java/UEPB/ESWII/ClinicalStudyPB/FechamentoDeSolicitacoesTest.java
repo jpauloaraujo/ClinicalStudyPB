@@ -226,6 +226,40 @@ class FechamentoDeSolicitacoesTest {
     }
 
     @Test
+    @DisplayName("T138 RQ-04/06: atenderPedidoDeRetirada exige transação, atende só o pedido de retirada pendente e não toca o reagendamento")
+    void atenderPedidoDeRetiradaSoAtendeARetirada() {
+        UUID estudoId = cenario.novoEstudo("EXECUCAO");
+        var part = cenario.novaParticipacao(estudoId);
+        UUID visitaId = cenario.novaVisita(part, 5);
+        UUID reagId = cenario.novaSolicitacao(part, "REAGENDAMENTO", visitaId, "PENDENTE");
+        UUID retiradaId = cenario.novaSolicitacao(part, "RETIRADA", null, "PENDENTE");
+        UUID retiradaAntigaId = cenario.novaSolicitacao(part, "RETIRADA", null, "ATENDIDA");
+
+        Participacao participacao = participacoes.findById(part.id()).orElseThrow();
+        Usuario autor = usuarios.findById(cenario.coordenadorId()).orElseThrow();
+        LocalDateTime agora = cenario.agora();
+
+        assertThatThrownBy(() -> fechamento.atenderPedidoDeRetirada(participacao, autor, agora))
+                .isInstanceOf(IllegalTransactionStateException.class);
+
+        Integer atendidos = tx.execute(status -> fechamento.atenderPedidoDeRetirada(participacao, autor, agora));
+        assertThat(atendidos).isEqualTo(1);
+
+        SolicitacaoParticipante retirada = solicitacoes.findById(retiradaId).orElseThrow();
+        assertThat(retirada.getSituacao()).isEqualTo(SituacaoSolicitacao.ATENDIDA);
+        assertThat(retirada.getRespondidoPor().getId()).isEqualTo(autor.getId());
+        assertThat(retirada.getRespondidoEm()).isNotNull();
+        assertThat(retirada.getResposta()).isNull();
+        assertThat(solicitacoes.findById(reagId).orElseThrow().getSituacao()).isEqualTo(SituacaoSolicitacao.PENDENTE);
+        assertThat(solicitacoes.findById(retiradaAntigaId).orElseThrow().getSituacao())
+                .isEqualTo(SituacaoSolicitacao.ATENDIDA);
+
+        // sem pedido pendente, não faz nada
+        Integer semPedido = tx.execute(status -> fechamento.atenderPedidoDeRetirada(participacao, autor, agora));
+        assertThat(semPedido).isZero();
+    }
+
+    @Test
     @DisplayName("T130 RQ-09/11: FechamentoDeSolicitacoes exige transação ativa (MANDATORY) e fecha reagendamentos da participação")
     void fechamentoExigeTransacaoEFechaDaParticipacao() {
         UUID estudoId = cenario.novoEstudo("EXECUCAO");

@@ -1,7 +1,9 @@
 import { useCallback } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { agendamentoApi } from '../../../../api/agendamento'
 import { participantesApi } from '../../../../api/participantes'
+import type { ParticipacaoResponse } from '../../../../api/tipos'
+import { Campo } from '../../../../components/ui/Campo'
 import { useUsuarioLogado } from '../../../../contexts/sessao'
 import { useCarregamento } from '../../../../hooks/useCarregamento'
 import { formatarData } from '../../../../utils/datas'
@@ -24,8 +26,20 @@ export function AbaParticipantes() {
   const vagas = useCarregamento(carregarVagas)
   const progresso = useCarregamento(carregarProgresso)
 
+  // T146: filtro de situação pela URL (?situacao=ATIVO|RETIRADO), para os indicadores do painel abrirem a lista filtrada
+  const [searchParams, setSearchParams] = useSearchParams()
+  const situacao = lerSituacao(searchParams.get('situacao'))
+
+  function alterarSituacao(valor: Situacao | '') {
+    const proximos = new URLSearchParams(searchParams)
+    if (valor) proximos.set('situacao', valor)
+    else proximos.delete('situacao')
+    setSearchParams(proximos, { replace: true })
+  }
+
   const erro = lista.erro ?? vagas.erro ?? progresso.erro
-  const participantes = lista.dados
+  const todos = lista.dados
+  const participantes = todos && situacao ? todos.filter((p) => p.situacao === situacao) : todos
   const progressoPorParticipacao = new Map((progresso.dados ?? []).map((item) => [item.participacaoId, item]))
 
   return (
@@ -46,8 +60,25 @@ export function AbaParticipantes() {
       )}
       {lista.carregando && <p className="carregando">Carregando participantes…</p>}
 
-      {participantes && participantes.length === 0 && (
+      {todos && todos.length > 0 && (
+        <div className="filtros">
+          <Campo rotulo="Filtrar por situação">
+            <select value={situacao} onChange={(e) => alterarSituacao(e.target.value as Situacao | '')}>
+              <option value="">Todas</option>
+              <option value="ATIVO">Ativo</option>
+              <option value="RETIRADO">Retirado</option>
+            </select>
+          </Campo>
+        </div>
+      )}
+
+      {todos && todos.length === 0 && (
         <p className="texto-suave">Nenhum participante incluído ainda. A inclusão é feita na ficha do candidato.</p>
+      )}
+      {todos && todos.length > 0 && participantes && participantes.length === 0 && (
+        <p className="texto-suave">
+          {situacao === 'RETIRADO' ? 'Nenhum participante retirado.' : 'Nenhum participante ativo.'}
+        </p>
       )}
       {participantes && participantes.length > 0 && (
         <div className="tabela-container">
@@ -118,4 +149,11 @@ export function AbaParticipantes() {
       )}
     </div>
   )
+}
+
+type Situacao = ParticipacaoResponse['situacao']
+
+// Valor desconhecido na URL é ignorado: a lista aparece inteira (RQ-T146-09)
+function lerSituacao(valor: string | null): Situacao | '' {
+  return valor === 'ATIVO' || valor === 'RETIRADO' ? valor : ''
 }

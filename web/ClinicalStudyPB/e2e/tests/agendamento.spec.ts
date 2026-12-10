@@ -50,10 +50,10 @@ async function prepararCenario(): Promise<Cenario> {
   }
 }
 
-test.describe('coordenador agenda visitas (RF12)', () => {
+test.describe('coordenador agenda visitas (RF12)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('COORDENADOR'))
 
-  test('agenda com a data sugerida, vê a visita na agenda do estudo e reagenda para outro dia da janela', async ({
+  test('agenda com a data sugerida, vê a visita na agenda do estudo e reagenda para outro dia da janela', { tag: '@smoke' }, async ({
     page,
     paginaAgendamento,
     paginaAgenda,
@@ -115,7 +115,7 @@ test.describe('coordenador agenda visitas (RF12)', () => {
   })
 })
 
-test.describe('pesquisador consulta o agendamento (RF12)', () => {
+test.describe('pesquisador consulta o agendamento (RF12)', { tag: '@regressao' }, () => {
   test.use(comoPerfil('PESQUISADOR'))
 
   test('abre Participantes e Agenda em leitura, sem os botões Agendar e Reagendar', async ({

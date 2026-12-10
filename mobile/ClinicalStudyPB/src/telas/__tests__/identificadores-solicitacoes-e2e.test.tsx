@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ErroApi } from '@/api/erro';
+import { estudosApi, type MeuEstudo, type MeuEstudoDetalhe } from '@/api/estudos';
 import { solicitacoesApi, type MinhaSolicitacao } from '@/api/solicitacoes';
 import { visitasApi, type MinhaVisita } from '@/api/visitas';
+import EstudosScreen from '@/app/(tabs)/estudos';
+import DetalheEstudoScreen from '@/app/estudos/[estudoId]';
+import RetiradaScreen from '@/app/estudos/retirada';
 import PedidosScreen from '@/app/pedidos';
 import PerfilScreen from '@/app/(tabs)/perfil';
 import VisitasScreen from '@/app/(tabs)/visitas';
@@ -11,10 +15,8 @@ import ReagendarScreen from '@/app/visitas/reagendar';
 import { definirParametros, reiniciarNavegacao } from '@/test/expo-router';
 import { MSG_MOTIVO_OBRIGATORIO } from '@/utils/solicitacoes';
 
-// T128: o fluxo Maestro do RF19 (`.maestro/fluxo-solicitacoes.yaml` e os subfluxos) acha os elementos por identificador
-// e por texto visível. Este teste LÊ os arquivos do fluxo e confere que cada identificador e cada texto citado existe em
-// alguma das telas abaixo. Passo novo no fluxo sem tela correspondente quebra o teste, sem precisar editá-lo; a lista de
-// identificadores não é escrita à mão aqui.
+// T159: o fluxo Maestro integrado acha os elementos por identificador e por texto visível. Este teste LÊ o YAML e confere
+// que cada identificador e cada texto citado existe em alguma das telas abaixo.
 jest.mock('expo-router', () => jest.requireActual('@/test/expo-router'));
 jest.mock('@/contexts/sessao', () => ({
   useSessao: () => ({
@@ -31,7 +33,7 @@ jest.setTimeout(60000);
 // O projeto não usa os tipos do Node; `fs` vem do próprio Jest, e o Jest roda na pasta do app
 const { readFileSync } = jest.requireActual('fs') as { readFileSync: (caminho: string, codificacao: string) => string };
 const PASTA = `${process.cwd()}/.maestro`;
-const ARQUIVOS = ['fluxo-solicitacoes.yaml', 'subfluxos/entrar.yaml', 'subfluxos/sair.yaml'];
+const ARQUIVOS = ['e2e-release2.yaml'];
 // Rótulos das abas moram no layout de navegação, que não é renderizado aqui (o fluxo da Sprint 3 já os usa)
 const ROTULOS_DAS_ABAS = new Set(['Estudos', 'Visitas', 'Perfil']);
 
@@ -101,6 +103,25 @@ const retornoBComPedido = visita({
   podePedirReagendamento: false,
   pedidoPendente: { id: 's-1', motivo: 'Consulta no mesmo horário', dataPreferida: null, criadoEm: '2026-12-02T08:20:00-03:00' },
 });
+const estudo: MeuEstudo = {
+  participacaoId: 'p-1',
+  estudoId: 'e-1',
+  titulo: 'Demo - Solicitações do participante',
+  resumo: 'Demonstrar a confirmação de presença e o pedido de reagendamento.',
+  statusEstudo: 'EXECUCAO',
+  dataInclusao: '2026-12-02',
+  situacaoParticipacao: 'ATIVO',
+};
+const detalheDoEstudo: MeuEstudoDetalhe = {
+  ...estudo,
+  objetivo: 'Demonstrar o fluxo com dados fictícios.',
+  dataInicio: '2026-11-01',
+  dataFim: '2027-06-01',
+  retirada: null,
+  pedidoRetiradaPendente: null,
+  podeSolicitarRetirada: true,
+} as MeuEstudoDetalhe;
+const retornoAComRetiradaPendente = visita({ podeConfirmar: false, podePedirReagendamento: false, retiradaPendente: true });
 const pedido: MinhaSolicitacao = {
   id: 's-1',
   tipo: 'REAGENDAMENTO',
@@ -109,7 +130,7 @@ const pedido: MinhaSolicitacao = {
   visitaAgendadaId: 'v-2',
   visitaNome: 'Retorno B',
   dataHoraVisita: '2026-12-27T09:00:00-03:00',
-  motivo: 'Consulta no mesmo horário',
+  motivo: 'Compromisso no horario',
   dataPreferida: null,
   situacao: 'PENDENTE',
   resposta: null,
@@ -130,7 +151,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('Identificadores do fluxo E2E do RF19 (T128)', () => {
+describe('Identificadores do fluxo E2E mobile Release 2 (T159)', () => {
   it('o fluxo cita identificadores e textos (o leitor do YAML funciona)', () => {
     expect(fluxo.ids.size).toBeGreaterThanOrEqual(10);
     expect(fluxo.ids).toContain('botao-confirmar-presenca');
@@ -156,6 +177,29 @@ describe('Identificadores do fluxo E2E do RF19 (T128)', () => {
     jest.spyOn(visitasApi, 'proximas').mockResolvedValue([retornoAConfirmado, retornoBComPedido]);
     await render(<VisitasScreen />);
     await screen.findAllByTestId('cartao-visita');
+    anotar();
+  });
+
+  it('Visitas: histórico e resumo de comparecimento do fluxo consolidado', async () => {
+    jest.spyOn(visitasApi, 'proximas').mockResolvedValue([retornoAConfirmado, retornoBComPedido]);
+    jest.spyOn(visitasApi, 'historico').mockResolvedValue({
+      resumo: { realizadas: 1, ausentes: 0, canceladas: 0 },
+      conteudo: [
+        visita({
+          id: 'v-historica',
+          visitaNome: 'Triagem',
+          situacao: 'REALIZADA',
+          dataHoraRealizada: '2026-12-01T09:10:00-03:00',
+        }),
+      ],
+      pagina: 0,
+      tamanho: 20,
+      totalElementos: 1,
+      totalPaginas: 1,
+    });
+    await render(<VisitasScreen />);
+    await fireEvent.press(screen.getByTestId('segmento-historico'));
+    await screen.findByText('comparecimento: 1 de 1 visitas');
     anotar();
   });
 
@@ -197,6 +241,51 @@ describe('Identificadores do fluxo E2E do RF19 (T128)', () => {
     await fireEvent.press(screen.getByTestId('botao-enviar-pedido'));
     await screen.findByTestId('erro-motivo');
     expect(screen.getByTestId('erro-motivo').props.children).toBe(MSG_MOTIVO_OBRIGATORIO);
+  });
+
+  it('RF20 · Estudos: o cartão do estudo que o fluxo abre', async () => {
+    jest.spyOn(estudosApi, 'listar').mockResolvedValue([estudo]);
+    await render(<EstudosScreen />);
+    await screen.findAllByTestId('cartao-estudo');
+    anotar();
+  });
+
+  it('RF20 · Detalhe do estudo: botão de solicitar retirada', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue(detalheDoEstudo);
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('botao-solicitar-retirada');
+    anotar();
+  });
+
+  it('RF20 · Detalhe do estudo: com o pedido pendente mostra o aviso e some o botão', async () => {
+    jest.spyOn(estudosApi, 'buscar').mockResolvedValue({
+      ...detalheDoEstudo,
+      pedidoRetiradaPendente: { id: 's-9', criadoEm: '2026-12-08T12:00:00-03:00' },
+      podeSolicitarRetirada: false,
+    });
+    await render(<DetalheEstudoScreen />);
+    await screen.findByTestId('texto-retirada-solicitada');
+    anotar();
+    expect(screen.queryByTestId('botao-solicitar-retirada')).toBeNull();
+  });
+
+  it('RF20 · Retirada: ciência obrigatória, motivo, envio e confirmação', async () => {
+    definirParametros({ estudoId: 'e-1', titulo: 'Demo - Solicitações do participante' });
+    await render(<RetiradaScreen />);
+    expect(screen.getByTestId('botao-enviar-retirada').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('caixa-ciencia'));
+    await fireEvent.changeText(screen.getByTestId('campo-motivo-retirada'), 'Mudança de cidade');
+    anotar();
+    await fireEvent.press(screen.getByTestId('botao-enviar-retirada'));
+    await screen.findByTestId('botao-confirmar-retirada');
+    anotar();
+  });
+
+  it('RF20 · Detalhe da visita com retirada pendente: aviso e sem os botões do RF19', async () => {
+    await abrirDetalhe(retornoAComRetiradaPendente);
+    anotar();
+    expect(screen.queryByTestId('botao-pedir-reagendamento')).toBeNull();
+    expect(screen.queryByTestId('botao-confirmar-presenca')).toBeNull();
   });
 
   it('Meus pedidos: o cartão do pedido pendente', async () => {

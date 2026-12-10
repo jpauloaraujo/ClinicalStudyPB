@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -89,7 +90,8 @@ public class ApiExceptionHandler {
     private ResponseEntity<Map<String, Object>> resposta(HttpStatus status, String codigo, String mensagem,
             List<Map<String, String>> campos) {
         // Campos antigos preservados para a web; contrato da Sprint 2 também expõe erros por campo.
-        return ResponseEntity.status(status).body(Map.of("status", status.value(),
+        // Tipo fixo: um cliente que pede Accept: text/csv (rotas de exportação, RF22) ainda recebe o erro em JSON
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(Map.of("status", status.value(),
                 "codigoRegra", codigo, "mensagem", mensagem, "errosCampo", campos,
                 "erro", mensagem, "codigo", codigo));
     }

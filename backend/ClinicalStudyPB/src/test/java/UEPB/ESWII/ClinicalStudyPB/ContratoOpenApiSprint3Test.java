@@ -363,11 +363,14 @@ class ContratoOpenApiSprint3Test {
 
     @SuppressWarnings("unchecked")
     @ParameterizedTest(name = "T109: o schema {0} tem os mesmos campos do DTO")
-    @ValueSource(strings = {"MeuEstudoResponse", "MeuEstudoDetalheResponse", "RetiradaDoMeuEstudo"})
+    @ValueSource(strings = {"MeuEstudoResponse", "MeuEstudoDetalheResponse", "RetiradaDoMeuEstudo",
+            "PedidoRetiradaPendenteDoMeuEstudo"})
     void schemaMeTemOsCamposDoDto(String nome) throws Exception {
         Class<?> dto = switch (nome) {
             case "MeuEstudoResponse" -> UEPB.ESWII.ClinicalStudyPB.controller.dto.MeuEstudoResponse.class;
             case "MeuEstudoDetalheResponse" -> UEPB.ESWII.ClinicalStudyPB.controller.dto.MeuEstudoDetalheResponse.class;
+            case "PedidoRetiradaPendenteDoMeuEstudo" ->
+                    UEPB.ESWII.ClinicalStudyPB.controller.dto.PedidoRetiradaPendenteDoMeuEstudo.class;
             default -> UEPB.ESWII.ClinicalStudyPB.controller.dto.RetiradaDoMeuEstudo.class;
         };
         Set<String> camposDoDto = new TreeSet<>();
@@ -565,7 +568,7 @@ class ContratoOpenApiSprint3Test {
     @SuppressWarnings("unchecked")
     @ParameterizedTest(name = "T95/T104/T133: o schema {0} tem os mesmos campos do DTO")
     @ValueSource(strings = {"HistoricoParticipanteResponse", "ParticipanteDoHistorico", "RetiradaDoHistorico",
-            "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico", "SolicitacaoDoHistorico"})
+            "PedidoRetiradaDoHistorico", "ResumoDoHistorico", "VisitaDoHistorico", "ResultadoDoHistorico", "SolicitacaoDoHistorico"})
     void schemaTemOsCamposDoDto(String nome) throws Exception {
         Class<?> dto = nome.equals("HistoricoParticipanteResponse") ? HistoricoParticipanteResponse.class
                 : Arrays.stream(HistoricoParticipanteResponse.class.getDeclaredClasses())
