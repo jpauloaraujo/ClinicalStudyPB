@@ -3,7 +3,7 @@ name: E2E Mobile (Maestro + Android Emulator)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [develop, main]
     paths:
       - 'mobile/ClinicalStudyPB/**'
       - 'backend/ClinicalStudyPB/**'
