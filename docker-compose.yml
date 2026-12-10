@@ -37,7 +37,7 @@ services:
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       JWT_SECRET: ${JWT_SECRET:-segredo-ficticio-do-docker-compose-com-mais-de-256-bits-0123456789}
-      # demo = migrations comuns + dados fictícios de demonstração (T63). Use "prod" para só as migrations.
+      # demo = migrations comuns + cenário fictício consolidado da Release 2 (T157). Use "prod" para só as migrations.
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
       SPRING_JPA_SHOW_SQL: "false"
       # Origens que o navegador pode usar para chamar a API (web e Expo web)

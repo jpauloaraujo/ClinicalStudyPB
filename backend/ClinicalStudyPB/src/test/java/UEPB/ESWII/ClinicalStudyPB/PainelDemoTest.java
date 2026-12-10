@@ -71,19 +71,19 @@ class PainelDemoTest {
         assertThat(painel.titulo()).isEqualTo("Demo - Solicitações do participante");
         assertThat(painel.candidatos()).isEqualTo(new CandidatosDoPainel(5, 0, 0, 0, 0, 0, 5));
         assertThat(painel.participantes()).isEqualTo(new ParticipantesDoPainel(4, 1, 8, 3));
-        assertThat(painel.visitas()).isEqualTo(new VisitasDoPainel(1, 5, 1, 5, 0, 1, 0));
-        assertThat(painel.pedidos()).isEqualTo(new PedidosDoPainel(2, 1));
+        assertThat(painel.visitas()).isEqualTo(new VisitasDoPainel(1, 5, 1, 5, 0, 1, 1));
+        assertThat(painel.pedidos()).isEqualTo(new PedidosDoPainel(3, 1));
     }
 
     @Test
-    @DisplayName("T144 RQ-08: linha do estudo de demonstração na visão geral (incluídos 5, limite 8, 1 atrasada, 3 pedidos)")
+    @DisplayName("T144 RQ-08: linha do estudo de demonstração na visão geral (incluídos 5, limite 8, 1 atrasada, 4 pedidos)")
     void visaoGeralComOsDadosDeDemonstracao() {
         assertThat(service.resumoDosEstudos(diaDaCargaAsOito()))
                 .filteredOn(linha -> linha.estudoId().equals(ESTUDO))
                 .singleElement()
                 .extracting(ResumoDoEstudoResponse::incluidos, ResumoDoEstudoResponse::limite,
                         ResumoDoEstudoResponse::visitasAtrasadas, ResumoDoEstudoResponse::pedidosPendentes)
-                .containsExactly(5L, 8, 1L, 3L);
+                .containsExactly(5L, 8, 1L, 4L);
     }
 
     /**
