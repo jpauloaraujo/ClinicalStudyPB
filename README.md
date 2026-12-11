@@ -159,17 +159,17 @@ A tabela resume a situação funcional dos requisitos. A validação automatizad
 | RF09 | Avaliação de elegibilidade | Web | ✅ Concluído (Sprint 2) |
 | RF10 | Consentimento simulado | Web | ✅ Concluído (Sprint 2) |
 | RF11 | Inclusão de participantes e limite de vagas | Web | ✅ Concluído (Sprint 2) |
-| RF12 | Agendamento e reagendamento de visitas e agenda do estudo | Web | ✅ Concluído (Sprint 3) |
+| RF12 | Agendamento e reagendamento de visitas do participante (janela válida, data sugerida) e **Agenda** do estudo | Web | ✅ Concluído (Sprint 3; testes de backend na T78 e E2E na T79) |
 | RF13 | Registro do desfecho da visita (realizada, ausente ou cancelada) | Web | ✅ Concluído (Sprint 3) |
-| RF14 | Registro e consulta de resultados fictícios das avaliações da visita | Web | ✅ Concluído (Sprint 3) |
-| RF15 | Histórico do participante e acompanhamento das visitas | Web | ✅ Concluído (Sprint 3) |
-| RF16 | Retirada de participante, com cancelamento das visitas futuras | Web | ✅ Concluído (Sprint 3) |
-| RF17 | App do participante: vínculo da conta, meus estudos e detalhes | Mobile/Web | 🟡 Implementado; validação E2E em emulador pendente |
-| RF18 | App do participante: próximas visitas e histórico de comparecimento | Mobile | 🟡 Implementado; validação E2E em emulador pendente |
-| RF19 | Confirmação de presença e pedidos de reagendamento, com atendimento web | Web/Mobile | 🟡 Implementado; validação E2E mobile pendente |
-| RF20 | Pedido de retirada voluntária no app e efetivação pelo coordenador | Web/Mobile | 🟡 Implementado; validação E2E mobile pendente |
-| RF21 | Painel de indicadores do estudo e visão geral dos estudos | Web | ✅ Concluído (Sprint 4) |
-| RF22 | Relatórios de recrutamento e acompanhamento, em tela, CSV e impressão | Web | ✅ Concluído (Sprint 4) |
+| RF14 | Resultados fictícios das avaliações previstas (aba **Avaliações** da visita) | Web | ✅ Concluído (Sprint 3; T87 a T93) |
+| RF15 | Histórico do participante (ficha com resumo e visitas) e fluxo de acompanhamento | Web | ✅ Concluído (Sprint 3; E2E do fluxo na T99) |
+| RF16 | Retirada de participante do estudo (irreversível, com cancelamento em cascata das visitas futuras) | Web | ✅ Concluído (Sprint 3; T101 a T107) |
+| RF17 | App do participante: login, vínculo da conta pelo coordenador e **Meus estudos** (lista e detalhe) | Mobile (e web para o vínculo) | 🟡 Sprint 3: código e testes prontos; falta rodar o E2E Maestro em emulador (T114) |
+| RF18 | App do participante: **próximas visitas** e **histórico de comparecimento** (com resumo) | Mobile | 🟡 Sprint 3: código e testes prontos (backend T116 e T120, app T117 a T120); falta rodar o fluxo Maestro em emulador e salvar as capturas (T121) |
+| RF19 | Confirmação de presença e pedidos de reagendamento de visita (app do participante + atendimento na aba **Solicitações**, presença na agenda e no histórico web) | Web/Mobile | ✅ Concluído (Sprint 4: app PBI-26 T122–T128; web, backend, testes e E2E Playwright PBI-27 T129–T135; apenas o fluxo Maestro em emulador segue pendente — [evidência](docs/sprint4/e2e-mobile-evidencia.md)) |
+| RF20 | Retirada voluntária pelo app (o participante pede ciente dos efeitos; o coordenador efetiva pela aba **Solicitações** ou pela ficha, reaproveitando o diálogo do RF16) | Mobile/Web | ✅ Concluído (Sprint 4, PBI-28: backend T136–T138, app T139, web T140, testes T141, E2E Playwright e demonstração T142; apenas o fluxo Maestro em emulador segue pendente — [evidência](docs/sprint4/e2e-mobile-evidencia.md)) |
+| RF21 | **Painel de indicadores** do estudo (aba **Resumo**) e **visão geral dos estudos** na página inicial | Web | ✅ Concluído (Sprint 4, PBI-29: definições e contrato T143, consultas T144, endpoints T145, telas T146–T147, testes T148, E2E Playwright e documentação T149) |
+| RF22 | **Relatório de recrutamento e acompanhamento** por estudo e período opcional, em tela, em CSV e impresso | Web | ✅ Concluído (Sprint 4, PBI-30: conteúdo T150, consultas T151, CSV T152, endpoints T153, tela T154, testes T155, E2E Playwright, capturas e documentação T156; CI verde a confirmar na `develop`) |
 
 | RF | Comportamento | Casos de erro e validação |
 |---|---|---|
@@ -717,6 +717,15 @@ $env:DB_URL='jdbc:postgresql://localhost:5432/clinicalstudypb_demo'
 
 Para reutilizar configurações locais de desenvolvimento, o perfil pode ser `dev,demo`. A localização `db/demo` é adicional às migrations comuns e não é carregada sem `demo`. Os scripts repetíveis são aplicados em ordem alfabética e podem ser reaplicados sem duplicar registros ou substituir alterações feitas durante a demonstração. Como os dados ficam no banco mesmo após desativar o perfil, mantenha o banco de demonstração separado dos demais ambientes.
 
+
+| Perfil | E-mail |
+|---|---|
+| Administrador | `demo.admin@clinicalstudy.test` |
+| Pesquisador | `demo.pesquisador@clinicalstudy.test` |
+| Coordenador | `demo.coordenador@clinicalstudy.test` |
+| Participante | `demo.participante@clinicalstudy.test` |
+| Participante (RF19, Sprint 4) | `demo.solicitante@clinicalstudy.test` |
+| Participante (RF20, Sprint 4) | Sem conta própria: `CAND-004` (pedido de retirada pendente) e `CAND-005` (retirado) do estudo "Demo - Solicitações do participante"; para o fluxo do app use `demo.solicitante@clinicalstudy.test` |
 
 ### Sprint 3 — acompanhamento do participante (RF12 a RF18)
 

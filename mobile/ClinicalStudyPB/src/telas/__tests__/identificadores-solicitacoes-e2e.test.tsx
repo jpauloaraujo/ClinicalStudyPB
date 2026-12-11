@@ -202,7 +202,6 @@ describe('Identificadores do fluxo E2E mobile Release 2 (T159)', () => {
     await screen.findByText('comparecimento: 1 de 1 visitas');
     anotar();
   });
-
   it('Detalhe: botões das duas ações e as atividades previstas', async () => {
     await abrirDetalhe(retornoA);
     anotar();
