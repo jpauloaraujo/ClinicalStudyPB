@@ -113,20 +113,13 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
+          
           script: |
             mkdir -p mobile/ClinicalStudyPB/maestro-artifacts/debug
             adb install -r mobile/ClinicalStudyPB/android/app/build/outputs/apk/release/app-release.apk
-            adb shell 'screenrecord --time-limit 180 /sdcard/e2e-mobile.mp4 >/dev/null 2>&1 &'
+            adb shell 'screenrecord --time-limit 180 /sdcard/e2e-mobile.mp4 >/dev/null 2>&1 &' 
 
-            set +e
-            maestro test mobile/ClinicalStudyPB/.maestro/e2e-release2.yaml --format junit --output mobile/ClinicalStudyPB/maestro-artifacts/maestro-results.xml --debug-output mobile/ClinicalStudyPB/maestro-artifacts/debug
-            test_exit_code=$?
-            set -e
-
-            adb shell pkill -INT screenrecord || true
-            sleep 3
-            adb pull /sdcard/e2e-mobile.mp4 mobile/ClinicalStudyPB/maestro-artifacts/e2e-mobile.mp4 || true
-            exit "$test_exit_code"
+            maestro test mobile/ClinicalStudyPB/.maestro/e2e-release2.yaml --format junit --output mobile/ClinicalStudyPB/maestro-artifacts/maestro-results.xml --debug-output mobile/ClinicalStudyPB/maestro-artifacts/debug; test_exit_code=$?; adb shell pkill -INT screenrecord || true; sleep 3; adb pull /sdcard/e2e-mobile.mp4 mobile/ClinicalStudyPB/maestro-artifacts/e2e-mobile.mp4 || true; exit "$test_exit_code"
 
       - name: Publica gravação, relatório e logs
         if: always()
