@@ -54,10 +54,10 @@ test.describe('desfecho da visita (RF13)', { tag: '@regressao' }, () => {
   test('registra realização, ausência e cancelamento; bloqueia cancelamento sem motivo', async ({ browser }) => {
     const cenario = await prepararCenario()
     const contexto = await browser.newContext({
-      storageState: caminhoSessao('COORDENADOR'),
-      locale: 'pt-BR',
-      timezoneId: 'America/Recife',
-    })
+    storageState: caminhoSessao('COORDENADOR'),
+    locale: 'pt-BR',
+    timezoneId: 'UTC',
+  })
     const page = await contexto.newPage()
 
     try {
