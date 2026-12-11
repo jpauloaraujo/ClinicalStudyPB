@@ -149,6 +149,12 @@ classDiagram
         LocalDateTime alteradoEm
     }
 
+    class SolicitacaoParticipante {
+        UUID id
+        TipoSolicitacao tipo
+        SituacaoSolicitacao situacao
+    }
+
     Criterio <|-- CriterioInclusao
     Criterio <|-- CriterioExclusao
     Estudo "1" o-- "0..*" Criterio : criterios
@@ -637,8 +643,22 @@ classDiagram
         void limparConfirmacao()
         boolean presencaConfirmada()
     }
+    class TipoSolicitacao {
+        <<enumeration>>
+        REAGENDAMENTO
+        RETIRADA
+    }
+
+    class SituacaoSolicitacao {
+        <<enumeration>>
+        PENDENTE
+        ATENDIDA
+        RECUSADA
+    }
 
     Participacao "1" -- "0..*" SolicitacaoParticipante : participacao
+    SolicitacaoParticipante --> TipoSolicitacao
+    SolicitacaoParticipante --> SituacaoSolicitacao
     VisitaAgendada "0..1" <-- "0..*" SolicitacaoParticipante : visitaAgendada
     Usuario "0..1" <-- "0..*" SolicitacaoParticipante : respondidoPor
     SolicitacaoParticipante --> TipoSolicitacao : tipo
