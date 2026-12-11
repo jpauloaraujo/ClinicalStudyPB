@@ -1,5 +1,5 @@
 import { FichaParticipantePage } from '../pages/FichaParticipantePage'
-import { ApiE2E } from '../support/api'
+import { ApiE2E, hojeNoFusoDoCentro } from '../support/api'
 import { nomeFicticio, sufixoUnico } from '../support/unico'
 import { caminhoSessao } from '../support/sessao'
 import { expect, test } from '../fixtures'
@@ -18,7 +18,7 @@ async function prepararCenario(): Promise<CenarioDesfecho> {
     await pesquisador.criarCriterio(estudoId, 'INCLUSAO', 'Idade adulta', 'Candidato com 18 anos ou mais')
     await pesquisador.criarCriterio(estudoId, 'EXCLUSAO', 'Gestante', 'Candidata em gestação confirmada')
     const visitaRealizadaId = await pesquisador.criarVisita(estudoId, 'Triagem', 0)
-    const visitaAusenteId = await pesquisador.criarVisita(estudoId, 'Retorno ausente', 1)
+    const visitaAusenteId = await pesquisador.criarVisita(estudoId, 'Retorno ausente', 1, 1)
     const visitaCanceladaId = await pesquisador.criarVisita(estudoId, 'Retorno cancelado', 15)
     await pesquisador.avancar(estudoId, 'RECRUTAMENTO')
 
@@ -36,10 +36,14 @@ async function prepararCenario(): Promise<CenarioDesfecho> {
     for (const { nome, visitaPlanejadaId } of visitasPlanejadas) {
       const visita = visitasDoParticipante.find((item) => item.visitaPlanejadaId === visitaPlanejadaId)
       expect(visita, `visita prevista ${nome} deve aparecer na agenda do participante`).toBeDefined()
+      const dataHora = nome === 'Retorno ausente'
+        ? `${hojeNoFusoDoCentro()}T00:00`
+        : `${visita!.dataSugerida}T00:00`
+
       const id = await coordenador.agendar(
         participacaoId,
         visitaPlanejadaId,
-        `${visita!.dataSugerida}T00:00`,
+        dataHora,
       )
       visitas.push({ nome, id })
     }
