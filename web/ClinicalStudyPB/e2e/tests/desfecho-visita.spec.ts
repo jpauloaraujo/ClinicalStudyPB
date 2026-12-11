@@ -18,7 +18,7 @@ async function prepararCenario(): Promise<CenarioDesfecho> {
     await pesquisador.criarCriterio(estudoId, 'INCLUSAO', 'Idade adulta', 'Candidato com 18 anos ou mais')
     await pesquisador.criarCriterio(estudoId, 'EXCLUSAO', 'Gestante', 'Candidata em gestação confirmada')
     const visitaRealizadaId = await pesquisador.criarVisita(estudoId, 'Triagem', 0)
-    const visitaAusenteId = await pesquisador.criarVisita(estudoId, 'Retorno ausente', 0)
+    const visitaAusenteId = await pesquisador.criarVisita(estudoId, 'Retorno ausente', 1)
     const visitaCanceladaId = await pesquisador.criarVisita(estudoId, 'Retorno cancelado', 15)
     await pesquisador.avancar(estudoId, 'RECRUTAMENTO')
 
