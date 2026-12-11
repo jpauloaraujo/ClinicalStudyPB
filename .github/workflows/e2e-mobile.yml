@@ -119,10 +119,7 @@ jobs:
             adb shell 'screenrecord --time-limit 180 /sdcard/e2e-mobile.mp4 >/dev/null 2>&1 &'
 
             set +e
-            maestro test mobile/ClinicalStudyPB/.maestro/e2e-release2.yaml \
-              --format junit \
-              --output mobile/ClinicalStudyPB/maestro-artifacts/maestro-results.xml \
-              --debug-output mobile/ClinicalStudyPB/maestro-artifacts/debug
+            maestro test mobile/ClinicalStudyPB/.maestro/e2e-release2.yaml --format junit --output mobile/ClinicalStudyPB/maestro-artifacts/maestro-results.xml --debug-output mobile/ClinicalStudyPB/maestro-artifacts/debug
             test_exit_code=$?
             set -e
 
