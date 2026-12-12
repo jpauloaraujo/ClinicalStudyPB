@@ -114,3 +114,14 @@ jobs:
             web.log
           retention-days: 7
           if-no-files-found: ignore
+
+  # A proteção da main exige um check chamado exatamente "E2E (Playwright)". Este job só repete o resultado do
+  # job acima: falha se o E2E falhar ou for cancelado. Não renomeie sem ajustar a proteção do branch.
+  portao:
+    name: E2E (Playwright)
+    needs: e2e-tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confere o resultado do E2E
+        run: test "${{ needs.e2e-tests.result }}" = "success"
