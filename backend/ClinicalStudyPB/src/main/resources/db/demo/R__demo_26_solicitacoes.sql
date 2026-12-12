@@ -7,14 +7,15 @@
 -- Estudo "Demo - Solicitacoes do participante" (EXECUCAO, limite 8), D = data da carga. Todos incluidos em D-5.
 --   Visitas previstas: Triagem (dia 0 +- 3), Retorno A (dia 10 +- 7), Retorno B (dia 30 +- 7)
 --   CAND-001 "Pessoa Omega (Ficticia)" conta demo.solicitante@clinicalstudy.test: Triagem REALIZADA D-5 09:00;
---            Retorno A AGENDADA D+5 09:00; Retorno B AGENDADA D+25 09:00; nenhum pedido (o E2E mobile cria)
+--            Retorno A AGENDADA D+5 09:00; Retorno B AGENDADA D+25 09:00; o script T157 finaliza com confirmacao
+--            de presenca no Retorno A e pedido de reagendamento pendente no Retorno B.
 --   CAND-002 "Pessoa Sigma (Ficticia)": Triagem AGENDADA D-5 14:00 (atrasada); Retorno A AGENDADA D+6 10:00;
 --            pedido de reagendamento PENDENTE do Retorno A
 --   CAND-003 "Pessoa Tau (Ficticia)": Retorno A AGENDADA D+4 11:00; pedido de reagendamento PENDENTE do Retorno A
 -- Ids fixos d7300000-0000-4000-8000-0000000026NN: 00 conta; 01 estudo; 02 criterio; 03 historico; 11-13 candidatos;
 -- 21-23 participacoes; 31-33 visitas previstas; 41-44 atividades; 51-53 avaliacoes; 61-63 respostas; 71-73 consentimentos;
--- 81-86 visitas agendadas; 91-92 pedidos. Faixas 14-15, 24-25, 87-90 e 93-99 ficam reservadas para o script de
--- retirada (T142: CAND-004 e CAND-005 neste mesmo estudo).
+-- 81-86 visitas agendadas; 91-92 pedidos. Faixas 14-15, 24-25, 87-90 e 93-95 ficam reservadas para o script de
+-- retirada (T142: CAND-004 e CAND-005 neste mesmo estudo); 96 fica reservada para o complemento T157.
 -- INSERT ... WHERE NOT EXISTS: repetir a carga nao duplica nem restaura o que o usuario alterou.
 
 -- Conta do participante (mesmo hash BCrypt dos demais usuarios demo; senha de teste)

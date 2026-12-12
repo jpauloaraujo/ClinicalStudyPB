@@ -36,6 +36,17 @@ class DemoDataIntegrationTest {
     private static final String ESTUDO_RECRUTAMENTO = "d6300000-0000-4000-8000-000000000102";
     private static final String ESTUDO_ACOMPANHAMENTO = "d6300000-0000-4000-8000-000000001901";
     private static final String CANDIDATO_PRONTO = "d6300000-0000-4000-8000-000000000504";
+    private static final List<String> SCRIPTS_DEMO = List.of(
+            "R__dados_demonstracao.sql",
+            "R__demo_19_visitas_agendadas.sql",
+            "R__demo_20_desfechos.sql",
+            "R__demo_21_resultados.sql",
+            "R__demo_22_historico.sql",
+            "R__demo_23_retiradas.sql",
+            "R__demo_24_conta_participante.sql",
+            "R__demo_26_solicitacoes.sql",
+            "R__demo_28_pedidos_retirada.sql",
+            "R__demo_29_release2_consolidada.sql");
 
     @Test
     @DisplayName("T63: o perfil normal nao executa a carga adicional de demonstracao")
@@ -466,6 +477,56 @@ class DemoDataIntegrationTest {
 
         assertThat(contagens(jdbc)).isEqualTo(antes);
         assertThat(vinculosDaSprint3(jdbc)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("T157: as cargas da Release 2 formam um cenário coerente e podem ser reaplicadas sem duplicar dados")
+    void demoRelease2ConsolidadaEhIdempotente() throws Exception {
+        SingleConnectionDataSource banco = novoBanco();
+        migrarDemo(banco);
+        JdbcTemplate jdbc = new JdbcTemplate(banco);
+
+        assertThat(jdbc.queryForList("select distinct status from estudos", String.class))
+                .contains("PLANEJAMENTO", "RECRUTAMENTO", "EXECUCAO", "ENCERRADO");
+        assertThat(jdbc.queryForList("select distinct va.situacao from visitas_agendadas va "
+                + "join participacoes p on p.id = va.participacao_id "
+                + "where p.estudo_id in (cast('" + ESTUDO_ACOMPANHAMENTO + "' as uuid), "
+                + "cast('" + BancoDemo.ESTUDO_SOLICITACOES + "' as uuid))", String.class))
+                .contains("AGENDADA", "REALIZADA", "AUSENTE", "CANCELADA");
+        assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va "
+                + "join resultados_atividade r on r.visita_agendada_id = va.id "
+                + "where va.situacao = 'REALIZADA'", Integer.class)).isPositive();
+        assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas "
+                + "where id = cast('d7300000-0000-4000-8000-000000002682' as uuid) "
+                + "and presenca_confirmada_em is not null", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForList("select s.tipo || ':' || s.situacao from solicitacoes_participante s "
+                + "join participacoes p on p.id = s.participacao_id join candidatos c on c.id = p.candidato_id "
+                + "join usuarios u on u.id = c.usuario_id "
+                + "where u.email = 'demo.solicitante@clinicalstudy.test'", String.class))
+                .containsExactly("REAGENDAMENTO:PENDENTE");
+        assertThat(jdbc.queryForList("select distinct tipo || ':' || situacao from solicitacoes_participante",
+                String.class)).contains("REAGENDAMENTO:PENDENTE", "RETIRADA:PENDENTE", "RETIRADA:ATENDIDA");
+        assertThat(jdbc.queryForObject("select count(*) from visitas_agendadas va "
+                + "join participacoes p on p.id = va.participacao_id "
+                + "where p.situacao = 'RETIRADO' and va.situacao = 'AGENDADA' "
+                + "and va.data_hora_agendada > current_timestamp", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from candidatos where estudo_id in "
+                + "(cast('" + ESTUDO_ACOMPANHAMENTO + "' as uuid), "
+                + "cast('" + BancoDemo.ESTUDO_SOLICITACOES + "' as uuid))", Integer.class)).isPositive();
+
+        Map<String, Integer> antes = BancoDemo.contagens(jdbc, null);
+        try (Connection conexao = banco.getConnection()) {
+            executarCargasDemo(conexao);
+            assertThat(BancoDemo.contagens(jdbc, null)).isEqualTo(antes);
+            executarCargasDemo(conexao);
+        }
+        assertThat(BancoDemo.contagens(jdbc, null)).isEqualTo(antes);
+    }
+
+    private static void executarCargasDemo(Connection conexao) throws Exception {
+        for (String script : SCRIPTS_DEMO) {
+            ScriptUtils.executeSqlScript(conexao, new ClassPathResource("db/demo/" + script));
+        }
     }
 
     private static Integer vinculosDaSprint3(JdbcTemplate jdbc) {

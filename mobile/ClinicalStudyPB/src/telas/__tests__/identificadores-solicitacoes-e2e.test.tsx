@@ -15,10 +15,8 @@ import ReagendarScreen from '@/app/visitas/reagendar';
 import { definirParametros, reiniciarNavegacao } from '@/test/expo-router';
 import { MSG_MOTIVO_OBRIGATORIO } from '@/utils/solicitacoes';
 
-// T128: o fluxo Maestro do RF19 (`.maestro/fluxo-solicitacoes.yaml` e os subfluxos) acha os elementos por identificador
-// e por texto visível. Este teste LÊ os arquivos do fluxo e confere que cada identificador e cada texto citado existe em
-// alguma das telas abaixo. Passo novo no fluxo sem tela correspondente quebra o teste, sem precisar editá-lo; a lista de
-// identificadores não é escrita à mão aqui.
+// T159: o fluxo Maestro integrado acha os elementos por identificador e por texto visível. Este teste LÊ o YAML e confere
+// que cada identificador e cada texto citado existe em alguma das telas abaixo.
 jest.mock('expo-router', () => jest.requireActual('@/test/expo-router'));
 jest.mock('@/contexts/sessao', () => ({
   useSessao: () => ({
@@ -35,7 +33,7 @@ jest.setTimeout(60000);
 // O projeto não usa os tipos do Node; `fs` vem do próprio Jest, e o Jest roda na pasta do app
 const { readFileSync } = jest.requireActual('fs') as { readFileSync: (caminho: string, codificacao: string) => string };
 const PASTA = `${process.cwd()}/.maestro`;
-const ARQUIVOS = ['fluxo-solicitacoes.yaml', 'subfluxos/entrar.yaml', 'subfluxos/sair.yaml'];
+const ARQUIVOS = ['e2e-release2.yaml'];
 // Rótulos das abas moram no layout de navegação, que não é renderizado aqui (o fluxo da Sprint 3 já os usa)
 const ROTULOS_DAS_ABAS = new Set(['Estudos', 'Visitas', 'Perfil']);
 
@@ -132,7 +130,7 @@ const pedido: MinhaSolicitacao = {
   visitaAgendadaId: 'v-2',
   visitaNome: 'Retorno B',
   dataHoraVisita: '2026-12-27T09:00:00-03:00',
-  motivo: 'Consulta no mesmo horário',
+  motivo: 'Compromisso no horario',
   dataPreferida: null,
   situacao: 'PENDENTE',
   resposta: null,
@@ -153,7 +151,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('Identificadores do fluxo E2E do RF19 (T128)', () => {
+describe('Identificadores do fluxo E2E mobile Release 2 (T159)', () => {
   it('o fluxo cita identificadores e textos (o leitor do YAML funciona)', () => {
     expect(fluxo.ids.size).toBeGreaterThanOrEqual(10);
     expect(fluxo.ids).toContain('botao-confirmar-presenca');
@@ -182,6 +180,28 @@ describe('Identificadores do fluxo E2E do RF19 (T128)', () => {
     anotar();
   });
 
+  it('Visitas: histórico e resumo de comparecimento do fluxo consolidado', async () => {
+    jest.spyOn(visitasApi, 'proximas').mockResolvedValue([retornoAConfirmado, retornoBComPedido]);
+    jest.spyOn(visitasApi, 'historico').mockResolvedValue({
+      resumo: { realizadas: 1, ausentes: 0, canceladas: 0 },
+      conteudo: [
+        visita({
+          id: 'v-historica',
+          visitaNome: 'Triagem',
+          situacao: 'REALIZADA',
+          dataHoraRealizada: '2026-12-01T09:10:00-03:00',
+        }),
+      ],
+      pagina: 0,
+      tamanho: 20,
+      totalElementos: 1,
+      totalPaginas: 1,
+    });
+    await render(<VisitasScreen />);
+    await fireEvent.press(screen.getByTestId('segmento-historico'));
+    await screen.findByText('comparecimento: 1 de 1 visitas');
+    anotar();
+  });
   it('Detalhe: botões das duas ações e as atividades previstas', async () => {
     await abrirDetalhe(retornoA);
     anotar();

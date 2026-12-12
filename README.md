@@ -77,7 +77,7 @@ Aplicação Spring Boot com pacote raiz `UEPB.ESWII.ClinicalStudyPB`, organizada
 | `config` | Configuração do OpenAPI 3 / Swagger UI (`OpenApiConfig`) e liberação de rotas de documentação | ✅ concluído (T10) |
 | `domain.model` / `domain.enums` | Entidades JPA (`Usuario`, `Estudo`) e enumerações (`PerfilUsuario`, `StatusEstudo`) | ✅ concluído (T08) |
 | `controller` / `service` / `repository` | Endpoints REST, regras de negócio e interfaces Spring Data JPA | ✅ concluído (T06) |
-| `db/migration` | Migrations SQL versionadas do Flyway (`V1` a `V5`: tabelas e seed iniciais, normalização de e-mails, tabelas de recrutamento e histórico de estados do estudo) | ✅ concluído (T09, T38) |
+| `db/migration` | Migrations SQL versionadas do Flyway (`V1` a `V7`: tabelas e seed iniciais, normalização de e-mails, tabelas de recrutamento e histórico de estados do estudo) | ✅ concluído (T09, T38) |
 | `db/demo` | Script repetível com os dados fictícios de demonstração, carregado só com o perfil `demo` | ✅ concluído (T63) |
 | DTOs e validações | Objetos de entrada/saída da API com Bean Validation (`EstudoRequest`, `Usuario*Request`, `Login*Request`) | ✅ concluído (T15 / T27) |
 | Segurança | Configuração do Spring Security (`SecurityConfig`), autenticação stateless por JWT (`TokenService`), endpoints `/api/auth/login` e `/api/auth/me` (`AuthController`) e senhas com BCrypt | ✅ concluído (T19 / T20 — Tasks 3060 / 3063) |
@@ -124,33 +124,43 @@ Projeto criado com o template React + TypeScript do Vite, com React Compiler hab
 | `e2e/` | Testes de ponta a ponta com Playwright: page objects, fixtures, dados únicos por execução e sessão guardada por perfil | T65 / T66 |
 | `scripts/capturar-telas.mjs` | Gera as capturas de tela do README em `docs/imagens/` percorrendo a aplicação real | T70 |
 
+
 ### Organização do mobile
 
-App Expo (SDK 58) com **Expo Router**: cada arquivo em `src/app/` é uma tela. O login fica fora das abas e as abas (`Início`, `Estudos`, `Visitas`, `Perfil`) só aparecem com sessão de **participante** (`Stack.Protected`). O token fica no `expo-secure-store` (ou no `localStorage` quando o app roda no navegador). As telas de estudos e visitas mostram onde entrarão os RF17 a RF20 nas próximas sprints — detalhes em [docs/sprint1/implementacao-mobile.md](docs/sprint1/implementacao-mobile.md).
+App Expo SDK 58 com **Expo Router**: cada arquivo em `src/app/` representa uma tela. O aplicativo oferece login, abas **Início**, **Estudos**, **Visitas** e **Perfil**, protegidas para o perfil **participante**. O token é armazenado com `expo-secure-store`; a API é acessada por `EXPO_PUBLIC_API_URL`. O app contempla os requisitos RF17 a RF20: consulta de estudos e visitas, confirmação de presença, pedidos de reagendamento e pedido de retirada voluntária.
 
-Diagramas de arquitetura (Mermaid) — T01 / T03 (ver [docs/sprint1/arquitetura.md](docs/sprint1/arquitetura.md)):
+### Diagramas da Release 2
 
-- [x] Arquitetura (comunicação entre web, mobile, backend e banco de dados)
-- [x] Casos de uso e Matriz RBAC
-- [x] Classes / modelo de domínio e DER
-- [x] Sequência dos principais fluxos e máquinas de estados
+Os diagramas Mermaid atualizados estão organizados em `docs/diagramas/`:
+
+- [Arquitetura](docs/diagramas/arquitetura.md)
+- [Casos de uso RF01–RF22 e matriz RBAC](docs/diagramas/casos-de-uso.md)
+- [Modelo de domínio](docs/diagramas/dominio.md)
+- [Sequência: agendamento, desfecho e resultado](docs/diagramas/sequencia-agendamento-desfecho-resultado.md)
+- [Sequência: pedido de reagendamento do app ao atendimento web](docs/diagramas/sequencia-pedido-reagendamento.md)
+- [Sequência: retirada voluntária](docs/diagramas/sequencia-retirada-voluntaria.md)
+
+
 
 ## 3. Funcionalidades desenvolvidas
+
+A tabela resume a situação funcional dos requisitos. A validação automatizada e as limitações conhecidas da Release 2 estão detalhadas no [relatório de testes](docs/testes/release2.md).
 
 | RF | Descrição | Interface | Status |
 |---|---|---|---|
 | RF01 | Cadastro e gerenciamento de usuários | Web | ✅ Concluído (Sprint 1) |
-| RF02 | Autenticação e encerramento de sessão | Web/Mobile | ✅ Concluído (Sprint 1; web e mobile) |
-| RF03 | Restrição de funcionalidades por perfil | Web/Mobile | ✅ Concluído (Sprint 1; API, web e mobile) |
-| RF04 | Cadastro de estudos | Web | ✅ Concluído (Sprint 1) |
+| RF02 | Autenticação e encerramento de sessão | Web/Mobile | ✅ Concluído (Sprint 1) |
+| RF03 | Restrição de funcionalidades por perfil | Web/Mobile | ✅ Concluído (Sprint 1) |
+| RF04 | Cadastro e gerenciamento de estudos | Web | ✅ Concluído (Sprint 1) |
 | RF05 | Critérios de inclusão e exclusão | Web | ✅ Concluído (Sprint 2) |
 | RF06 | Visitas previstas e atividades | Web | ✅ Concluído (Sprint 2) |
-| RF07 | Estados do estudo (planejamento, recrutamento, execução, encerrado) | Web | ✅ Concluído (Sprint 2) |
+| RF07 | Estados do estudo | Web | ✅ Concluído (Sprint 2) |
 | RF08 | Cadastro de candidatos | Web | ✅ Concluído (Sprint 2) |
 | RF09 | Avaliação de elegibilidade | Web | ✅ Concluído (Sprint 2) |
 | RF10 | Consentimento simulado | Web | ✅ Concluído (Sprint 2) |
 | RF11 | Inclusão de participantes e limite de vagas | Web | ✅ Concluído (Sprint 2) |
 | RF12 | Agendamento e reagendamento de visitas do participante (janela válida, data sugerida) e **Agenda** do estudo | Web | ✅ Concluído (Sprint 3; testes de backend na T78 e E2E na T79) |
+| RF13 | Registro do desfecho da visita (realizada, ausente ou cancelada) | Web | ✅ Concluído (Sprint 3) |
 | RF14 | Resultados fictícios das avaliações previstas (aba **Avaliações** da visita) | Web | ✅ Concluído (Sprint 3; T87 a T93) |
 | RF15 | Histórico do participante (ficha com resumo e visitas) e fluxo de acompanhamento | Web | ✅ Concluído (Sprint 3; E2E do fluxo na T99) |
 | RF16 | Retirada de participante do estudo (irreversível, com cancelamento em cascata das visitas futuras) | Web | ✅ Concluído (Sprint 3; T101 a T107) |
@@ -160,7 +170,6 @@ Diagramas de arquitetura (Mermaid) — T01 / T03 (ver [docs/sprint1/arquitetura.
 | RF20 | Retirada voluntária pelo app (o participante pede ciente dos efeitos; o coordenador efetiva pela aba **Solicitações** ou pela ficha, reaproveitando o diálogo do RF16) | Mobile/Web | ✅ Concluído (Sprint 4, PBI-28: backend T136–T138, app T139, web T140, testes T141, E2E Playwright e demonstração T142; apenas o fluxo Maestro em emulador segue pendente — [evidência](docs/sprint4/e2e-mobile-evidencia.md)) |
 | RF21 | **Painel de indicadores** do estudo (aba **Resumo**) e **visão geral dos estudos** na página inicial | Web | ✅ Concluído (Sprint 4, PBI-29: definições e contrato T143, consultas T144, endpoints T145, telas T146–T147, testes T148, E2E Playwright e documentação T149) |
 | RF22 | **Relatório de recrutamento e acompanhamento** por estudo e período opcional, em tela, em CSV e impresso | Web | ✅ Concluído (Sprint 4, PBI-30: conteúdo T150, consultas T151, CSV T152, endpoints T153, tela T154, testes T155, E2E Playwright, capturas e documentação T156; CI verde a confirmar na `develop`) |
-| RF13 | Acompanhamento do participante | Web/Mobile | ⏳ Release 2 e 3 (RF13 em andamento na Sprint 3) |
 
 | RF | Comportamento | Casos de erro e validação |
 |---|---|---|
@@ -176,6 +185,7 @@ Diagramas de arquitetura (Mermaid) — T01 / T03 (ver [docs/sprint1/arquitetura.
 | RF10 | Na ficha, o coordenador lê o termo simulado (TCLE-SIMULADO), confirma e registra; depois só o comprovante (data, responsável e versão do termo) é exibido | Botão desabilitado até confirmar; segundo registro → `CONSENTIMENTO_DUPLICADO`; data futura recusada; fora do recrutamento ou para candidato incluído o formulário não aparece |
 | RF11 | A seção **Inclusão** mostra as quatro pré-condições (estudo em recrutamento, elegível, consentido e vaga disponível) e inclui com confirmação; a aba **Participantes** lista os incluídos e o contador "X de N vagas" | Cada pré-condição pendente explica o motivo e mantém o botão desabilitado; o servidor ainda valida: `CANDIDATO_NAO_ELEGIVEL`, `CONSENTIMENTO_AUSENTE`, `VAGAS_ESGOTADAS` (inclusive sob requisições simultâneas, pelo bloqueio do estudo) |
 | RF12 | Na aba **Participantes**, o coordenador abre o **Agendamento** do participante e vê todas as visitas previstas do estudo com a **janela válida** (dia previsto contado da inclusão, mais ou menos a tolerância) e a **data sugerida**; agenda com a data sugerida ou outra dentro da janela, e **reagenda** uma visita ainda agendada. A aba **Agenda** do estudo lista as visitas de todos os participantes por data, com filtros de período e de situação e paginação. O pesquisador abre as mesmas telas só para **consulta** (sem os botões Agendar e Reagendar) | Data **fora da janela** → 409 `DATA_FORA_DA_JANELA`, com a janela válida na mensagem e nada gravado; data **no passado** → 400 `DATA_NO_PASSADO`; visita já agendada → 409 `VISITA_JA_AGENDADA`; reagendar visita que já tem desfecho → 409 `VISITA_NAO_ESTA_AGENDADA`; estudo fora de recrutamento ou execução → 409 `ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO`; participante retirado → 409 `PARTICIPANTE_RETIRADO`; escrita só do coordenador (403 para os demais); leitura de coordenador e pesquisador (403 para administrador e participante); `de` maior que `ate`, situação inválida ou página fora dos limites na agenda → 400 `PARAMETRO_INVALIDO` |
+| RF13 | Na tela de uma visita agendada, o coordenador registra um dos três desfechos finais: **REALIZADA**, **AUSENTE** ou **CANCELADA** (`POST /api/visitas-agendadas/{visitaAgendadaId}/desfecho`). Para visita realizada, pode informar data/hora real e observação; para ausência, observação opcional; para cancelamento, motivo obrigatório. Depois do registro, a visita não pode ser reagendada nem receber outro desfecho. | Tipo ausente ou inválido → `400`; data real futura → `400 DATA_REALIZACAO_FUTURA`; motivo de cancelamento vazio ou curto → `400 MOTIVO_OBRIGATORIO`; visita já finalizada → `409 TRANSICAO_VISITA_INVALIDA`; visita ainda não ocorrida (para realizada ou ausente) → `409 VISITA_AINDA_NAO_OCORREU`; estudo fora de recrutamento ou execução → `409 ESTUDO_FORA_DE_RECRUTAMENTO_OU_EXECUCAO`; escrita exclusiva do coordenador (403 para os demais perfis). |
 | RF14 | Na tela de uma visita **realizada** (aberta pela aba **Agenda**, pelo agendamento ou pela ficha do participante), a aba **Avaliações** lista só as atividades da categoria avaliação clínica, em ordem de nome, com o contador "X de N avaliações registradas" e o selo **pendente** ou **registrado** em cada uma. O pesquisador informa valor (obrigatório, até 200 caracteres), unidade (até 30) e observação (até 500) e salva **uma atividade por vez** (resultado parcial); pode editar depois, e a tela mostra quem fez a última alteração e quando (`PUT /api/visitas-agendadas/{id}/resultados/{acaoId}`: `201` no primeiro registro, `200` na edição, sem trocar o autor do registro). O coordenador vê a mesma aba **somente leitura**, com o aviso "Somente o pesquisador registra resultados.". Os resultados são fictícios | Valor vazio ou só com espaços → "Informe o valor do resultado." no campo, **Salvar** desabilitado e nada gravado (no servidor, `400 VALOR_OBRIGATORIO`); tamanhos acima do limite → `400 VALIDACAO_CAMPOS`; visita agendada, ausente ou cancelada → formulário desabilitado com o aviso e `409 VISITA_NAO_REALIZADA`; atividade de outra categoria ou de outra visita → `409 ATIVIDADE_FORA_DA_CATEGORIA_AVALIACAO` / `ATIVIDADE_NAO_PERTENCE_A_VISITA`; estudo encerrado ou participante retirado → aba somente leitura com o aviso e `409 ESTUDO_ENCERRADO` / `PARTICIPANTE_RETIRADO`; coordenador, administrador e participante recebem `403` na escrita (administrador e participante também na leitura) |
 | RF15 | Na ficha do participante (aba **Participantes**), o pesquisador e o coordenador veem o resumo (realizadas, ausentes, canceladas e pendentes) e todas as visitas previstas na ordem do dia previsto, com situação, datas, motivo e os resultados das avaliações; só o coordenador tem o atalho para o agendamento | Participante inexistente → 404 com o caminho de volta; estudo sem visitas previstas mostra a lista vazia e o resumo zerado; administrador e participante recebem `403` na API |
 | RF16 | Na ficha do participante (aba **Participantes**), o coordenador clica em **Registrar retirada**, informa motivo (5 a 500 caracteres), solicitante (`Participante`, `Pesquisador` ou `Coordenação`) e data (até hoje), revisa na etapa de confirmação o aviso de irreversibilidade e a quantidade de visitas futuras afetadas e confirma (`POST /api/participacoes/{id}/retirada`). O participante passa para **RETIRADO** de forma irreversível, as visitas futuras agendadas são canceladas na mesma transação com o motivo `"retirada do estudo"`, visitas realizadas e vencidas ficam preservadas no histórico em modo somente leitura, os botões de escrita somem da ficha, do agendamento e da visita, a aba **Avaliações** exibe o aviso de participante retirado e a vaga continua ocupada | Motivo vazio ou com menos de 5 caracteres bloqueia a confirmação na tela e no servidor (`400`/`409 MOTIVO_OBRIGATORIO`); data futura → `DATA_RETIRADA_FUTURA`; segunda retirada → `PARTICIPANTE_JA_RETIRADO`; estudo encerrado → botão desabilitado na ficha e `409 ESTUDO_ENCERRADO`; novas tentativas de agendar, reagendar, registrar desfecho, salvar resultados ou vincular conta → `409 PARTICIPANTE_RETIRADO`; pesquisador, administrador e participante recebem `403` no registro (pesquisador pode consultar `GET .../retirada`) |
@@ -285,7 +295,7 @@ python3 scripts/verificar-ambiente.py # opcional: percorre o planejamento e a re
 | API | http://localhost:8081 | Swagger UI em http://localhost:8081/swagger-ui.html |
 | PostgreSQL | `localhost:5433` | porta 5433 no host para não conflitar com um PostgreSQL local |
 
-O backend sobe com o perfil `demo`: migrations comuns + dados fictícios da T63. Entre com qualquer conta do seed `V2` ou do perfil demo (senha `senha-de-teste`, ver "Credenciais de demonstração"). Os dados ficam no volume `dados-postgres`; `docker compose down` para os containers e `docker compose down -v` apaga também o banco. Depois de mudar o código, rode `docker compose up --build -d` de novo.
+O backend sobe com o perfil `demo`: migrations comuns + dados fictícios consolidados da Release 2 (T157). Entre com qualquer conta do seed `V2` ou do perfil demo (senha `senha-de-teste`, ver "Credenciais fictícias para demonstração"). Os dados ficam no volume `dados-postgres`; `docker compose down` para os containers e `docker compose down -v` apaga também o banco. Depois de mudar o código, rode `docker compose up --build -d` de novo.
 
 Os valores padrão são fictícios. Para mudar portas, segredo JWT, perfil (`prod` = só migrations) ou origens do CORS, copie `.env.example` para `.env` (ignorado pelo Git). O app mobile continua fora do Docker: rode-o como em "Aplicativo mobile", com `EXPO_PUBLIC_API_URL=http://<IP-da-máquina>:8081`.
 
@@ -302,6 +312,9 @@ Os valores padrão são fictícios. Para mudar portas, segredo JWT, perfil (`pro
    - `V3__normalizar_emails.sql`: normaliza os e-mails para minúsculas.
    - `V4__create_recruitment_tables.sql`: cria as tabelas de critérios, visitas, atividades, candidatos, avaliações, consentimentos e participações (T38).
    - `V5__create_study_status_history.sql`: cria o histórico de estados do estudo (T41/T42).
+   - Migrations `V6_*`: acrescentam visitas agendadas, resultados das avaliações e retirada de participantes (Sprint 3).
+   - `V7_26_1__participant_requests.sql`: acrescenta a confirmação de presença e a tabela de solicitações do participante, incluindo pedidos de reagendamento e retirada voluntária (Sprint 4).
+   - `V7_30_1__candidate_registration_date.sql`: acrescenta e preenche a data de cadastro dos candidatos (Sprint 4).
    - Com `SPRING_PROFILES_ACTIVE=demo`, o Flyway também executa `db/demo` (dados fictícios de demonstração, T63).
 
 ### Backend
@@ -440,24 +453,32 @@ Os seguintes usuários fictícios são criados automaticamente pela migration `V
 
 Meta mínima: **80% de cobertura de linhas do código de negócio do backend**, além de testes de componentes web e mobile e ao menos um fluxo E2E em cada interface. Os testes devem ser executados automaticamente a cada pull request.
 
-### Resumo dos testes por sprint
 
-Última execução em **16/11/2026**, no ramo `develop` (commit `3257595`, Sprint 3 em andamento). O detalhe por classe (execução de 13/11), a cobertura, a rastreabilidade RF × testes e os riscos estão no [relatório de testes das Sprints 1 a 3](docs/testes/relatorio-de-testes-sprints-1-a-3.md).
+### Resumo dos testes da Release 2
 
-| Suíte | Em 13/11 | Em 16/11 | Falhas |
-|---|---|---|---|
-| Backend (JUnit) | 478 | **672** | 0 |
-| Web (Vitest) | 133 | **257** | 0 |
-| E2E (Playwright) | 29 | **29** (listados; não executados nesta rodada) | — |
-| Mobile | 0 | **0** (previstos na Sprint 3) | — |
-| **Total** | **640** | **958** | **0** |
+Última execução registrada em **10/12/2026**, na branch `develop`, commit `0e26a8dac6fc3d418795df98c318a0541187f045`. O relatório completo, com rastreabilidade RF01–RF22, comandos de reprodução e problemas conhecidos, está em [docs/testes/release2.md](docs/testes/release2.md).
 
-| Indicador | Valor | Meta |
-|---|---|---|
-| Cobertura de linhas do código de negócio (backend) | **99,0%** (967 de 977) | 80% |
-| Requisitos verificados | RF01 a RF11 (Sprints 1 e 2); RF12, RF13, RF14 e RF15 com testes de backend, de componentes web e o E2E do fluxo de acompanhamento (`fluxo-acompanhamento.spec.ts`, T99); RF14 também com o E2E dedicado (`resultados-visita.spec.ts`, T93); RF16 com testes de backend, componentes web e E2E (`retirada.spec.ts`, T107); RF17 e RF18 com testes de backend e de componentes do app (o fluxo Maestro do app aguarda execução em emulador, T114 e T121) | RF01 a RF22 |
-| Falhas de teste na `develop` | 0 | 0 |
-| Itens de defeito abertos ou em verificação | 6 (de 29 registrados) | 0 |
+| Suíte | Resultado | Observação |
+|---|---:|---|
+| Backend — H2 | 1.700 aprovados | Suíte completa |
+| Backend — PostgreSQL 16 | 1.700 aprovados | Mesma suíte em outro banco; não somar como casos únicos |
+| Web — Vitest | 467 aprovados | Testes de componentes |
+| Mobile — Jest | 397 aprovados | Testes de componentes |
+| E2E Web — Playwright | 53 aprovados, 1 falhou | Falha no cenário de desfecho ao preparar visita em dia já ocupado |
+| E2E Mobile — Maestro | Não executado com sucesso | Workflow falhou ao resolver o caminho do fluxo |
+
+**Total de casos únicos contabilizados:** 2.618, sendo 2.617 aprovados e 1 reprovado. A execução mobile Maestro não entra nessa contagem porque o fluxo não chegou a ser executado.
+
+| Indicador | Resultado | Meta / situação |
+|---|---:|---|
+| Cobertura de linhas do código de negócio (backend) | **99,6%** (1.889/1.896) | Meta mínima: 80% |
+| E2E Web | 53/54 aprovados | 1 falha a corrigir ou justificar |
+| E2E Mobile | Execução sem resultado válido | Corrigir workflow e repetir |
+
+A CI de 10/12 aprovou os jobs de backend, PostgreSQL, web, mobile e ambiente Docker. O job E2E legado falhou; o fluxo Maestro também não foi aprovado. Portanto, a regressão completa da Release 2 **não deve ser descrita como integralmente aprovada**.
+
+- [CI — E2E legado](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/48602196284)
+- [E2E Mobile — Maestro](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/48602195299)
 
 As capturas da Sprint 3 (`docs/imagens/sprint3/`) vêm dos E2E `e2e/tests/fluxo-acompanhamento.spec.ts` (T99, fluxo de acompanhamento com dois perfis) e `e2e/tests/retirada.spec.ts` (T107, retirada de participante — confirmação com visitas afetadas, histórico após cancelamento em cascata e erro de motivo vazio). Para refazê-las: `npm run test:e2e -- fluxo-acompanhamento retirada` em `web/ClinicalStudyPB` (as imagens saem em `test-results/capturas/`).
 
@@ -544,7 +565,7 @@ Comando para rodar exclusivamente os testes de autenticação e segurança:
 
 ### Testes E2E (Playwright, T65)
 
-Testes de ponta a ponta da aplicação web, rodando um navegador de verdade contra o backend e o banco reais. Cobrem o login (válido, inválido e logout, T65) e o fluxo da Release 1 (T66, detalhado abaixo); hoje cobrem login válido (administrador, pesquisador e coordenador), login inválido (senha errada e e-mail inexistente) e logout. O participante usa o app mobile e fica de fora.
+Testes de ponta a ponta da aplicação web, rodando um navegador de verdade contra o backend e o banco reais. A suíte única reúne cenários das três sprints, com `@smoke` para o caminho principal e `@regressao` para os requisitos web. O participante usa o app mobile e fica de fora.
 
 **Pré-requisitos:** Node 22 ou superior, JDK 21 e um PostgreSQL com o banco `clinicalstudypb` (os mesmos da seção de instalação do backend).
 
@@ -576,6 +597,8 @@ cp .env.e2e.example .env.e2e        # no PowerShell: Copy-Item .env.e2e.example 
 | Comando (em `web/ClinicalStudyPB`) | O que faz |
 |---|---|
 | `npm run test:e2e` | Roda todos os testes (Chromium sem janela) |
+| `npm run test:e2e:smoke` | Roda os cenários marcados `@smoke` (login, estudo, inclusão, agendamento e painel) |
+| `npm run test:e2e:regressao` | Roda todos os cenários marcados `@regressao` |
 | `npx playwright test e2e/tests/login.spec.ts` | Roda só um arquivo |
 | `npx playwright test -g "logout"` | Roda só os testes cujo nome contém o texto |
 | `npm run test:e2e:headed` | Roda com o navegador visível |
@@ -595,7 +618,7 @@ cp .env.e2e.example .env.e2e        # no PowerShell: Copy-Item .env.e2e.example 
 - **Setup a cada execução** (`e2e/setup/auth.setup.ts`): entra pela API como o administrador do seed, cria os usuários `e2e.*@clinicalstudy.test` (ou, se já existem, redefine senha e situação, então pode rodar quantas vezes quiser), faz login por API de cada perfil e salva o token em `e2e/.auth/<perfil>.json`. A senha fica como hash BCrypt no banco, como qualquer usuário.
 - **Sessão reaproveitada:** um arquivo de teste escolhe o perfil com `test.use(comoPerfil('PESQUISADOR'))` e já abre as páginas autenticado, sem passar pela tela de login. Os testes de login não usam sessão salva.
 - **Estrutura:** `e2e/pages` (page objects, sem seletores soltos nos testes; localizadores por papel e rótulo), `e2e/fixtures` (o `test` com os page objects e `comoPerfil`), `e2e/setup`, `e2e/support` (variáveis e caminhos) e `e2e/tests` (`*.spec.ts`). Para um novo cenário: crie o page object, registre-o em `e2e/fixtures/index.ts` e escreva o `*.spec.ts`; a configuração e o workflow não mudam.
-- **Convenções:** cada teste é independente (contexto novo, sem depender da ordem); nada de `waitForTimeout`, só as esperas automáticas e os `expect` do Playwright; e-mails de cenários de erro são inexistentes, para não bloquear contas reais.
+- **Convenções:** cada teste é independente (contexto novo, sem depender da ordem); nada de `waitForTimeout`, só as esperas automáticas e os `expect` do Playwright; e-mails de cenários de erro são inexistentes, para não bloquear contas reais. Cenários que alteram ou encerram registros criam seus próprios dados por API.
 - **Falhas:** geram captura de tela e vídeo; no CI (2 repetições) também o trace, que abre com `npx playwright show-trace <arquivo>.zip`.
 
 Explicação detalhada de cada arquivo e do fluxo: [docs/sprint2/T65 — Implementação da infraestrutura E2E.md](<docs/sprint2/T65 — Implementação da infraestrutura E2E.md>).
@@ -604,12 +627,13 @@ Explicação detalhada de cada arquivo e do fluxo: [docs/sprint2/T65 — Impleme
 
 | Arquivo (`e2e/tests`) | O que prova |
 |---|---|
-| `fluxo-completo.spec.ts` | O pesquisador cria o estudo, define critérios e visita e abre o recrutamento; o coordenador cadastra o candidato e o avalia como elegível. Segue com o consentimento, a inclusão, o participante na lista e o contador "1 de N". |
+| `fluxo-completo.spec.ts` | O pesquisador cria o estudo, define critérios e visita e abre o recrutamento; o coordenador cadastra o candidato e o avalia como elegível. Segue com o consentimento, a inclusão, o participante na lista e o contador "1 de N". O caminho principal é `@smoke` e `@regressao`. |
 | `vagas-esgotadas.spec.ts` | Estudo de limite 1: o primeiro candidato é incluído ("1 de 1") e o segundo é bloqueado por vagas esgotadas. |
 | `regras-recrutamento.spec.ts` | Estudo sem critério/visita não avança; candidato duplicado; cadastro desabilitado fora de recrutamento; avaliação incompleta; candidato não elegível com o critério reprovador e reavaliação preservando o histórico. |
 | `regressao-sprint1.spec.ts` | Cadastro de usuário (RF01) e de estudo, com validação (RF04). |
 | `acesso-por-perfil.spec.ts` | O que cada perfil enxerga (RF03): abas, botão de avançar o estado e menu. |
 | `agendamento.spec.ts` | Agendamento de visitas (RF12, T79): o coordenador agenda com a data sugerida, vê a visita na agenda e reagenda; data fora da janela é recusada com a janela na mensagem; o pesquisador vê Participantes e Agenda só em leitura. |
+| `desfecho-visita.spec.ts` | Desfecho da visita (RF13): pela interface, registra realização, ausência e cancelamento com motivo; confirma que o cancelamento sem motivo fica bloqueado. |
 | `fluxo-acompanhamento.spec.ts` | Fluxo completo de acompanhamento (RF12 a RF15, T99): agendamento, realização, resultado de avaliação e histórico nos dois perfis. |
 | `resultados-visita.spec.ts` | Resultados das avaliações (RF14, T93): o pesquisador abre a visita realizada pela agenda, registra valor e unidade (selo "registrado" e contador "1 de 2"), edita o valor e confere que ficou gravado; o coordenador abre a mesma aba somente leitura; valor vazio ou só com espaços mostra o erro, desabilita o Salvar e nada é gravado (conferido na tela recarregada e pela API). Só as atividades de avaliação aparecem na aba. |
 | `retirada.spec.ts` | Retirada de participante (RF16, T107): confirmação com irreversibilidade e contagem de visitas futuras, cancelamento em cascata no histórico com motivo `"retirada do estudo"`, preservação de visitas realizadas e resultados, bloqueio das ações de escrita e da aba Avaliações, manutenção das vagas e validação de motivo vazio ou curto. |
@@ -618,12 +642,12 @@ Explicação detalhada de cada arquivo e do fluxo: [docs/sprint2/T65 — Impleme
 | `painel.spec.ts` | Painel de indicadores e visão geral (RF21, T149): estudo montado pela API com valores conhecidos, a visita atrasada criada para hoje às 00:00 no fuso do centro; os cartões mostram os números da API e abrem a agenda filtrada; estudo sem dados; o pesquisador vê os mesmos números. |
 | `relatorio.spec.ts` | Relatório do estudo (RF22, T156): partida via API sem depender do perfil `demo`; o coordenador abre pelo painel e confere funil, totais de visitas, quem gerou e quando contra a API e o painel; aplica um período (URL com as datas e período antigo sem dados); baixa os dois CSV com o período da tela e confere nome, BOM e linhas de dados, sem nome de participante; período invertido mostra a mensagem sem chamar a API; a impressão (`emulateMedia print`) esconde menu, filtros e botões e mantém o aviso; o pesquisador vê os mesmos números. |
 
-**Estado da suíte:** 53 testes (2 de setup e 51 cenários), todos ativos. Antes de cada execução, `e2e/setup/ambiente.setup.ts` confirma que o backend responde, que a web abre e que o Mock Service Worker está desligado. As capturas dos passos-chave ficam em `test-results/capturas/` (artefato `playwright-report` no CI). Se um dia uma tela ainda não existir, os testes que dependem dela podem ser desligados em `e2e/support/pendencias.ts` (aparecem como "ignorados", com o motivo).
+**Estado da suíte:** 54 testes (2 de setup e 52 cenários), todos ativos. Antes de cada execução, `e2e/setup/ambiente.setup.ts` confirma que o backend responde, que a web abre e que o Mock Service Worker está desligado. As capturas dos passos-chave ficam em `test-results/capturas/` (artefato `playwright-report` no CI). Se um dia uma tela ainda não existir, os testes que dependem dela podem ser desligados em `e2e/support/pendencias.ts` (aparecem como "ignorados", com o motivo).
 
 Explicação do que foi implementado: [docs/sprint2/T50, T55, T59, T65 e T66 — implementação.md](<docs/sprint2/T50, T55, T59, T65 e T66 — implementação.md>) (inclui as telas T58 e T61).
 
 
-**No CI:** o job `E2E (Playwright)` de `.github/workflows/ci.yml` roda em todo push e pull request na `main` e na `develop`. Ele sobe um PostgreSQL como serviço, empacota e inicia o backend, constrói e serve o web (`vite preview`), espera `/v3/api-docs` e `/login` responderem, instala o Chromium (`npx playwright install --with-deps chromium`) e executa `npm run test:e2e` com o `.env.e2e.example`. O relatório HTML e os traces ficam no artefato `playwright-report` (14 dias).
+**No CI:** o workflow `.github/workflows/e2e-web.yml` usa PostgreSQL vazio e inicia o backend com o perfil `demo`, aplicando os dados consolidados do Flyway. Em Pull Requests para `main` executa somente `npm run test:e2e:smoke`; em push na `main`, executa `npm run test:e2e:regressao`. O Playwright usa 1 worker e até 2 retentativas no CI; o relatório e os traces são publicados em caso de falha. O job E2E histórico de `ci.yml` fica restrito a push na `develop`.
 
 ### Integração contínua (T05)
 
@@ -633,10 +657,12 @@ O workflow `.github/workflows/ci.yml` roda a cada push e pull request na `main` 
 |---|---|
 | Backend | JDK 21 → `./mvnw -B verify` (testes + JaCoCo) → resumo da cobertura de domínio e serviços na execução (`$GITHUB_STEP_SUMMARY`) → publica o relatório do JaCoCo (`cobertura-jacoco`) e os do Surefire como artefatos. A regra de 80% **bloqueia** o build (`COBERTURA_BLOQUEAR: 'true'` em `.github/workflows/ci.yml`; para voltar a só informar, troque para `'false'`) |
 | Backend (PostgreSQL) | JDK 21 → serviço `postgres:16` → `./mvnw -B test` com `SPRING_DATASOURCE_*` apontando para o PostgreSQL, que valida as migrations e as consultas no banco de produção |
-| E2E | PostgreSQL como serviço → backend empacotado e iniciado → web construído e servido → Chromium → `npm run test:e2e` → publica relatório e traces como artefato (ver "Testes E2E") |
+| E2E (develop) | Apenas push na `develop`; Pull Requests e `main` usam o workflow E2E Web dedicado |
 | Web | Node 22 → `npm ci` → `npm run lint` → `npm test` (Vitest) → `npm run build` |
 | Mobile | Node 22 → `npm ci` → `npm run lint` → `npm run typecheck` |
 | Ambiente Docker (T67) | `docker compose up --build --wait` (PostgreSQL + backend + web/nginx) → `python3 scripts/verificar-ambiente.py`, que percorre o planejamento (estudo, critérios, visita, avanço de estado, permissões) e a regressão de RF01 a RF04 pela API → `python3 scripts/verificar-recrutamento.py` (T68), com o recrutamento de RF08 a RF11 nos casos de sucesso e de erro → publica os logs dos containers se falhar |
+
+O workflow `.github/workflows/e2e-web.yml` executa a smoke nos Pull Requests para `main` e a regressão completa no push para `main`.
 
 
 ## 7. Documentação da API
@@ -680,7 +706,7 @@ Erros tratados pela API expõem `status`, `codigoRegra`, `mensagem` e `errosCamp
 
 Em Linux/macOS, use `./mvnw` no lugar de `.\mvnw.cmd`. A suíte local usa H2; a execução contra PostgreSQL é configurada no workflow. As telas correspondentes (critérios, visitas, estado, candidatos, avaliação, consentimento e inclusão) estão descritas na seção 3, e os testes de cada requisito estão no [relatório de testes](docs/testes/relatorio-de-testes-release1.md).
 
-**Demonstração da T63:** crie um banco PostgreSQL dedicado, por exemplo `clinicalstudypb_demo`, e configure `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` como descrito na seção de instalação. Então, no PowerShell:
+**Demonstração da Release 2 (perfil `demo`):** crie um banco PostgreSQL dedicado, por exemplo `clinicalstudypb_demo`, e configure `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` como descrito na seção de instalação. Então, no PowerShell:
 
 ```powershell
 cd backend/ClinicalStudyPB
@@ -689,9 +715,8 @@ $env:DB_URL='jdbc:postgresql://localhost:5432/clinicalstudypb_demo'
 .\mvnw.cmd spring-boot:run
 ```
 
-Para reutilizar configurações locais de desenvolvimento, o perfil pode ser `dev,demo`. A localização `db/demo` é adicional às migrations comuns e não é carregada sem `demo`. Como os dados já inseridos ficam no banco mesmo após desativar o perfil, mantenha o banco de demonstração separado dos demais ambientes. O script evita duplicação quando reaplicado e não reinicia o progresso da demonstração.
+Para reutilizar configurações locais de desenvolvimento, o perfil pode ser `dev,demo`. A localização `db/demo` é adicional às migrations comuns e não é carregada sem `demo`. Os scripts repetíveis são aplicados em ordem alfabética e podem ser reaplicados sem duplicar registros ou substituir alterações feitas durante a demonstração. Como os dados ficam no banco mesmo após desativar o perfil, mantenha o banco de demonstração separado dos demais ambientes.
 
-Contas **fictícias** adicionais, todas com senha **`senha-de-teste`** armazenada como hash BCrypt:
 
 | Perfil | E-mail |
 |---|---|
@@ -702,15 +727,35 @@ Contas **fictícias** adicionais, todas com senha **`senha-de-teste`** armazenad
 | Participante (RF19, Sprint 4) | `demo.solicitante@clinicalstudy.test` |
 | Participante (RF20, Sprint 4) | Sem conta própria: `CAND-004` (pedido de retirada pendente) e `CAND-005` (retirado) do estudo "Demo - Solicitações do participante"; para o fluxo do app use `demo.solicitante@clinicalstudy.test` |
 
-O conjunto traz dois estudos com critérios e visitas: um em planejamento (`d6300000-0000-4000-8000-000000000101`) e outro em recrutamento (`d6300000-0000-4000-8000-000000000102`), além de seis candidatos fictícios em situações diferentes. No segundo, uma das duas vagas já está ocupada; `CAND-004` e `CAND-006` estão elegíveis e consentidos. Incluir um ocupa a última vaga; tentar incluir o outro demonstra o bloqueio por `VAGAS_ESGOTADAS`.
+### Sprint 3 — acompanhamento do participante (RF12 a RF18)
+
+O contrato OpenAPI da Sprint 3 está em [docs/api/openapi-sprint3.yaml](docs/api/openapi-sprint3.yaml). Ele documenta o agendamento e reagendamento de visitas, o registro de desfechos, os resultados das avaliações, o histórico do participante, a retirada e as consultas do aplicativo.
+
+### Sprint 4 — recursos do participante e monitoramento (RF19 a RF22)
+
+O contrato OpenAPI da Sprint 4 está em [docs/api/openapi-sprint4.yaml](docs/api/openapi-sprint4.yaml). Ele documenta a confirmação de presença, os pedidos de reagendamento e retirada voluntária, o atendimento das solicitações, o painel de indicadores e os relatórios de recrutamento e acompanhamento.
+
+### Credenciais fictícias para demonstração (perfil `demo`)
+
+As quatro contas abaixo e a senha compartilhada são **fictícias**, destinadas somente a este ambiente e armazenadas como hash BCrypt:
+
+| Perfil | E-mail | Senha | Interface | Cenário pronto no banco |
+|---|---|---|---|---|
+| Administrador | `demo.admin@clinicalstudy.test` | `senha-de-teste` | Web | Gestão de usuários e perfis |
+| Pesquisador | `demo.pesquisador@clinicalstudy.test` | `senha-de-teste` | Web | Estudos em todos os estados, avaliações, painel e relatórios |
+| Coordenador | `demo.coordenador@clinicalstudy.test` | `senha-de-teste` | Web | Recrutamento, agenda, pedidos e retiradas |
+| Participante | `demo.solicitante@clinicalstudy.test` | `senha-de-teste` | Mobile | Estudo ativo, visita com presença confirmada e pedido de reagendamento |
+
+O cenário consolidado inclui estudos em planejamento, recrutamento, execução e encerrado; candidatos em diferentes etapas; visitas agendadas, realizadas, ausentes e canceladas; resultados de atividades; pedidos pendentes e atendidos; e participantes retirados sem visitas futuras ainda agendadas. A conta participante da tabela está vinculada ao cenário mobile da Sprint 4.
 
 ## 8. Releases
+
 
 | Release | Sprints | Documento |
 |---|---|---|
 | Release 1 | Sprints 1 e 2 (13/10 a 09/11/2026) | [releases/release1/README.md](releases/release1/README.md) |
-| Release 2 | _a definir_ | `releases/release2/README.md` _(a criar)_ |
-| Release 3 | _a definir_ | `releases/release3/README.md` _(a criar)_ |
+| Release 2 | Sprints 3 e 4 | [Relatório de testes da Release 2](docs/testes/release2.md); relatório consolidado da entrega em preparação em `releases/release2/README.md` |
+| Release 3 | A definir | `releases/release3/README.md` (a criar) |
 
 Cada entrega é identificada por uma tag (`release1`, `release2`, `release3`) e uma GitHub Release associada.
 
@@ -734,7 +779,7 @@ ClinicalStudyPB/
 │           ├── main/resources/
 │           │   ├── application.properties
 │           │   ├── application-dev.properties.example
-│           │   ├── db/migration/  # Scripts SQL versionados do Flyway (V1 a V5)
+│           │   ├── db/migration/  # Scripts SQL versionados do Flyway (V1 a V7)
 │           │   └── db/demo/       # Dados fictícios de demonstração (perfil demo, T63)
 │           └── test/              # Testes de unidade, de integração, de concorrência e recursos (H2)
 ├── web/
@@ -788,3 +833,6 @@ ClinicalStudyPB/
 - [Documentos de design da Sprint 1](docs/design/sprint1/README.md), [da Sprint 2](docs/design/sprint2/README.md) e [da Sprint 3](docs/design/sprint3/README.md) — um guia por task: o que implementar, em qual arquivo e em que ordem (as já implementadas descrevem o código existente; os da Sprint 3 são o guia das 49 tasks T73 a T121, com o [contrato compartilhado](docs/design/sprint3/00-convencoes-e-contrato-compartilhado.md) e o [planejamento](docs/sprint3/Planejamento_da_Sprint_3_ClinicalStudyPB_v2.md)).
 - [Protótipo navegável do mobile (Figma)](https://www.figma.com/design/IqDUJYAEp8GvSMO6vaEoNd/Clinical-Studies-Mobile-Design?node-id=39-568&t=t88dh0uGIHa60Db9-1) — telas do aplicativo do participante com o fluxo de navegação para demonstração (T33 e T34).
 - [Protótipo navegável da web no Figma](https://www.figma.com/design/e89syvyxm6LEOzBkeLUtea) — 12 telas (login, administrador, pesquisador, coordenador e acesso negado) com navegação entre elas (T32). Para navegar, abra o arquivo e use o modo *Present*, começando pelo Login.
+- [Contratos OpenAPI das Sprints 2, 3 e 4](docs/api/openapi-sprint2.yaml), [Sprint 3](docs/api/openapi-sprint3.yaml) e [Sprint 4](docs/api/openapi-sprint4.yaml) — endpoints de recrutamento, acompanhamento, aplicativo do participante, painel e relatórios.
+- [Diagramas atualizados da Release 2](docs/diagramas/arquitetura.md), [casos de uso RF01–RF22](docs/diagramas/casos-de-uso.md), [modelo de domínio](docs/diagramas/dominio.md) e diagramas de sequência de [agendamento, desfecho e resultado](docs/diagramas/sequencia-agendamento-desfecho-resultado.md), [reagendamento](docs/diagramas/sequencia-pedido-reagendamento.md) e [retirada voluntária](docs/diagramas/sequencia-retirada-voluntaria.md).
+- [Relatório de testes da Release 2](docs/testes/release2.md) — resultados de 10/12/2026, cobertura, rastreabilidade RF01–RF22, workflows e problemas conhecidos.

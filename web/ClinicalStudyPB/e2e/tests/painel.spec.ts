@@ -56,7 +56,7 @@ async function montarCenario(): Promise<Cenario> {
   }
 }
 
-test.describe('painel de indicadores do estudo (RF21)', () => {
+test.describe('painel de indicadores do estudo (RF21)', { tag: '@regressao' }, () => {
   let cenario: Cenario
 
   test.beforeAll(async () => {
@@ -66,7 +66,7 @@ test.describe('painel de indicadores do estudo (RF21)', () => {
   test.describe('coordenador', () => {
     test.use(comoPerfil('COORDENADOR'))
 
-    test('vê os números do estudo e o cartão de atrasadas abre a agenda com exatamente essa visita', async ({
+    test('vê os números do estudo e o cartão de atrasadas abre a agenda com exatamente essa visita', { tag: '@smoke' }, async ({
       page,
       paginaPainel,
     }) => {
