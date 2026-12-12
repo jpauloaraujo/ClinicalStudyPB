@@ -10,7 +10,7 @@ Sistema de Gestão de Estudos Clínicos (Engenharia de Software II, UEPB, 2026.2
 | **Objetivo** | Entregar o acompanhamento dos participantes, o aplicativo do participante e os recursos de monitoramento dos estudos clínicos. |
 | **Sprints** | Sprint 3 (10/11 a 23/11/2026) e Sprint 4 (24/11 a 10/12/2026, prorrogada). |
 | **Requisitos** | RF12 a RF22, mantendo as funcionalidades RF01 a RF11 da Release 1. |
-| **Tag** | `release2` — criação condicionada à confirmação da versão final. |
+| **Tag** | `release2`, anotada, sobre o commit da `main` com o CI verde. |
 | **README principal** | [README do projeto](../../README.md). |
 | **Execução** | `docker compose up --build -d --wait`. Consulte as instruções completas no README principal. |
 | **Dados** | Somente dados fictícios de demonstração. |
@@ -24,20 +24,20 @@ A tabela apresenta a situação funcional dos requisitos RF12 a RF22, consideran
 | RF | Requisito | Situação | Observação |
 |---|---|---|---|
 | RF12 | Agendamento e reagendamento de visitas e agenda do estudo | Concluído | Sprint 3; agenda, agendamento e reagendamento disponíveis na web. |
-| RF13 | Registro do desfecho da visita (realizada, ausente ou cancelada) | Concluído | Sprint 3; existe uma falha em um cenário E2E de regressão. |
+| RF13 | Registro do desfecho da visita (realizada, ausente ou cancelada) | Concluído | Sprint 3; registro do desfecho; o cenário E2E que falhava em 10/12 foi corrigido. |
 | RF14 | Registro e consulta de resultados fictícios das avaliações | Concluído | Sprint 3; registro, edição e consulta dos resultados. |
 | RF15 | Histórico do participante e acompanhamento das visitas | Concluído | Sprint 3; histórico e acompanhamento disponíveis. |
 | RF16 | Retirada de participante e cancelamento das visitas futuras | Concluído | Sprint 3; retirada e histórico do participante. |
-| RF17 | Vínculo da conta, meus estudos e detalhes no aplicativo | Parcial na validação | Funcionalidade implementada; execução E2E mobile pendente. |
-| RF18 | Próximas visitas e histórico de comparecimento no aplicativo | Parcial na validação | Funcionalidade implementada; execução E2E mobile pendente. |
-| RF19 | Confirmação de presença e pedidos de reagendamento | Parcial na validação | Funcionalidade implementada; execução E2E mobile pendente. |
-| RF20 | Pedido de retirada voluntária e efetivação pelo coordenador | Parcial na validação | Funcionalidade implementada; execução E2E mobile pendente. |
+| RF17 | Vínculo da conta, meus estudos e detalhes no aplicativo | Concluído | Sprint 3; testes de componentes e fluxo Maestro no emulador aprovado no CI. |
+| RF18 | Próximas visitas e histórico de comparecimento no aplicativo | Concluído | Sprint 3; testes de componentes e fluxo Maestro no emulador aprovado no CI. |
+| RF19 | Confirmação de presença e pedidos de reagendamento | Concluído | Sprint 4; testes de componentes e fluxo Maestro no emulador aprovado no CI. |
+| RF20 | Pedido de retirada voluntária e efetivação pelo coordenador | Concluído | Sprint 4; testes de componentes e fluxo Maestro no emulador aprovado no CI. |
 | RF21 | Painel de indicadores do estudo e visão geral | Concluído | Sprint 4; indicadores e visão geral disponíveis na web. |
 | RF22 | Relatórios de recrutamento e acompanhamento | Concluído | Sprint 4; relatório em tela, exportação CSV e impressão. |
 
 Os requisitos RF01 a RF11 permanecem implementados conforme a Release 1. Os testes de regressão correspondentes estão contemplados no relatório de testes da Release 2.
 
-**Observação sobre os requisitos parciais:** RF17 a RF20 possuem implementação e testes de componentes, mas a validação integrada do aplicativo por meio do Maestro não foi concluída com sucesso. Por isso, não são apresentados como integralmente validados.
+**Sobre a validação do aplicativo:** o fluxo Maestro `e2e-release2.yaml` passou no emulador em 12/12/2026. No RF19, ele confere no app os estados já gravados nos dados de demonstração (presença confirmada e reagendamento pendente), sem repetir a confirmação nem o pedido; essas ações são cobertas pelos testes de backend e de componentes.
 
 ## 3. Funcionalidades desenvolvidas
 
@@ -87,7 +87,7 @@ O coordenador pode registrar a retirada do participante, com cancelamento das vi
 
 O aplicativo permite consultar estudos, detalhes, próximas visitas e histórico de comparecimento.
 
-A validação automatizada integrada no emulador ainda possui pendência registrada no relatório de testes.
+O fluxo integrado no emulador (Maestro) consulta o estudo, as próximas visitas e o histórico.
 
 **RF19 — Confirmação e reagendamento**
 
@@ -174,20 +174,19 @@ A Release 2 manteve a Stack A da Release 1:
 
 ## 5. Resultados dos testes e cobertura
 
-Os resultados foram consolidados em 10/12/2026 no documento [Relatório de Testes da Release 2](../../docs/testes/release2.md).
+Resultados do commit [`a7b5936`](https://github.com/jpauloaraujo/ClinicalStudyPB/commit/a7b593661006f0fcaf18196142a1a007898d9a8e) da `main`, verificados em 12/12/2026. O histórico da verificação anterior está no [Relatório de Testes da Release 2](../../docs/testes/release2.md).
 
-| Suíte | Resultado |
-|---|---:|
-| Backend — H2 | 1.700 aprovados |
-| Backend — PostgreSQL | 1.700 aprovados |
-| Web — Vitest | 467 aprovados |
-| Mobile — Jest | 397 aprovados |
-| E2E Web — Playwright | 53 aprovados e 1 falha |
-| E2E Mobile — Maestro | Não executado com sucesso |
+| Suíte | Resultado | Execução |
+|---|---|---|
+| Backend — H2 | Aprovado (1.700 testes) | [CI](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388042) |
+| Backend — PostgreSQL | Aprovado (mesma suíte) | [CI](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388042) |
+| Web — Vitest | Aprovado (467 testes) | [CI](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388042) |
+| Mobile — Jest | Aprovado (397 testes) | [CI](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388042) |
+| Ambiente Docker | Aprovado | [CI](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388042) |
+| E2E Web — Playwright | Aprovado (54 testes) | [E2E Web](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388077) |
+| E2E Mobile — Maestro | Aprovado | [E2E Mobile](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388105) |
 
-Os testes de backend em H2 e PostgreSQL representam a mesma suíte em ambientes diferentes e não devem ser somados como casos únicos.
-
-**Total de casos únicos contabilizados:** 2.618, sendo 2.617 aprovados e 1 reprovado.
+As quantidades de testes de backend, web e mobile são as contabilizadas em 10/12/2026; as alterações posteriores não acrescentaram nem removeram casos. Os testes em H2 e PostgreSQL são a mesma suíte e não devem ser somados.
 
 ### Cobertura
 
@@ -195,27 +194,16 @@ Os testes de backend em H2 e PostgreSQL representam a mesma suíte em ambientes 
 |---|---:|---:|
 | Cobertura de linhas do código de negócio do backend | 99,6% (1.889/1.896) | 80% |
 
-A cobertura do backend superou a meta mínima estabelecida para o projeto.
-
-### Situação da integração contínua
-
-Os jobs de backend, PostgreSQL, web, mobile e ambiente Docker foram aprovados na execução registrada.
-
-Entretanto:
-
-- O E2E Web apresentou uma falha no cenário de desfecho de visita (RF13).
-- O workflow E2E Mobile não conseguiu executar o fluxo Maestro por erro na resolução do caminho do arquivo.
-
-Portanto, a regressão completa da Release 2 não deve ser declarada integralmente aprovada.
+A cobertura, medida em 10/12/2026, superou a meta mínima do projeto. O código do backend não mudou desde então.
 
 ## 6. Problemas conhecidos e pendências
 
-| Identificador | Problema | Impacto | Situação registrada |
-|---|---|---|---|
-| D-S4-01 | Falha no cenário E2E de desfecho de visita | Um cenário de RF13 não passa | Pendente de correção e nova execução |
-| D-S4-02 | Workflow Maestro não executa o fluxo mobile | Não há evidência de aprovação do E2E mobile | Pendente de ajuste e nova execução |
+| Identificador | Problema | Situação |
+|---|---|---|
+| D-S4-01 | Falha no cenário E2E de desfecho de visita (RF13) | Resolvido: cenário ajustado e aprovado na regressão de 12/12/2026 |
+| D-S4-02 | Workflow do Maestro não executava o fluxo mobile | Resolvido: fluxo aprovado no emulador em 12/12/2026 |
 
-As evidências e orientações de correção estão no [relatório de testes](../../docs/testes/release2.md) e na [triagem de defeitos T162](../../docs/design/sprint4/T162-triagem-e-correcao-de-defeitos-da-release-2.md).
+Não há falha de teste em aberto nas verificações de 12/12/2026. O histórico está no [registro de defeitos](../../docs/testes/registro-de-defeitos.md). A correção de D-S4-01 foi feita no cenário de teste (data da visita e fuso do navegador de teste), sem alterar o sistema.
 
 ## 7. Processo de desenvolvimento
 

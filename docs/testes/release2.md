@@ -226,3 +226,18 @@ Entretanto, a regressão E2E Web apresentou uma falha no RF13 e o workflow mobil
 Portanto, a Release 2 ainda não deve ser declarada integralmente validada. As pendências precisam ser tratadas ou formalmente registradas como problemas conhecidos, com justificativa e aceite apropriado, antes da entrega final.
 
 ---
+
+## 9. Atualização de 12/12/2026 (antes da tag `release2`)
+
+As seções 1 a 8 registram a verificação de 10/12/2026 e foram mantidas. Depois dela, o commit `a7b593661006f0fcaf18196142a1a007898d9a8e` chegou à `main` com todas as verificações aprovadas:
+
+| Verificação | Resultado | Execução |
+|---|---|---|
+| Backend (H2 e PostgreSQL), Web, Mobile e Ambiente Docker | Aprovado | [CI](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388042) |
+| E2E Web, regressão completa (54 testes) e check `E2E (Playwright)` | Aprovado | [E2E Web](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388077) |
+| E2E Mobile (Maestro, `e2e-release2.yaml`) | Aprovado | [E2E Mobile](https://github.com/jpauloaraujo/ClinicalStudyPB/actions/runs/49022388105) |
+
+- **D-S4-01 resolvido:** ajuste no cenário `desfecho-visita.spec.ts` (data da visita ausente e fuso do navegador de teste).
+- **D-S4-02 resolvido:** o workflow executou o fluxo Maestro no emulador.
+- **Requisitos:** com isso, RF13 e RF17 a RF20 passam a ter validação integrada aprovada; a matriz da seção 4 retrata a situação de 10/12.
+- **Commit candidato:** o da seção 7 (`ccb19d2`) é anterior às entregas T157 a T159 e deixa de valer. A tag deve apontar para o commit da `main` com o CI verde que contém esta atualização. Em relação ao commit analisado em 10/12 (`0e26a8d`), mudaram os workflows do CI, um cenário E2E, um teste da web (uma linha) e a documentação.
