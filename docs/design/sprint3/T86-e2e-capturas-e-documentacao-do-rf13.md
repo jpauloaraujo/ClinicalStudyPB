@@ -3,7 +3,7 @@
 > **Sprint 3** · PBI-20 · RF13 Realização, ausência e cancelamento de visitas  
 > **Responsável:** I3 · **Estimativa:** 2h · **Prazo:** Sex 13/11  
 > **Depende de:** T83  
-> **Situação:** ⬜ Não iniciada: depende da agenda (T77), da infraestrutura E2E da T79 e de capturas reais do navegador
+> **Situação:** ⬜ Não iniciada: depende da agenda (T77), da infraestrutura E2E da T79 e de capturas reais do navegador **Atualização de 12/12/2026:** o E2E `desfecho-visita.spec.ts` existe e passou no CI (`a7b5936`).
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 3](00-convencoes-e-contrato-compartilhado.md): nomes, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos (especificação, critério de aceite do PBI, regras de negócio e o texto original da task) está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 

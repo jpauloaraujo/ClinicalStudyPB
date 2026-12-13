@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-27 · RF19 Atendimento dos pedidos de reagendamento na web  
 > **Responsável:** I4 · **Estimativa:** 3h · **Prazo:** Sex 27/11  
 > **Depende de:** T130, T132, T133  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** ✅ Implementado e integrado à `develop` (linha revista em 12/12/2026)
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 

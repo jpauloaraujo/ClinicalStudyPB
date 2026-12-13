@@ -321,3 +321,32 @@ Resumo em 16/11/2026: **29 itens** registrados; **23 fechados**, **4 em verifica
 | **Causa** | Do **teste**: `application-demo.properties` inclui `db/demo` nas migrations, então `BancoDemo.migrado()` já aplica o script 26 (é uma migration repetível). Não existe estado "antes" do script no mesmo banco |
 | **Correção** | O teste compara o escopo da Sprint 3 antes e depois de **repetir** o script (idempotência) e confere que o banco inteiro tem exatamente o estudo, a conta e as 6 visitas a mais do que o escopo. Os números absolutos da Sprint 3 continuam protegidos pelo `DemoDataIntegrationTest`, que passou sem mudar nenhum valor esperado |
 | **Estado** | Fechado em 02/12/2026 |
+
+## 8. Sprint 4 e situação em 12/12/2026
+
+Os identificadores `D-S4-01` e `D-S4-02` são os do [relatório de testes da Release 2](release2.md). Os itens da Sprint 4 que a rastreabilidade tinha numerado de `D-S4-01` a `D-S4-06` entram aqui como `D-S4-03` a `D-S4-08`, para não repetir identificador.
+
+| ID | Origem | Defeito | Correção | Estado |
+|---|---|---|---|---|
+| D-S4-01 | Release 2, 10/12 · RF13 | Cenário E2E de desfecho preparava visita em dia já ocupado (`409 VISITA_DIA_DUPLICADO`) | Data da visita ausente e fuso do navegador de teste em `desfecho-visita.spec.ts` | Fechado em 12/12 |
+| D-S4-02 | Release 2, 10/12 · CI | O workflow do Maestro passava o caminho do fluxo de forma errada | Chamada corrigida em `e2e-mobile.yml` | Fechado em 12/12 |
+| D-S4-03 | T136, 07/12 | 7 falhas em `ContratoOpenApiSprint4Test`: operações 8 e 9 sem contrato e sem schemas | YAML, códigos, testes e tipos regenerados | Fechado (CI verde em `a7b5936`) |
+| D-S4-04 | T137, 07/12 | Branch só com o endpoint: contrato marcava a operação como pendente e faltavam campos no detalhe do estudo | Campos, serviço, YAML, tipos, mocks e testes completados | Fechado (CI verde em `a7b5936`) |
+| D-S4-05 | T138, 07/12 | Regras de fechamento só no atendimento, valores preenchidos pelo servidor e sem testes | Regras no `RetiradaService`, solicitante fixo e testes | Fechado (CI verde em `a7b5936`) |
+| D-S4-06 | T141, 07/12 | Retirada concorrente com desfecho de visita respondia 500 | Bloqueio pessimista em `listarFuturasPorSituacao`; `PedidoRetiradaConcorrenciaTest` | Fechado (CI verde em `a7b5936`) |
+| D-S4-07 | T151 | Critérios de inelegibilidade saíam vazios no relatório (proxy do Hibernate) | Leitura dos critérios antes das avaliações e `Hibernate.unproxy` | Fechado |
+| D-S4-08 | T153 | Erro em rota CSV com `Accept: text/csv` não saía em JSON | `ApiExceptionHandler` fixa `application/json` | Fechado |
+
+### Revisão dos itens das Sprints anteriores
+
+| ID | Situação em 12/12/2026 |
+|---|---|
+| D-S3-09 | Fechado: o job do backend no PostgreSQL passou em `a7b5936` |
+| D-S3-14 | Fechado: o job "Ambiente Docker" passou em `a7b5936` |
+| D-S3-19 | Fechado: os jobs de Backend e E2E Web, que falhavam ao baixar o Maven, passaram em `a7b5936` |
+| D-S3-06 | Parcial: os E2E de T79 e T86 existem; não há registro das conferências manuais da T84 |
+| D-S3-10 | Sem nova ocorrência registrada; a causa não foi esclarecida |
+| D-S3-11 | Sem decisão registrada do revisor sobre o `@PreUpdate` de `VisitaAgendada` |
+| D-S3-03 | Histórico de processo (push direto na T96); não há como corrigir depois |
+
+Este resumo vale sobre o da seção 1, que retrata 16/11/2026.

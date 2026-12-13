@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-31 · Qualidade, regressão e preparação da Release 2  
 > **Responsável:** I1 · **Estimativa:** 3h · **Prazo:** Sáb 05/12  
 > **Depende de:** T157  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** ⏳ Parcial: testes aprovados em clone novo; falta a subida com Docker Compose ([registro](../../sprint4/clone-limpo-release2.md))
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 

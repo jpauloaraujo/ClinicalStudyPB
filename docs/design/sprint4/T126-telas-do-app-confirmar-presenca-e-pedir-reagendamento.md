@@ -3,7 +3,7 @@
 > **Sprint 4** · PBI-26 · RF19 Confirmação de presença e pedido de reagendamento no app  
 > **Responsável:** I7 · **Estimativa:** 4h · **Prazo:** Qua 25/11  
 > **Depende de:** T125  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** ✅ Implementado e integrado à `develop` (linha revista em 12/12/2026)
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 4](00-convencoes-e-contrato-compartilhado.md): ajustes ao planejamento, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 
