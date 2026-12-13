@@ -98,13 +98,13 @@ O relatório de cobertura do JaCoCo é publicado como artefato `cobertura-jacoco
 
 | Integrante | Papel | Tasks planejadas na Sprint 2 |
 |---|---|---|
-| I1 | Scrum Master, arquitetura e DevOps | Modelo de domínio e contrato OpenAPI (T36, T37), inclusão de participantes (T60), cobertura mínima no CI (T64), tag e apresentação (T72) |
-| I2 | Product Owner, testes e documentação | Testes de estados, elegibilidade e vagas (T44, T56, T62), diagramas (T69), READMEs (T70, T71) |
-| I3 | Backend: domínio, persistência e estudos | Migrations e entidades (T38), máquina de estados (T41), candidatos (T51), elegibilidade (T54) |
-| I4 | Backend: usuários, segurança e autorização | Transição de estado (T42), critérios (T45), visitas (T48), testes de candidatos (T53), consentimento (T57), dados de demonstração (T63) |
-| I5 | Frontend React: autenticação e integração | Tipos e mocks (T40), telas de visitas, candidatos e consentimento (T49, T52, T58), integração do recrutamento (T68) |
-| I6 | Frontend React: estudos e protótipos | Detalhe do estudo, estado, critérios e inclusão (T39, T43, T46, T61), ambiente Docker e integração do planejamento (T67) |
-| I7 | Mobile, protótipos e testes | Testes de critérios, visitas, consentimento (T47, T50, T59), tela de elegibilidade (T55), infraestrutura e fluxo E2E (T65, T66) |
+| I1 — João Victor | Scrum Master, arquitetura e DevOps | Modelo de domínio e contrato OpenAPI (T36, T37), inclusão de participantes (T60), cobertura mínima no CI (T64), tag e apresentação (T72) |
+| I2 — Neto | Product Owner, testes e documentação | Testes de estados, elegibilidade e vagas (T44, T56, T62), diagramas (T69), READMEs (T70, T71) |
+| I3 — Carlos | Backend: domínio, persistência e estudos | Migrations e entidades (T38), máquina de estados (T41), candidatos (T51), elegibilidade (T54) |
+| I4 — João Roberto | Backend: usuários, segurança e autorização | Transição de estado (T42), critérios (T45), visitas (T48), testes de candidatos (T53), consentimento (T57), dados de demonstração (T63) |
+| I5 — Johnattan | Frontend React: autenticação e integração | Tipos e mocks (T40), telas de visitas, candidatos e consentimento (T49, T52, T58), integração do recrutamento (T68) |
+| I6 — Paulo | Frontend React: estudos e protótipos | Detalhe do estudo, estado, critérios e inclusão (T39, T43, T46, T61), ambiente Docker e integração do planejamento (T67) |
+| I7 — Julio | Mobile, protótipos e testes | Testes de critérios, visitas, consentimento (T47, T50, T59), tela de elegibilidade (T55), infraestrutura e fluxo E2E (T65, T66) |
 
 A tabela segue o planejamento da Sprint 2 (papéis e tasks atribuídas). Na prática algumas tasks foram executadas por outros integrantes, e o histórico do Git (`git shortlog -sn`) e o Azure Boards registram quem fez cada uma; os nomes de cada integrante entram na tabela da equipe do README principal.
 

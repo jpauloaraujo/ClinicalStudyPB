@@ -43,13 +43,13 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T129 | Contrato e consulta dos pedidos do estudo | I4 | 3h | Qui 26/11 | T128 | ⬜ | [Design da T129](T129-contrato-e-consulta-dos-pedidos-do-estudo.md) · 8 requisitos |
-| T130 | Regras de atendimento e recusa do reagendamento | I4 | 4h | Qui 26/11 | T129, Sprint 3 (T75, T81) | ⬜ | [Design da T130](T130-regras-de-atendimento-e-recusa-do-reagendamento.md) · 13 requisitos |
-| T131 | Endpoints, autorização e Swagger do atendimento | I4 | 3h | Qui 26/11 | T130 | ⬜ | [Design da T131](T131-endpoints-autorizacao-e-swagger-do-atendimento.md) · 8 requisitos |
-| T132 | Aba Solicitações do estudo | I4 | 4h | Sex 27/11 | T131 | ⬜ | [Design da T132](T132-aba-solicitacoes-do-estudo.md) · 11 requisitos |
-| T133 | Presença confirmada na agenda e no histórico | I4 | 2h | Sex 27/11 | T125, T131 | ⬜ | [Design da T133](T133-presenca-confirmada-na-agenda-e-no-historico.md) · 7 requisitos |
-| T134 | Testes de backend e de componente do atendimento | I4 | 3h | Sex 27/11 | T130, T132, T133 | ⬜ | [Design da T134](T134-testes-de-backend-e-de-componente-do-atendimento.md) · 8 requisitos |
-| T135 | E2E web, capturas e passagem de bastão | I4 | 2h | Sex 27/11 | T132 | ⬜ | [Design da T135](T135-e2e-web-capturas-e-passagem-de-bastao.md) · 9 requisitos |
+| T129 | Contrato e consulta dos pedidos do estudo | I4 | 3h | Qui 26/11 | T128 | ✅ Implementado | [Design da T129](T129-contrato-e-consulta-dos-pedidos-do-estudo.md) · 8 requisitos |
+| T130 | Regras de atendimento e recusa do reagendamento | I4 | 4h | Qui 26/11 | T129, Sprint 3 (T75, T81) | ✅ Implementado | [Design da T130](T130-regras-de-atendimento-e-recusa-do-reagendamento.md) · 13 requisitos |
+| T131 | Endpoints, autorização e Swagger do atendimento | I4 | 3h | Qui 26/11 | T130 | ✅ Implementado | [Design da T131](T131-endpoints-autorizacao-e-swagger-do-atendimento.md) · 8 requisitos |
+| T132 | Aba Solicitações do estudo | I4 | 4h | Sex 27/11 | T131 | ✅ Implementado | [Design da T132](T132-aba-solicitacoes-do-estudo.md) · 11 requisitos |
+| T133 | Presença confirmada na agenda e no histórico | I4 | 2h | Sex 27/11 | T125, T131 | ✅ Implementado | [Design da T133](T133-presenca-confirmada-na-agenda-e-no-historico.md) · 7 requisitos |
+| T134 | Testes de backend e de componente do atendimento | I4 | 3h | Sex 27/11 | T130, T132, T133 | ✅ Implementado | [Design da T134](T134-testes-de-backend-e-de-componente-do-atendimento.md) · 8 requisitos |
+| T135 | E2E web, capturas e passagem de bastão | I4 | 2h | Sex 27/11 | T132 | ✅ Implementado | [Design da T135](T135-e2e-web-capturas-e-passagem-de-bastao.md) · 9 requisitos |
 
 ### PBI-28 · RF20 Retirada voluntária pelo app (I5 · Sáb 28/11 a Dom 29/11 · 21h)
 
@@ -59,13 +59,13 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T136 | Regras e contrato do pedido de retirada | I5 | 3h | Sáb 28/11 | T135 | ⬜ | [Design da T136](T136-regras-e-contrato-do-pedido-de-retirada.md) · 8 requisitos |
-| T137 | Endpoints /me do pedido de retirada e Swagger | I5 | 3h | Sáb 28/11 | T136 | ⬜ | [Design da T137](T137-endpoints-me-do-pedido-de-retirada-e-swagger.md) · 8 requisitos |
-| T138 | Efetivação da retirada pelo coordenador | I5 | 4h | Sáb 28/11 | T136, Sprint 3 (T102) | ⬜ | [Design da T138](T138-efetivacao-da-retirada-pelo-coordenador.md) · 10 requisitos |
-| T139 | Tela do app: solicitar retirada | I5 | 3h | Dom 29/11 | T137 | ⬜ | [Design da T139](T139-tela-do-app-solicitar-retirada.md) · 10 requisitos |
-| T140 | Pedidos de retirada na aba Solicitações e na ficha | I5 | 3h | Dom 29/11 | T132, T138 | ⬜ | [Design da T140](T140-pedidos-de-retirada-na-aba-solicitacoes-e-na-ficha.md) · 11 requisitos |
-| T141 | Testes de backend e de componente do RF20 | I5 | 3h | Dom 29/11 | T138, T139, T140 | ⬜ | [Design da T141](T141-testes-de-backend-e-de-componente-do-rf20.md) · 9 requisitos |
-| T142 | E2E mobile e web, capturas e passagem de bastão | I5 | 2h | Dom 29/11 | T139, T140 | ⬜ | [Design da T142](T142-e2e-mobile-e-web-capturas-e-passagem-de-bastao.md) · 8 requisitos |
+| T136 | Regras e contrato do pedido de retirada | I5 | 3h | Sáb 28/11 | T135 | ✅ Implementado | [Design da T136](T136-regras-e-contrato-do-pedido-de-retirada.md) · 8 requisitos |
+| T137 | Endpoints /me do pedido de retirada e Swagger | I5 | 3h | Sáb 28/11 | T136 | ✅ Implementado | [Design da T137](T137-endpoints-me-do-pedido-de-retirada-e-swagger.md) · 8 requisitos |
+| T138 | Efetivação da retirada pelo coordenador | I5 | 4h | Sáb 28/11 | T136, Sprint 3 (T102) | ✅ Implementado | [Design da T138](T138-efetivacao-da-retirada-pelo-coordenador.md) · 10 requisitos |
+| T139 | Tela do app: solicitar retirada | I5 | 3h | Dom 29/11 | T137 | ✅ Implementado | [Design da T139](T139-tela-do-app-solicitar-retirada.md) · 10 requisitos |
+| T140 | Pedidos de retirada na aba Solicitações e na ficha | I5 | 3h | Dom 29/11 | T132, T138 | ✅ Implementado | [Design da T140](T140-pedidos-de-retirada-na-aba-solicitacoes-e-na-ficha.md) · 11 requisitos |
+| T141 | Testes de backend e de componente do RF20 | I5 | 3h | Dom 29/11 | T138, T139, T140 | ✅ Implementado | [Design da T141](T141-testes-de-backend-e-de-componente-do-rf20.md) · 9 requisitos |
+| T142 | E2E mobile e web, capturas e passagem de bastão | I5 | 2h | Dom 29/11 | T139, T140 | ✅ Implementado | [Design da T142](T142-e2e-mobile-e-web-capturas-e-passagem-de-bastao.md) · 8 requisitos |
 
 ### PBI-29 · RF21 Painel do estudo (I6 · Seg 30/11 a Ter 01/12 · 21h)
 
@@ -75,13 +75,13 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T143 | Definição dos indicadores e contrato do painel | I6 | 2h | Seg 30/11 | T142 | ⬜ | [Design da T143](T143-definicao-dos-indicadores-e-contrato-do-painel.md) · 9 requisitos |
-| T144 | Consultas agregadas do painel no backend | I6 | 4h | Seg 30/11 | T143 | ⬜ | [Design da T144](T144-consultas-agregadas-do-painel-no-backend.md) · 8 requisitos |
-| T145 | Endpoints, autorização e Swagger do painel | I6 | 2h | Seg 30/11 | T144 | ⬜ | [Design da T145](T145-endpoints-autorizacao-e-swagger-do-painel.md) · 5 requisitos |
-| T146 | Tela do painel do estudo | I6 | 5h | Ter 01/12 | T145 | ⬜ | [Design da T146](T146-tela-do-painel-do-estudo.md) · 11 requisitos |
-| T147 | Visão geral dos estudos na página inicial | I6 | 3h | Ter 01/12 | T145 | ⬜ | [Design da T147](T147-visao-geral-dos-estudos-na-pagina-inicial.md) · 6 requisitos |
-| T148 | Testes de backend e de componente do painel | I6 | 3h | Ter 01/12 | T144, T146, T147 | ⬜ | [Design da T148](T148-testes-de-backend-e-de-componente-do-painel.md) · 6 requisitos |
-| T149 | E2E, capturas e passagem de bastão | I6 | 2h | Ter 01/12 | T146 | ⬜ | [Design da T149](T149-e2e-capturas-e-passagem-de-bastao.md) · 8 requisitos |
+| T143 | Definição dos indicadores e contrato do painel | I6 | 2h | Seg 30/11 | T142 | ✅ Implementado | [Design da T143](T143-definicao-dos-indicadores-e-contrato-do-painel.md) · 9 requisitos |
+| T144 | Consultas agregadas do painel no backend | I6 | 4h | Seg 30/11 | T143 | ✅ Implementado | [Design da T144](T144-consultas-agregadas-do-painel-no-backend.md) · 8 requisitos |
+| T145 | Endpoints, autorização e Swagger do painel | I6 | 2h | Seg 30/11 | T144 | ✅ Implementado | [Design da T145](T145-endpoints-autorizacao-e-swagger-do-painel.md) · 5 requisitos |
+| T146 | Tela do painel do estudo | I6 | 5h | Ter 01/12 | T145 | ✅ Implementado | [Design da T146](T146-tela-do-painel-do-estudo.md) · 11 requisitos |
+| T147 | Visão geral dos estudos na página inicial | I6 | 3h | Ter 01/12 | T145 | ✅ Implementado | [Design da T147](T147-visao-geral-dos-estudos-na-pagina-inicial.md) · 6 requisitos |
+| T148 | Testes de backend e de componente do painel | I6 | 3h | Ter 01/12 | T144, T146, T147 | ✅ Implementado | [Design da T148](T148-testes-de-backend-e-de-componente-do-painel.md) · 6 requisitos |
+| T149 | E2E, capturas e passagem de bastão | I6 | 2h | Ter 01/12 | T146 | ✅ Implementado | [Design da T149](T149-e2e-capturas-e-passagem-de-bastao.md) · 8 requisitos |
 
 ### PBI-30 · RF22 Relatório de recrutamento e acompanhamento (I3 · Qua 02/12 a Qui 03/12 · 21h)
 
@@ -91,13 +91,13 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T150 | Conteúdo e contrato do relatório | I3 | 2h | Qua 02/12 | T149 | ⬜ | [Design da T150](T150-conteudo-e-contrato-do-relatorio.md) · 9 requisitos |
-| T151 | Consultas do relatório no backend | I3 | 4h | Qua 02/12 | T144, T150 | ⬜ | [Design da T151](T151-consultas-do-relatorio-no-backend.md) · 12 requisitos |
-| T152 | Exportação em CSV | I3 | 3h | Qua 02/12 | T151 | ⬜ | [Design da T152](T152-exportacao-em-csv.md) · 8 requisitos |
-| T153 | Endpoints, autorização e Swagger do relatório | I3 | 2h | Qui 03/12 | T151, T152 | ⬜ | [Design da T153](T153-endpoints-autorizacao-e-swagger-do-relatorio.md) · 5 requisitos |
-| T154 | Tela do relatório e versão para impressão | I3 | 5h | Qui 03/12 | T153 | ⬜ | [Design da T154](T154-tela-do-relatorio-e-versao-para-impressao.md) · 10 requisitos |
-| T155 | Testes de backend e de componente do relatório | I3 | 3h | Qui 03/12 | T151, T152, T154 | ⬜ | [Design da T155](T155-testes-de-backend-e-de-componente-do-relatorio.md) · 7 requisitos |
-| T156 | E2E, capturas e passagem de bastão | I3 | 2h | Qui 03/12 | T154 | ⬜ | [Design da T156](T156-e2e-capturas-e-passagem-de-bastao.md) · 7 requisitos |
+| T150 | Conteúdo e contrato do relatório | I3 | 2h | Qua 02/12 | T149 | ✅ Implementado | [Design da T150](T150-conteudo-e-contrato-do-relatorio.md) · 9 requisitos |
+| T151 | Consultas do relatório no backend | I3 | 4h | Qua 02/12 | T144, T150 | ✅ Implementado | [Design da T151](T151-consultas-do-relatorio-no-backend.md) · 12 requisitos |
+| T152 | Exportação em CSV | I3 | 3h | Qua 02/12 | T151 | ✅ Implementado | [Design da T152](T152-exportacao-em-csv.md) · 8 requisitos |
+| T153 | Endpoints, autorização e Swagger do relatório | I3 | 2h | Qui 03/12 | T151, T152 | ✅ Implementado | [Design da T153](T153-endpoints-autorizacao-e-swagger-do-relatorio.md) · 5 requisitos |
+| T154 | Tela do relatório e versão para impressão | I3 | 5h | Qui 03/12 | T153 | ✅ Implementado | [Design da T154](T154-tela-do-relatorio-e-versao-para-impressao.md) · 10 requisitos |
+| T155 | Testes de backend e de componente do relatório | I3 | 3h | Qui 03/12 | T151, T152, T154 | ✅ Implementado | [Design da T155](T155-testes-de-backend-e-de-componente-do-relatorio.md) · 7 requisitos |
+| T156 | E2E, capturas e passagem de bastão | I3 | 2h | Qui 03/12 | T154 | ✅ Implementado | [Design da T156](T156-e2e-capturas-e-passagem-de-bastao.md) · 7 requisitos |
 
 ### PBI-31 · Qualidade, regressão e preparação da Release 2 (I1 · Sex 04/12 a Sáb 05/12 · 21h)
 
@@ -107,13 +107,13 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T157 | Dados de demonstração consolidados da Release 2 | I1 | 3h | Sex 04/12 | T156 | ⬜ | [Design da T157](T157-dados-de-demonstracao-consolidados-da-release-2.md) · 8 requisitos |
-| T158 | Suíte E2E web de regressão | I1 | 4h | Sex 04/12 | T157 | ⬜ | [Design da T158](T158-suite-e2e-web-de-regressao.md) · 9 requisitos |
-| T159 | E2E mobile no CI (Maestro com emulador) | I1 | 4h | Sex 04/12 | T157 | ⬜ | [Design da T159](T159-e2e-mobile-no-ci-maestro-com-emulador.md) · 9 requisitos |
-| T160 | Cobertura e relatórios de teste no CI | I1 | 3h | Sáb 05/12 | T158 | ⬜ | [Design da T160](T160-cobertura-e-relatorios-de-teste-no-ci.md) · 8 requisitos |
+| T157 | Dados de demonstração consolidados da Release 2 | I1 | 3h | Sex 04/12 | T156 | ✅ Implementado | [Design da T157](T157-dados-de-demonstracao-consolidados-da-release-2.md) · 8 requisitos |
+| T158 | Suíte E2E web de regressão | I1 | 4h | Sex 04/12 | T157 | ✅ Implementado | [Design da T158](T158-suite-e2e-web-de-regressao.md) · 9 requisitos |
+| T159 | E2E mobile no CI (Maestro com emulador) | I1 | 4h | Sex 04/12 | T157 | ✅ Implementado | [Design da T159](T159-e2e-mobile-no-ci-maestro-com-emulador.md) · 9 requisitos |
+| T160 | Cobertura e relatórios de teste no CI | I1 | 3h | Sáb 05/12 | T158 | ✅ Implementado | [Design da T160](T160-cobertura-e-relatorios-de-teste-no-ci.md) · 8 requisitos |
 | T161 | Execução em clone limpo e instruções para a Release 3 | I1 | 3h | Sáb 05/12 | T157 | ⬜ | [Design da T161](T161-execucao-em-clone-limpo-e-instrucoes-para-a-release-3.md) · 10 requisitos |
-| T162 | Triagem e correção de defeitos da Release 2 | I1 | 3h | Sáb 05/12 | T158, T159 | ⬜ | [Design da T162](T162-triagem-e-correcao-de-defeitos-da-release-2.md) · 8 requisitos |
-| T163 | Relatório de testes e passagem de bastão | I1 | 1h | Sáb 05/12 | T160, T162 | ⬜ | [Design da T163](T163-relatorio-de-testes-e-passagem-de-bastao.md) · 9 requisitos |
+| T162 | Triagem e correção de defeitos da Release 2 | I1 | 3h | Sáb 05/12 | T158, T159 | ✅ Implementado | [Design da T162](T162-triagem-e-correcao-de-defeitos-da-release-2.md) · 8 requisitos |
+| T163 | Relatório de testes e passagem de bastão | I1 | 1h | Sáb 05/12 | T160, T162 | ✅ Implementado | [Design da T163](T163-relatorio-de-testes-e-passagem-de-bastao.md) · 9 requisitos |
 
 ### PBI-32 · Planning, acompanhamento e entrega da Release 2 (I2 · Ter 24/11 e Dom 06/12 a Seg 07/12 · 20h)
 
@@ -125,9 +125,9 @@ A [seção 1 das convenções](00-convencoes-e-contrato-compartilhado.md#1-ajust
 |---|---|---|---|---|---|---|---|
 | T164 | Planning: validar regras, confirmar a Release 2 e cadastrar a Sprint 4 | I2 | 2h | Ter 24/11 | Nenhuma | 📋 | [Design da T164](T164-planning-validar-regras-confirmar-a-release-2-e-cadastrar-a-sprint-4.md) · 11 requisitos |
 | T165 | Acompanhamento das passagens de bastão e checkpoint | I2 | 2h | Qua 02/12 | Leitura de todos os PBIs | 📋 | [Design da T165](T165-acompanhamento-das-passagens-de-bastao-e-checkpoint.md) · 7 requisitos |
-| T166 | Diagramas atualizados da Release 2 | I2 | 3h | Dom 06/12 | T163 | ⬜ | [Design da T166](T166-diagramas-atualizados-da-release-2.md) · 6 requisitos |
-| T167 | README principal atualizado | I2 | 3h | Dom 06/12 | T163, T166 | ⬜ | [Design da T167](T167-readme-principal-atualizado.md) · 10 requisitos |
-| T168 | README da Release 2 e processo de desenvolvimento | I2 | 5h | Seg 07/12 (manhã) | T167 | ⬜ | [Design da T168](T168-readme-da-release-2-e-processo-de-desenvolvimento.md) · 10 requisitos |
+| T166 | Diagramas atualizados da Release 2 | I2 | 3h | Dom 06/12 | T163 | ✅ Implementado | [Design da T166](T166-diagramas-atualizados-da-release-2.md) · 6 requisitos |
+| T167 | README principal atualizado | I2 | 3h | Dom 06/12 | T163, T166 | ✅ Implementado | [Design da T167](T167-readme-principal-atualizado.md) · 10 requisitos |
+| T168 | README da Release 2 e processo de desenvolvimento | I2 | 5h | Seg 07/12 (manhã) | T167 | ✅ Implementado | [Design da T168](T168-readme-da-release-2-e-processo-de-desenvolvimento.md) · 10 requisitos |
 | T169 | Tag release2 e GitHub Release | I2 | 2h | Seg 07/12 (antes da apresentação) | T168 | 📋 | [Design da T169](T169-tag-release2-e-github-release.md) · 7 requisitos |
 | T170 | Roteiro e ensaio da apresentação da Release 2 | I2 | 3h | Seg 07/12 | T169 | 📋 | [Design da T170](T170-roteiro-e-ensaio-da-apresentacao-da-release-2.md) · 8 requisitos |
 

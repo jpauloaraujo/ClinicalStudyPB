@@ -231,13 +231,13 @@ A Release 2 foi desenvolvida em duas sprints, utilizando Scrum, Azure Boards par
 
 | Integrante | Papel/foco |
 |---|---|
-| I1 | Scrum Master, arquitetura e DevOps |
-| I2 | Product Owner, testes e documentação |
-| I3 | Backend: domínio, persistência e estudos |
-| I4 | Backend: usuários, segurança e autorização |
-| I5 | Frontend React: autenticação e integração |
-| I6 | Frontend React: estudos e protótipos |
-| I7 | Mobile, protótipos e testes |
+| I1 — João Victor | Scrum Master, arquitetura e DevOps |
+| I2 — Neto | Product Owner, testes e documentação |
+| I3 — Carlos | Backend: domínio, persistência e estudos |
+| I4 — João Roberto | Backend: usuários, segurança e autorização |
+| I5 — Johnattan | Frontend React: autenticação e integração |
+| I6 — Paulo | Frontend React: estudos e protótipos |
+| I7 — Julio | Mobile, protótipos e testes |
 
 As atribuições acima reproduzem o planejamento. Não representam uma confirmação individual de autoria das tasks executadas.
 

@@ -3,7 +3,7 @@
 > **Sprint 3** · PBI-19 · RF12 Agendamento de visitas  
 > **Responsável:** I1 · **Estimativa:** 3h · **Prazo:** Ter 10/11  
 > **Depende de:** Sprint 2 (tabelas de participação e de visita prevista)  
-> **Situação:** ⬜ A implementar (este documento é o guia para quem for fazer)
+> **Situação:** ✅ Implementado e integrado à `develop` (linha revista em 12/12/2026)
 
 > Antes de começar, leia as [convenções e o contrato compartilhado da Sprint 3](00-convencoes-e-contrato-compartilhado.md): nomes, endpoints, DTOs, códigos de erro, tabelas e dados de demonstração valem para esta task. A origem dos requisitos (especificação, critério de aceite do PBI, regras de negócio e o texto original da task) está na [seção 9](#9-origem-dos-requisitos-especificação-e-planejamento).
 

@@ -5,7 +5,7 @@ Cada task da Sprint 3 tem um documento que diz **o que implementar, em qual arqu
 > **Comece pelo [contrato e pelas convenções compartilhadas](00-convencoes-e-contrato-compartilhado.md).** Ele traz os ajustes em relação ao planejamento (seção 1), os 19 endpoints novos, os DTOs, os códigos de erro, as tabelas, os dados de demonstração e os pontos de encaixe das telas. Se uma task precisar mudar algo ali, a mudança entra no mesmo Pull Request.
 
 - **49 tasks** (T73 a T121), **49 documentos**, **579 requisitos numerados**, 7 PBIs, 146 horas, de 10/11 a 23/11/2026. Os documentos seguem o [Planejamento da Sprint 3](../../sprint3/Planejamento_da_Sprint_3_ClinicalStudyPB_v2.md).
-- Legenda: ✅ implementada · 🟡 parcial · ⬜ a implementar · 📋 entrega fora do código (cerimônia ou processo), especificada no próprio documento e ainda obrigatória. Todas as tasks da Sprint 3 começam em ⬜; a T94 e a T100 são 📋.
+- Legenda: ✅ implementada · 🟡 parcial · ⬜ a implementar · 📋 entrega fora do código (cerimônia ou processo), especificada no próprio documento e ainda obrigatória. Situação revista em 12/12/2026; a T94 e a T100 são 📋.
 - Caminhos e nomes são os **reais do código** (`/api/participacoes/...`, `/api/me/estudos`), em português, como na Sprint 2. Cada documento segue o modelo da Sprint 2: objetivo, contexto (o que reaproveitar), onde implementar, requisitos, contrato, testes, critérios de aceite e cuidados.
 - Cada PBI tem um dono, uma janela de dois dias e só começa quando o anterior está 100% na `main`. O Pull Request de cada PBI é revisado pelo dono do seguinte (o último, por I1).
 
@@ -29,13 +29,13 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T73 | Modelo de domínio e migration da visita agendada | I1 | 3h | Ter 10/11 | Sprint 2 (tabelas de participação e de visita prevista) | ⬜ | [Design da T73](T73-modelo-de-dominio-e-migration-da-visita-agendada.md) · 17 requisitos |
-| T74 | Contrato OpenAPI do agendamento e dados de demonstração | I1 | 2h | Ter 10/11 | T73 | ⬜ | [Design da T74](T74-contrato-openapi-do-agendamento-e-dados-de-demonstracao.md) · 16 requisitos |
-| T75 | Regras de agendamento (serviço de domínio) | I1 | 4h | Ter 10/11 | T73, T74 | ⬜ | [Design da T75](T75-regras-de-agendamento-servico-de-dominio.md) · 14 requisitos |
-| T76 | Endpoints, autorização e Swagger do agendamento | I1 | 3h | Qua 11/11 | T75 | ⬜ | [Design da T76](T76-endpoints-autorizacao-e-swagger-do-agendamento.md) · 13 requisitos |
-| T77 | Telas de agendamento | I1 | 4h | Qua 11/11 | T74, T76 | ⬜ | [Design da T77](T77-telas-de-agendamento.md) · 20 requisitos |
-| T78 | Testes de backend do agendamento | I1 | 3h | Qua 11/11 | T75, T76 | ⬜ | [Design da T78](T78-testes-de-backend-do-agendamento.md) · 17 requisitos |
-| T79 | E2E, capturas e documentação do RF12 | I1 | 2h | Qua 11/11 | T77 | ⬜ | [Design da T79](T79-e2e-capturas-e-documentacao-do-rf12.md) · 8 requisitos |
+| T73 | Modelo de domínio e migration da visita agendada | I1 | 3h | Ter 10/11 | Sprint 2 (tabelas de participação e de visita prevista) | ✅ Implementado | [Design da T73](T73-modelo-de-dominio-e-migration-da-visita-agendada.md) · 17 requisitos |
+| T74 | Contrato OpenAPI do agendamento e dados de demonstração | I1 | 2h | Ter 10/11 | T73 | ✅ Implementado | [Design da T74](T74-contrato-openapi-do-agendamento-e-dados-de-demonstracao.md) · 16 requisitos |
+| T75 | Regras de agendamento (serviço de domínio) | I1 | 4h | Ter 10/11 | T73, T74 | ✅ Implementado | [Design da T75](T75-regras-de-agendamento-servico-de-dominio.md) · 14 requisitos |
+| T76 | Endpoints, autorização e Swagger do agendamento | I1 | 3h | Qua 11/11 | T75 | ✅ Implementado | [Design da T76](T76-endpoints-autorizacao-e-swagger-do-agendamento.md) · 13 requisitos |
+| T77 | Telas de agendamento | I1 | 4h | Qua 11/11 | T74, T76 | ✅ Implementado | [Design da T77](T77-telas-de-agendamento.md) · 20 requisitos |
+| T78 | Testes de backend do agendamento | I1 | 3h | Qua 11/11 | T75, T76 | ✅ Implementado | [Design da T78](T78-testes-de-backend-do-agendamento.md) · 17 requisitos |
+| T79 | E2E, capturas e documentação do RF12 | I1 | 2h | Qua 11/11 | T77 | ✅ Implementado | [Design da T79](T79-e2e-capturas-e-documentacao-do-rf12.md) · 8 requisitos |
 
 ### PBI-20 · RF13 Realização, ausência e cancelamento de visitas (I3 · Qui 12/11 a Sex 13/11 · 21h)
 
@@ -45,13 +45,13 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T80 | Máquina de estados da visita e contrato do desfecho | I3 | 3h | Qui 12/11 | T73 | ⬜ | [Design da T80](T80-maquina-de-estados-da-visita-e-contrato-do-desfecho.md) · 15 requisitos |
-| T81 | Regras de registro do desfecho (serviço de domínio) | I3 | 4h | Qui 12/11 | T80 | ⬜ | [Design da T81](T81-regras-de-registro-do-desfecho-servico-de-dominio.md) · 10 requisitos |
-| T82 | Endpoints, autorização e Swagger do desfecho | I3 | 3h | Qui 12/11 | T81 | ⬜ | [Design da T82](T82-endpoints-autorizacao-e-swagger-do-desfecho.md) · 9 requisitos |
-| T83 | Telas de registro do desfecho | I3 | 4h | Sex 13/11 | T80, T82 | ⬜ | [Design da T83](T83-telas-de-registro-do-desfecho.md) · 11 requisitos |
-| T84 | Dados de demonstração e integração com a agenda | I3 | 2h | Sex 13/11 | T76, T82 | ⬜ | [Design da T84](T84-dados-de-demonstracao-e-integracao-com-a-agenda.md) · 11 requisitos |
-| T85 | Testes de backend do desfecho | I3 | 3h | Sex 13/11 | T81, T82 | ⬜ | [Design da T85](T85-testes-de-backend-do-desfecho.md) · 13 requisitos |
-| T86 | E2E, capturas e documentação do RF13 | I3 | 2h | Sex 13/11 | T83 | ⬜ | [Design da T86](T86-e2e-capturas-e-documentacao-do-rf13.md) · 8 requisitos |
+| T80 | Máquina de estados da visita e contrato do desfecho | I3 | 3h | Qui 12/11 | T73 | ✅ Implementado | [Design da T80](T80-maquina-de-estados-da-visita-e-contrato-do-desfecho.md) · 15 requisitos |
+| T81 | Regras de registro do desfecho (serviço de domínio) | I3 | 4h | Qui 12/11 | T80 | ✅ Implementado | [Design da T81](T81-regras-de-registro-do-desfecho-servico-de-dominio.md) · 10 requisitos |
+| T82 | Endpoints, autorização e Swagger do desfecho | I3 | 3h | Qui 12/11 | T81 | ✅ Implementado | [Design da T82](T82-endpoints-autorizacao-e-swagger-do-desfecho.md) · 9 requisitos |
+| T83 | Telas de registro do desfecho | I3 | 4h | Sex 13/11 | T80, T82 | ✅ Implementado | [Design da T83](T83-telas-de-registro-do-desfecho.md) · 11 requisitos |
+| T84 | Dados de demonstração e integração com a agenda | I3 | 2h | Sex 13/11 | T76, T82 | 🟡 Parcial | [Design da T84](T84-dados-de-demonstracao-e-integracao-com-a-agenda.md) · 11 requisitos |
+| T85 | Testes de backend do desfecho | I3 | 3h | Sex 13/11 | T81, T82 | ✅ Implementado | [Design da T85](T85-testes-de-backend-do-desfecho.md) · 13 requisitos |
+| T86 | E2E, capturas e documentação do RF13 | I3 | 2h | Sex 13/11 | T83 | ✅ Implementado | [Design da T86](T86-e2e-capturas-e-documentacao-do-rf13.md) · 8 requisitos |
 
 ### PBI-21 · RF14 Resultados fictícios das avaliações (I6 · Sáb 14/11 a Dom 15/11 · 21h)
 
@@ -61,13 +61,13 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T87 | Modelo e migration dos resultados | I6 | 3h | Sáb 14/11 | T73 | ⬜ | [Design da T87](T87-modelo-e-migration-dos-resultados.md) · 9 requisitos |
-| T88 | Contrato OpenAPI dos resultados | I6 | 2h | Sáb 14/11 | T87 | ⬜ | [Design da T88](T88-contrato-openapi-dos-resultados.md) · 8 requisitos |
-| T89 | Regras de registro de resultados (serviço de domínio) | I6 | 4h | Sáb 14/11 | T84, T88 | ⬜ | [Design da T89](T89-regras-de-registro-de-resultados-servico-de-dominio.md) · 13 requisitos |
-| T90 | Endpoints, autorização, Swagger e dados de demonstração | I6 | 3h | Dom 15/11 | T89 | ⬜ | [Design da T90](T90-endpoints-autorizacao-swagger-e-dados-de-demonstracao.md) · 7 requisitos |
-| T91 | Tela de resultados da visita | I6 | 4h | Dom 15/11 | T88, T90 | ⬜ | [Design da T91](T91-tela-de-resultados-da-visita.md) · 12 requisitos |
-| T92 | Testes de backend dos resultados | I6 | 3h | Dom 15/11 | T89, T90 | ⬜ | [Design da T92](T92-testes-de-backend-dos-resultados.md) · 15 requisitos |
-| T93 | E2E, capturas e documentação do RF14 | I6 | 2h | Dom 15/11 | T91 | ⬜ | [Design da T93](T93-e2e-capturas-e-documentacao-do-rf14.md) · 8 requisitos |
+| T87 | Modelo e migration dos resultados | I6 | 3h | Sáb 14/11 | T73 | ✅ Implementado | [Design da T87](T87-modelo-e-migration-dos-resultados.md) · 9 requisitos |
+| T88 | Contrato OpenAPI dos resultados | I6 | 2h | Sáb 14/11 | T87 | ✅ Implementado | [Design da T88](T88-contrato-openapi-dos-resultados.md) · 8 requisitos |
+| T89 | Regras de registro de resultados (serviço de domínio) | I6 | 4h | Sáb 14/11 | T84, T88 | ✅ Implementado | [Design da T89](T89-regras-de-registro-de-resultados-servico-de-dominio.md) · 13 requisitos |
+| T90 | Endpoints, autorização, Swagger e dados de demonstração | I6 | 3h | Dom 15/11 | T89 | ✅ Implementado | [Design da T90](T90-endpoints-autorizacao-swagger-e-dados-de-demonstracao.md) · 7 requisitos |
+| T91 | Tela de resultados da visita | I6 | 4h | Dom 15/11 | T88, T90 | ✅ Implementado | [Design da T91](T91-tela-de-resultados-da-visita.md) · 12 requisitos |
+| T92 | Testes de backend dos resultados | I6 | 3h | Dom 15/11 | T89, T90 | ✅ Implementado | [Design da T92](T92-testes-de-backend-dos-resultados.md) · 15 requisitos |
+| T93 | E2E, capturas e documentação do RF14 | I6 | 2h | Dom 15/11 | T91 | ✅ Implementado | [Design da T93](T93-e2e-capturas-e-documentacao-do-rf14.md) · 8 requisitos |
 
 ### PBI-22 · RF15 Histórico do participante e acompanhamento da Sprint (I2 · Seg 16/11 a Ter 17/11 (Planning em 10/11) · 20h)
 
@@ -78,11 +78,11 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
 | T94 | Planning: validar regras e cadastrar a Sprint 3 no Azure Boards | I2 | 2h | Ter 10/11 (cerimônia, antes da janela) | Nenhuma | 📋 | [Design da T94](T94-planning-validar-regras-e-cadastrar-a-sprint-3-no-azure-boards.md) · 17 requisitos |
-| T95 | Contrato e modelo de leitura do histórico | I2 | 3h | Seg 16/11 | T73 | ⬜ | [Design da T95](T95-contrato-e-modelo-de-leitura-do-historico.md) · 10 requisitos |
-| T96 | Consulta agregada do histórico no backend | I2 | 4h | Seg 16/11 | T95 | ⬜ | [Design da T96](T96-consulta-agregada-do-historico-no-backend.md) · 10 requisitos |
-| T97 | Tela do histórico do participante | I2 | 4h | Ter 17/11 | T95, T96 | ⬜ | [Design da T97](T97-tela-do-historico-do-participante.md) · 11 requisitos |
-| T98 | Testes de backend e de componente do histórico | I2 | 2h | Ter 17/11 | T96, T97 | ⬜ | [Design da T98](T98-testes-de-backend-e-de-componente-do-historico.md) · 10 requisitos |
-| T99 | E2E do fluxo de acompanhamento completo | I2 | 3h | Ter 17/11 | T76, T82, T90 e os dados de demonstração (T74, T84) | ⬜ | [Design da T99](T99-e2e-do-fluxo-de-acompanhamento-completo.md) · 10 requisitos |
+| T95 | Contrato e modelo de leitura do histórico | I2 | 3h | Seg 16/11 | T73 | ✅ Implementado | [Design da T95](T95-contrato-e-modelo-de-leitura-do-historico.md) · 10 requisitos |
+| T96 | Consulta agregada do histórico no backend | I2 | 4h | Seg 16/11 | T95 | ✅ Implementado | [Design da T96](T96-consulta-agregada-do-historico-no-backend.md) · 10 requisitos |
+| T97 | Tela do histórico do participante | I2 | 4h | Ter 17/11 | T95, T96 | ✅ Implementado | [Design da T97](T97-tela-do-historico-do-participante.md) · 11 requisitos |
+| T98 | Testes de backend e de componente do histórico | I2 | 2h | Ter 17/11 | T96, T97 | ✅ Implementado | [Design da T98](T98-testes-de-backend-e-de-componente-do-historico.md) · 10 requisitos |
+| T99 | E2E do fluxo de acompanhamento completo | I2 | 3h | Ter 17/11 | T76, T82, T90 e os dados de demonstração (T74, T84) | ✅ Implementado | [Design da T99](T99-e2e-do-fluxo-de-acompanhamento-completo.md) · 10 requisitos |
 | T100 | Checkpoint de integração e acompanhamento da Sprint | I2 | 2h | Ter 17/11 | PBIs 19, 20 e 21 (leitura) | 📋 | [Design da T100](T100-checkpoint-de-integracao-e-acompanhamento-da-sprint.md) · 8 requisitos |
 
 ### PBI-23 · RF16 Retirada de participante (I4 · Qua 18/11 a Qui 19/11 · 21h)
@@ -93,13 +93,13 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T101 | Modelo, migration e contrato da retirada | I4 | 3h | Qua 18/11 | T73 | ⬜ | [Design da T101](T101-modelo-migration-e-contrato-da-retirada.md) · 15 requisitos |
-| T102 | Regras da retirada (serviço de domínio) | I4 | 4h | Qua 18/11 | T75, T80, T81, T89, T101 | ⬜ | [Design da T102](T102-regras-da-retirada-servico-de-dominio.md) · 14 requisitos |
-| T103 | Endpoints, autorização e Swagger da retirada | I4 | 3h | Qua 18/11 | T102 | ⬜ | [Design da T103](T103-endpoints-autorizacao-e-swagger-da-retirada.md) · 5 requisitos |
-| T104 | Tela de retirada | I4 | 4h | Qui 19/11 | T97, T101, T103 | ⬜ | [Design da T104](T104-tela-de-retirada.md) · 12 requisitos |
-| T105 | Dados de demonstração e conferência do cancelamento em cascata | I4 | 1h | Qui 19/11 | T76, T102 | ⬜ | [Design da T105](T105-dados-de-demonstracao-e-conferencia-do-cancelamento-em-cascata.md) · 8 requisitos |
-| T106 | Testes de backend da retirada | I4 | 4h | Qui 19/11 | T102, T103 | ⬜ | [Design da T106](T106-testes-de-backend-da-retirada.md) · 18 requisitos |
-| T107 | E2E, capturas e documentação do RF16 | I4 | 2h | Qui 19/11 | T104 | ⬜ | [Design da T107](T107-e2e-capturas-e-documentacao-do-rf16.md) · 9 requisitos |
+| T101 | Modelo, migration e contrato da retirada | I4 | 3h | Qua 18/11 | T73 | ✅ Implementado | [Design da T101](T101-modelo-migration-e-contrato-da-retirada.md) · 15 requisitos |
+| T102 | Regras da retirada (serviço de domínio) | I4 | 4h | Qua 18/11 | T75, T80, T81, T89, T101 | ✅ Implementado | [Design da T102](T102-regras-da-retirada-servico-de-dominio.md) · 14 requisitos |
+| T103 | Endpoints, autorização e Swagger da retirada | I4 | 3h | Qua 18/11 | T102 | ✅ Implementado | [Design da T103](T103-endpoints-autorizacao-e-swagger-da-retirada.md) · 5 requisitos |
+| T104 | Tela de retirada | I4 | 4h | Qui 19/11 | T97, T101, T103 | ✅ Implementado | [Design da T104](T104-tela-de-retirada.md) · 12 requisitos |
+| T105 | Dados de demonstração e conferência do cancelamento em cascata | I4 | 1h | Qui 19/11 | T76, T102 | ✅ Implementado | [Design da T105](T105-dados-de-demonstracao-e-conferencia-do-cancelamento-em-cascata.md) · 8 requisitos |
+| T106 | Testes de backend da retirada | I4 | 4h | Qui 19/11 | T102, T103 | ✅ Implementado | [Design da T106](T106-testes-de-backend-da-retirada.md) · 18 requisitos |
+| T107 | E2E, capturas e documentação do RF16 | I4 | 2h | Qui 19/11 | T104 | ✅ Implementado | [Design da T107](T107-e2e-capturas-e-documentacao-do-rf16.md) · 9 requisitos |
 
 ### PBI-24 · RF17 App do participante: login, vínculo da conta e meus estudos (RF02 e RF03 no mobile) (I7 · Sex 20/11 a Sáb 21/11 · 21h)
 
@@ -109,8 +109,8 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T108 | Esqueleto do app: navegação, cliente HTTP e contexto de autenticação | I7 | 3h | Sex 20/11 | Sprint 1 (app Expo com login, T12) | ⬜ | [Design da T108](T108-esqueleto-do-app-navegacao-cliente-http-e-contexto-de-autenticacao.md) · 15 requisitos |
-| T109 | Acesso do participante e endpoints /me no backend | I7 | 4h | Sex 20/11 | Sprint 2 (participação e campo de usuário participante) | ⬜ | [Design da T109](T109-acesso-do-participante-e-endpoints-me-no-backend.md) · 14 requisitos |
+| T108 | Esqueleto do app: navegação, cliente HTTP e contexto de autenticação | I7 | 3h | Sex 20/11 | Sprint 1 (app Expo com login, T12) | ✅ Implementado | [Design da T108](T108-esqueleto-do-app-navegacao-cliente-http-e-contexto-de-autenticacao.md) · 15 requisitos |
+| T109 | Acesso do participante e endpoints /me no backend | I7 | 4h | Sex 20/11 | Sprint 2 (participação e campo de usuário participante) | ✅ Implementado | [Design da T109](T109-acesso-do-participante-e-endpoints-me-no-backend.md) · 14 requisitos |
 | T110 | Login e logout no app com a API real | I7 | 3h | Sex 20/11 | T108 | 🟡 código e testes prontos; falta validar em emulador ou celular (RQ-T110-10 e 11) | [Design da T110](T110-login-e-logout-no-app-com-a-api-real.md) · [Plano](T110-plano-de-implementacao.md) · [Testes](../../testes/testes-t110-login-e-logout-no-app.md) · 12 requisitos |
 | T111 | Vínculo da conta do participante (backend e web) | I7 | 3h | Sáb 21/11 | T109, T97 (ficha do PBI-22) | 🟡 backend e web prontos com testes; falta a conferência manual e a ressalva da retirada (T101) | [Design da T111](T111-vinculo-da-conta-do-participante-backend-e-web.md) · [Plano](T111-plano-de-implementacao.md) · [Testes](../../testes/testes-t111-vinculo-da-conta-do-participante.md) · 14 requisitos |
 | T112 | Telas Meus estudos e detalhe do estudo | I7 | 3h | Sáb 21/11 | T108, T109 | 🟡 telas e testes prontos (129 no app); falta a conferência em emulador ou celular com a API real (RQ-T112-11) | [Design da T112](T112-telas-meus-estudos-e-detalhe-do-estudo.md) · [Plano](T112-plano-de-implementacao.md) · [Testes](../../testes/testes-t112-telas-meus-estudos-e-detalhe.md) · 11 requisitos |
@@ -125,13 +125,13 @@ Dez pontos do planejamento foram ajustados para funcionar com o código real da 
 
 | Task | Título | Resp. | Horas | Prazo | Depende de | Situação | Documento de design |
 |---|---|---|---|---|---|---|---|
-| T115 | Contrato das consultas do participante | I5 | 2h | Dom 22/11 | T73, T109 | ⬜ | [Design da T115](T115-contrato-das-consultas-do-participante.md) · 10 requisitos |
-| T116 | Backend das consultas de visitas do participante | I5 | 4h | Dom 22/11 | T73, T109, T115 | ⬜ | [Design da T116](T116-backend-das-consultas-de-visitas-do-participante.md) · 12 requisitos |
-| T117 | Tela de próximas visitas | I5 | 4h | Dom 22/11 | T108, T115, T116 | ⬜ | [Design da T117](T117-tela-de-proximas-visitas.md) · 11 requisitos |
-| T118 | Tela de histórico de comparecimento | I5 | 3h | Seg 23/11 | T117 | ⬜ | [Design da T118](T118-tela-de-historico-de-comparecimento.md) · 10 requisitos |
-| T119 | Integração com a API real e tratamento de estados | I5 | 3h | Seg 23/11 | T116, T117, T118 | ⬜ | [Design da T119](T119-integracao-com-a-api-real-e-tratamento-de-estados.md) · 9 requisitos |
-| T120 | Testes de backend e de componente | I5 | 3h | Seg 23/11 | T116, T119 | ⬜ | [Design da T120](T120-testes-de-backend-e-de-componente.md) · 14 requisitos |
-| T121 | Capturas, fluxo E2E mobile das visitas e documentação | I5 | 2h | Seg 23/11 | T114, T119 | ⬜ | [Design da T121](T121-capturas-fluxo-e2e-mobile-das-visitas-e-documentacao.md) · 8 requisitos |
+| T115 | Contrato das consultas do participante | I5 | 2h | Dom 22/11 | T73, T109 | ✅ Implementado | [Design da T115](T115-contrato-das-consultas-do-participante.md) · 10 requisitos |
+| T116 | Backend das consultas de visitas do participante | I5 | 4h | Dom 22/11 | T73, T109, T115 | ✅ Implementado | [Design da T116](T116-backend-das-consultas-de-visitas-do-participante.md) · 12 requisitos |
+| T117 | Tela de próximas visitas | I5 | 4h | Dom 22/11 | T108, T115, T116 | ✅ Implementado | [Design da T117](T117-tela-de-proximas-visitas.md) · 11 requisitos |
+| T118 | Tela de histórico de comparecimento | I5 | 3h | Seg 23/11 | T117 | ✅ Implementado | [Design da T118](T118-tela-de-historico-de-comparecimento.md) · 10 requisitos |
+| T119 | Integração com a API real e tratamento de estados | I5 | 3h | Seg 23/11 | T116, T117, T118 | ✅ Implementado | [Design da T119](T119-integracao-com-a-api-real-e-tratamento-de-estados.md) · 9 requisitos |
+| T120 | Testes de backend e de componente | I5 | 3h | Seg 23/11 | T116, T119 | ✅ Implementado | [Design da T120](T120-testes-de-backend-e-de-componente.md) · 14 requisitos |
+| T121 | Capturas, fluxo E2E mobile das visitas e documentação | I5 | 2h | Seg 23/11 | T114, T119 | ⏳ Parcial | [Design da T121](T121-capturas-fluxo-e2e-mobile-das-visitas-e-documentacao.md) · 8 requisitos |
 
 ## Calendário de prazos por dia
 
